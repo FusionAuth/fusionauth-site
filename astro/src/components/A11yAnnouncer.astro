@@ -1,0 +1,30 @@
+---
+// Polite live region for status messages (copy confirmations) plus keyboard access for scrollable code.
+---
+<div id="fa-announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+<script>
+  const live = document.getElementById('fa-announcer');
+  (window as any).faAnnounce = (message: string) => {
+    if (!live) return;
+    live.textContent = '';
+    setTimeout(() => { live.textContent = message; }, 50);
+  };
+  // astro-better-code-blocks adds .ccb-active for 1.5s after a copy; announce it
+  new MutationObserver((records) => {
+    for (const r of records) {
+      const el = r.target as HTMLElement;
+      if (el.classList.contains('ccb-active') && !(r.oldValue || '').includes('ccb-active')) {
+        (window as any).faAnnounce('Copied to clipboard');
+      }
+    }
+  }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+  // code that scrolls horizontally must be reachable by keyboard (WCAG 2.1.1)
+  const markScrollable = () => {
+    document.querySelectorAll<HTMLElement>('.ccb-wrapper > pre').forEach((pre) => {
+      if (pre.scrollWidth > pre.clientWidth) pre.setAttribute('tabindex', '0');
+      else pre.removeAttribute('tabindex');
+    });
+  };
+  window.addEventListener('load', markScrollable);
+  window.addEventListener('resize', markScrollable);
+</script>
