@@ -16,7 +16,7 @@ const BASE_CSS = `
     input[type="text"],
     input[type="password"],
     input:not([type]) {
-      border: 1px solid var(--scalar-border-color) !important;
+      border: 1px solid var(--scalar-color-3) !important;
       background: var(--scalar-background-2) !important;
       border-radius: 4px !important;
       padding: 4px 8px !important;
@@ -26,12 +26,12 @@ const BASE_CSS = `
     input:not([type]):focus {
       outline: none !important;
       border-color: var(--scalar-color-accent) !important;
-      box-shadow: 0 0 0 2px rgba(245, 131, 32, 0.25) !important;
+      box-shadow: 0 0 0 2px var(--scalar-color-accent) !important;
     }
 
     body {
-      --scalar-color-accent: #f58320;
-      --scalar-background-accent: #fff1e0;
+      --scalar-color-accent: #0369a1;
+      --scalar-background-accent: #e0f2fe;
       --scalar-color-1: #0f172a;
       --scalar-color-2: #334155;
       --scalar-color-3: #64748b;
@@ -43,8 +43,8 @@ const BASE_CSS = `
       --scalar-sidebar-color-1: #0f172a;
       --scalar-sidebar-color-2: #475569;
       --scalar-sidebar-border-color: #e2e8f0;
-      --scalar-sidebar-color-active: #f58320;
-      --scalar-sidebar-background-active: #fff1e0;
+      --scalar-sidebar-color-active: #0369a1;
+      --scalar-sidebar-background-active: #e0f2fe;
     }
 
     body.dark, .dark {
@@ -59,8 +59,10 @@ const BASE_CSS = `
       --scalar-sidebar-color-1: #f1f5f9;
       --scalar-sidebar-color-2: #94a3b8;
       --scalar-sidebar-border-color: #1e293b;
-      --scalar-sidebar-color-active: #f58320;
-      --scalar-sidebar-background-active: rgba(245, 131, 32, 0.12);
+      --scalar-sidebar-color-active: #38bdf8;
+      --scalar-sidebar-background-active: rgba(56, 189, 248, 0.15);
+      --scalar-color-accent: #38bdf8;
+      --scalar-background-accent: rgba(56, 189, 248, 0.15);
     }
 `;
 
