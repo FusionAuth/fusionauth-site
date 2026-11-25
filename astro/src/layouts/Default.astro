@@ -95,7 +95,7 @@ const mainStyles = "flex-1 pt-8 min-w-0 lg:flex";
 // even though it comes after <main> in DOM order. DOM-after-content means LLM
 // agents converting raw HTML see the actual docs text before the ~200 KB of
 // navigation links.
-const sideNavStyles = "hidden dark:bg-slate-900 bg-white fixed top-12 left-0 h-[calc(100vh-48px)] pt-2 w-64 z-40 shadow-2xl overflow-y-auto lg:order-first lg:sticky lg:left-auto lg:ml-0 lg:z-0 lg:shadow-none lg:block lg:bg-opacity-0 lg:w-full lg:max-w-[270px] lg:mr-6 lg:top-[57px] lg:self-start lg:max-h-[calc(100vh-64px)] lg:h-auto";
+const sideNavStyles = "hidden dark:bg-slate-900 bg-white lg:bg-transparent lg:dark:bg-transparent fixed top-12 left-0 h-[calc(100vh-48px)] pt-2 w-64 z-40 shadow-2xl overflow-y-auto lg:order-first lg:sticky lg:left-auto lg:ml-0 lg:z-0 lg:shadow-none lg:block lg:w-full lg:max-w-[270px] lg:mr-6 lg:top-[57px] lg:self-start lg:max-h-[calc(100vh-64px)] lg:h-auto pb-16";
 const tocStyles = "order-3 lg:order-3 bottom-0 hidden overflow-hidden pb-10 pt-0 xl:block w-full max-w-[240px] ml-6 sticky top-24 self-start lg:max-h-[calc(100vh-100px)] z-10";
 
 const isProd = import.meta.env.PROD as boolean;
@@ -163,9 +163,10 @@ const cleanedHtmlTitle = htmlTitle.replace(/[#*`_~]/g, '').replace(/\[(.*?)\]\(.
           
           const originalHtml = copyBtn.innerHTML;
           copyBtn.innerHTML = `
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
-            <span class="text-emerald-600 dark:text-emerald-400 font-medium">Copied!</span>
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+            <span class="text-emerald-700 dark:text-emerald-400 font-medium">Copied!</span>
           `;
+          (window as any).faAnnounce?.("Page copied as Markdown");
           setTimeout(() => copyBtn.innerHTML = originalHtml, 2000);
         } catch (err) {
           console.error("Copy failed", err);
@@ -187,7 +188,7 @@ const cleanedHtmlTitle = htmlTitle.replace(/[#*`_~]/g, '').replace(/\[(.*?)\]\(.
   
   <slot name="nav"/>
 
-  <input type="checkbox" id="sidebar-toggle" class="sr-only" />
+  <input type="checkbox" id="sidebar-toggle" class="sr-only lg:hidden" aria-label="Show Menu" />
 
   <div id="layout-outer" class={outerStyles}>
 
@@ -200,8 +201,8 @@ const cleanedHtmlTitle = htmlTitle.replace(/[#*`_~]/g, '').replace(/\[(.*?)\]\(.
             <div class="flex flex-row not-prose hidden lg:block items-center pb-6">
               {breadcrumbs.map((crumb, i) => (
                 <>
-                  <a href={crumb.href} class="font-medium text-slate-500 mb-4 mt-0 text-sm hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 hover:underline capitalize">{specialCaps(crumb.title)}</a>
-                  {i !== breadcrumbs.length - 1 && <span class="mx-2 text-slate-500">/</span>}
+                  <a href={crumb.href} class="font-medium text-slate-600 mb-4 mt-0 text-sm hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 hover:underline capitalize">{specialCaps(crumb.title)}</a>
+                  {i !== breadcrumbs.length - 1 && <span class="mx-2 text-slate-600 dark:text-slate-400">/</span>}
                 </>
               ))}
             </div>
@@ -214,12 +215,14 @@ const cleanedHtmlTitle = htmlTitle.replace(/[#*`_~]/g, '').replace(/\[(.*?)\]\(.
                 <a 
                   href={rssUrl} 
                   title={`${frontmatter.title} RSS Feed`}
-                  class="not-prose no-underline hover:no-underline border-b-0 inline-flex items-center align-middle ml-3 text-orange-500 hover:text-orange-600 transition-colors"
+                  data-action-btn
+                  class="not-prose no-underline hover:no-underline text-xs text-slate-600 dark:text-slate-400 inline-flex items-center gap-1.5 align-middle ml-4 border border-slate-200 dark:border-slate-700 rounded px-2.5 py-1.5 transition-colors bg-white dark:bg-slate-900 shadow-sm font-medium"
                 >
                   <Icon 
                     name="fa7-solid:rss" 
-                    class="h-6 w-6 shrink-0" 
+                    class="w-3.5 h-3.5 shrink-0" 
                   />
+                  Subscribe to RSS
                 </a>
               )}
             </h1>
@@ -229,19 +232,28 @@ const cleanedHtmlTitle = htmlTitle.replace(/[#*`_~]/g, '').replace(/\[(.*?)\]\(.
         
         <div class="flex flex-col items-end shrink-0 ml-4 sm:ml-8 mr-0 sm:mr-4 gap-4 not-prose relative">
           
-          <!-- Desktop Actions -->
-          <div class="hidden md:flex items-center gap-2" data-markdown-ignore>
-            {contribute && <GitHubEdit {...Astro.props} />}
-            
-            <a href={mdPath} target="_blank" rel="noopener noreferrer" title="View Markdown" data-action-btn class="text-xs text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-300 flex items-center gap-1.5 border border-slate-200 dark:border-slate-700 rounded px-2.5 py-1.5 transition-colors bg-white dark:bg-slate-900 shadow-sm hover:shadow">
-              <svg viewBox="0 0 16 16" fill="none" width="14" height="14" class="w-3.5 h-3.5"><path d="M14.85 3H1.15C.52 3 0 3.52 0 4.15v7.7c0 .63.52 1.15 1.15 1.15h13.7c.63 0 1.15-.52 1.15-1.15v-7.7C16 3.52 15.48 3 14.85 3zM9 11H7V5.5L4.5 8 2 5.5V11H1V4h1l2.5 2.5L7 4h2v7zm4.5 0L11 8h1.5V4h1v4H15l-1.5 3z" fill="currentColor"/></svg>
-              <span class="font-medium hidden lg:inline">MD</span>
-            </a>
-            
-            <button data-url={mdPath} title="Copy Markdown" data-action-btn class="copy-md-btn text-xs text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-300 flex items-center gap-1.5 border border-slate-200 dark:border-slate-700 rounded px-2.5 py-1.5 transition-colors bg-white dark:bg-slate-900 shadow-sm hover:shadow cursor-pointer">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
-              <span class="font-medium hidden lg:inline">Copy</span>
+          <!-- Desktop Actions: Copy page, with the other actions in a menu -->
+          <div class="hidden md:flex items-stretch" data-markdown-ignore>
+            <button data-url={mdPath} title="Copy this page as Markdown" data-action-btn class="copy-md-btn text-xs text-slate-600 dark:text-slate-400 flex items-center gap-1.5 border border-slate-200 dark:border-slate-700 rounded-l px-2.5 py-1.5 transition-colors bg-white dark:bg-slate-900 shadow-sm cursor-pointer" style="border-top-right-radius:0;border-bottom-right-radius:0;">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
+              <span class="font-medium">Copy page</span>
             </button>
+            <details class="article-actions-menu group relative z-30" data-nomd>
+              <summary aria-label="More page actions" data-action-btn class="list-none h-full text-slate-600 dark:text-slate-400 border border-l-0 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm cursor-pointer [&::-webkit-details-marker]:hidden transition-colors" style="border-top-left-radius:0;border-bottom-left-radius:0;padding:6px 8px;">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" width="14" height="14" class="w-3.5 h-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
+              </summary>
+              <div class="absolute right-0 top-full mt-2 w-72 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md shadow-xl overflow-hidden flex flex-col z-50">
+                <button data-url={mdPath} class="copy-md-btn flex items-start gap-3 px-3 py-3 text-left w-full text-sm text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+                  <span class="flex size-8 shrink-0 items-center justify-center rounded border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"><svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg></span>
+                  <span><span class="block font-medium">Copy page</span><span class="block text-xs text-slate-600 dark:text-slate-400">Copy page as Markdown for LLMs</span></span>
+                </button>
+                <a href={mdPath} target="_blank" rel="noopener noreferrer" class="flex items-start gap-3 px-3 py-3 text-left w-full text-sm text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                  <span class="flex size-8 shrink-0 items-center justify-center rounded border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" class="size-4"><rect x="2.5" y="5.5" width="19" height="13" rx="2"/><path d="M6 15V9l2.5 3L11 9v6M16 9v6m0 0-2-2m2 2 2-2"/></svg></span>
+                  <span><span class="block font-medium">View as Markdown <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" width="14" height="14" class="inline-block size-3.5 align-[-1px] ml-0.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" /></svg><span class="sr-only"> (opens in a new tab)</span></span><span class="block text-xs text-slate-600 dark:text-slate-400">View this page as plain text</span></span>
+                </a>
+                {contribute && <GitHubEdit {...Astro.props} menuItem describe />}
+              </div>
+            </details>
           </div>
 
           <!-- Mobile Actions Menu -->
@@ -255,12 +267,12 @@ const cleanedHtmlTitle = htmlTitle.replace(/[#*`_~]/g, '').replace(/\[(.*?)\]\(.
             <div class="absolute right-0 top-full mt-2 w-48 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md shadow-xl overflow-hidden flex flex-col z-50">
               {contribute && <GitHubEdit {...Astro.props} menuItem />}
               <a href={mdPath} target="_blank" rel="noopener noreferrer" class="flex items-center gap-2 px-4 py-3 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 border-b border-slate-100 dark:border-slate-800 transition-colors">
-                <svg viewBox="0 0 16 16" fill="none" width="16" height="16" class="w-4 h-4"><path d="M14.85 3H1.15C.52 3 0 3.52 0 4.15v7.7c0 .63.52 1.15 1.15 1.15h13.7c.63 0 1.15-.52 1.15-1.15v-7.7C16 3.52 15.48 3 14.85 3zM9 11H7V5.5L4.5 8 2 5.5V11H1V4h1l2.5 2.5L7 4h2v7zm4.5 0L11 8h1.5V4h1v4H15l-1.5 3z" fill="currentColor"/></svg>
-                <span class="font-medium">View Markdown</span>
+                <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" class="size-4"><rect x="2.5" y="5.5" width="19" height="13" rx="2"/><path d="M6 15V9l2.5 3L11 9v6M16 9v6m0 0-2-2m2 2 2-2"/></svg>
+                <span class="font-medium">View as Markdown</span>
               </a>
               <button data-url={mdPath} class="copy-md-btn flex items-center gap-2 px-4 py-3 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-left transition-colors cursor-pointer w-full">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
-                <span class="font-medium">Copy Markdown</span>
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
+                <span class="font-medium">Copy page</span>
               </button>
             </div>
           </details>
