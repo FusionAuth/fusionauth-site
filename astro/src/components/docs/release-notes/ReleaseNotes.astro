@@ -1,12 +1,12 @@
 ---
 import { getCollection, render } from 'astro:content';
 import {
-  ReleaseNotes as BaseReleaseNotes,
+  ReleaseNotesSelector as Selector,
   getCategoryColor,
   getCategoryLabel,
 } from 'astro-better-release-notes';
 import ReleaseNotesItem from './ReleaseNotesItem.astro';
-import { releaseCategories, impactFilters } from 'src/tools/docs/releaseCategories';
+import { releaseCategories, impactFilters, filterGroups } from 'src/tools/docs/releaseCategories';
 
 export { getCategoryColor, getCategoryLabel };
 
@@ -23,10 +23,118 @@ const updates = await Promise.all(
     return { data: item.data, Content };
   })
 );
+
+const categories = [...releaseCategories, ...impactFilters];
+const mergedComponents = { ReleaseNotesItem };
+
+// same filter rules as the package component: a chip matches an item's category or one of its tags
+const filterCSS = [
+  '.release-container:has(.filter-input:checked) .issue-row { display: none; }',
+  ...categories.map(cat =>
+    `.release-container:has(#toggle-${cat.id}:checked) .issue-row:is([data-category="${cat.id}"], [data-tags~="${cat.id}"]) { display: flex; }`
+  ),
+].join('\n');
+
+// the grouped chips, in the group order; any category missing from filterGroups is appended to Other
+const grouped = new Set(filterGroups.flatMap(g => g.ids));
+const groups = filterGroups.map((g, i) => ({
+  label: g.label,
+  cats: g.ids.map(id => categories.find(c => c.id === id)).filter(Boolean)
+    .concat(i === filterGroups.length - 1 ? categories.filter(c => !grouped.has(c.id)) : []),
+}));
 ---
 
-<BaseReleaseNotes
-  {updates}
-  categories={[...releaseCategories, ...impactFilters]}
-  components={{ ReleaseNotesItem }}
-/>
+<Fragment set:html={`<style>${filterCSS}</style>`} />
+
+<div class="release-container">
+  <div class="release-sticky-header">
+    <Selector {updates} />
+
+    <button
+      type="button"
+      class="filter-toggle-btn"
+      aria-expanded="false"
+      aria-controls="release-notes-filters"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor">
+        <path d="M6 10.5a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 0 1h-3a.5.5 0 0 1-.5-.5zm-2-3a.5.5 0 0 1 .5-.5h7a.5.5 0 0 1 0 1h-7a.5.5 0 0 1-.5-.5zm-2-3a.5.5 0 0 1 .5-.5h11a.5.5 0 0 1 0 1h-11a.5.5 0 0 1-.5-.5z"/>
+      </svg>
+      Filter
+    </button>
+
+    <fieldset id="release-notes-filters" class="filter-controls">
+      <legend class="rn-sr-only">Show only these categories</legend>
+      {groups.map((group, i) => (
+        <div class="filter-group" role="group" aria-labelledby={`filter-group-${i}`}>
+          <span class="filter-group-label" id={`filter-group-${i}`}>{group.label}</span>
+          <div class="filter-group-chips">
+            {group.cats.map(cat => (
+              <label class="filter-chip" style={`--cat-color: ${cat.color}`}>
+                <input type="checkbox" id={`toggle-${cat.id}`} class="filter-input" />
+                {cat.label}
+              </label>
+            ))}
+          </div>
+        </div>
+      ))}
+    </fieldset>
+
+    <noscript><style>@media (max-width: 1023px) { #release-notes-filters { display: flex !important; flex-wrap: wrap; } .filter-toggle-btn { display: none !important; } }</style></noscript>
+  </div>
+
+  <div class="version-list">
+    {updates.map((item) => {
+      const { Content } = item;
+      const versionId = `version-${item.data.version.replaceAll('.', '-')}`;
+      return (
+        <article class="version" aria-labelledby={versionId}>
+          <header class="version-header">
+            {/* id on h2 so crawlers resolve anchors; permalink outside h2 keeps the heading name clean */}
+            <div class="version-title">
+              <h2 id={versionId} class="release-note">
+                Version {item.data.version}{item.data.name && ` (${item.data.name})`}
+              </h2>
+              <a class="anchor-link" href={`#${versionId}`} aria-label={`Permalink to version ${item.data.version}`}>#</a>
+            </div>
+            <time class="version-date" datetime={item.data.date.toISOString()}>
+              {item.data.date.toLocaleDateString('en-GB', { year: 'numeric', month: 'long', day: 'numeric' })}
+            </time>
+          </header>
+
+          {item.data.description && (
+            <details class="version-summary">
+              {/* the hidden version keeps each summary's accessible name unique on a page of many */}
+              <summary>
+                <span>Summary<span class="rn-sr-only"> of version {item.data.version}</span></span>
+                <svg class="version-summary-chevron" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                  <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+                </svg>
+              </summary>
+              <p set:html={item.data.description} />
+            </details>
+          )}
+
+          <div class="version-content">
+            <Content components={mergedComponents} />
+          </div>
+        </article>
+      );
+    })}
+  </div>
+</div>
+
+
+<script is:inline>
+  const initFilterToggle = () => {
+    const btn = document.querySelector('.filter-toggle-btn');
+    const nav = document.getElementById('release-notes-filters');
+    if (!btn || !nav) return;
+    btn.addEventListener('click', () => {
+      const expanded = btn.getAttribute('aria-expanded') === 'true';
+      btn.setAttribute('aria-expanded', String(!expanded));
+      nav.classList.toggle('is-open', !expanded);
+    });
+  };
+  document.addEventListener('DOMContentLoaded', initFilterToggle);
+  document.addEventListener('astro:page-load', initFilterToggle);
+</script>
