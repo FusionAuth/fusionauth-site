@@ -1,0 +1,67 @@
+---
+publish_date: 2026-11-30 
+title: What Identity Has To Look Like When Agents Act On Behalf Of Users
+description: Requirements for AI agent identity that hold up under regulatory scrutiny, plus why token exchange beats impersonation.
+authors: Dan Moore
+image: /img/blogs/zero-trust-idps/zero-trust-and-how-idps-factor-into-it-header-image.png
+categories: Product
+tags: ai, agents, authorization, token exchange, bedrock, ciam
+excerpt_separator: "{/* more */}"
+---
+Agents are now acting on behalf of customers. Tools like ChatGPT, Muse, and Claude have moved beyond just answering questions. That changes what identity has to guarantee, and most permission models weren't built for it.
+
+{/* more */}
+
+At FusionAuth, we think there are three requirements that are foundational for any AI rollout that's going to survive contact with a regulator, an auditor, or an angry customer.
+
+## Every agent action needs to trace back to a human identity
+
+That could be a team or a single person, depending on who's accountable for the actions of the agent. But AI simply can't act on its own authority. Someone has to answer for what it did. This only works if the system was built to capture that link from the start.
+
+So capture the human identity associated with any agent actions.
+
+## Authentication and authorization must be deterministic
+
+You need guardrails around anything an agent does. Those guardrails can't depend on the AI itself. Use techniques like least privilege, locked-down actions, and hard boundaries. You can't tell an agent "don't break any rules" and expect that to hold.
+
+You have to build the rules into the system around it, the same way you'd build them for an API you don't fully trust, because that's what an agent is.
+
+## Permission models built for humans break under AI
+
+We've seen examples of this in the last few months. Most access control models for interactive systems assume a human on the other end: someone reasonably risk-averse and someone with better things to do than hammer on an edge case for six hours.
+
+An agent doesn't have either constraint. Point it at a goal and it will spend a long time finding side issues, bugs, race conditions, and weird permission combinations that a person would never have stumbled into.
+
+## Impersonation and delegation produce different outcomes
+
+Impersonation is where the agent is acting *as* a human, whereas delegation is where an agent is acting *on behalf of* a human.
+
+Here's an example drawn from a financial services company.
+
+A user asks an agent to do something. Suppose the agent impersonates the user. It then acts with the user's full authority, indistinguishable from the user themselves. The agent can then take actions in service of the goal that the user never intended. If a regulator later asks "prove this agentic action didn't happen," there's no way to answer with confidence, because the agent's actions and the user's actions are indistinguishable.
+
+Under the delegation model, the agent gets a token or other credential scoped to the specific action it's trying to take. Turn on logging and you get two things at once. The blast radius of anything the agent does is limited to what the token allows, and you have proof for the regulator, in both directions. A token scoped to "change the payment date on this credit card" can't have moved money between accounts. Note, not "probably didn't", but "can't have".
+
+That's the kind of answer you want to be able to give an auditor.
+
+## Passing the user's full token is a demo trick
+
+Suppose you have a single request fan out across services fast. It might interact with deterministic APIs, other agents, or other services. Passing the user's original credential to every one of those systems is great for demos! It shows the power of the system without too much complexity.
+
+But it is a liability everywhere else. If an agent hands its own token to a sub-agent, that sub-agent inherits every capability of the first agent, including access to systems you never intended it to touch.
+
+The fix is [token exchange](/blog/token-exchange-thoughts). Exchanging tokens let you attenuate authority as requests occur. The incoming token represents the user, and each service in the chain gets a new token scoped down to what it actually needs, isolated to a specific audience representing the service in question.
+
+FusionAuth can sit as the gatekeeper in that chain, deciding things like "this service can talk to that agent but not directly to that other service" or "requests against this service need that token scope." It records each exchange, so you can reconstruct the full call chain after the fact instead of guessing.
+
+## Bring in a human only when necessary
+
+We've all felt approval fatigue from agent tools that ask permission for everything. Busy users end up reading the permission requests carefully for the first ten or twenty, then accepting everything after. The fix for this isn't to remove humans from the loop. It's to be judicious about when the requests occur. Make sure you consider this when you are building systems these agents interact with.
+
+Unfortunately, there's no universal rule here, like "any transaction over $500 needs a human review." That threshold is going to be different for every business and probably for every workflow inside that business. Spend time thinking about one-way doors and actions that are irreversible with real world effects. Those are prime candidates for humans to see.
+
+In the customer context, you can have two different types of humans get pulled in. Sometimes it's the customer, confirming "did you actually mean to do this?" Sometimes it's an employee or contractor approving an outcome the agent already produced. Make sure you know which one (or both) you need.
+
+## Summing up
+
+None of this is a new cryptographic algorithm or a new protocol. What is happening now needs the same identity discipline that's always mattered, but applied to a class of actor that doesn't get tired, doesn't take shortcuts out of laziness, and will find the gap in your permission model if there is one.
