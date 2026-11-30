@@ -1,152 +1,108 @@
 ---
 title: Add a SAML v2 IdP-Initiated IdP
-description: Learn how to let users log in to FusionAuth through a SAML v2 IdP-initiated Identity Provider.
+description: Learn how to let users log in to FusionAuth from a dashboard in a SAML v2 Identity Provider that supports only IdP-initiated login.
 tags: saml v2 identity provider-initiated, idp initiated sso, saml identity provider, idp initiated login, enterprise sso, verification keys
+relatedPinFirst: authentication/identity-providers/samlv2-idp-initiated-login
 ---
-import Fields from 'src/content/docs/authentication/identity-providers/_samlv2-integration-details-fields.mdx';
-import LinkingStrategyEditLimit from 'src/content/docs/_shared/_idp-linking-strategy-edit-limits.mdx';
-import IdpTenantsTab from 'src/content/docs/authentication/identity-providers/_idp-tenants-tab.mdx';
+import SamlImportCertificateSteps from 'src/content/docs/authentication/identity-providers/_samlv2-import-certificate-steps.mdx';
+import SamlCorsSteps from 'src/content/docs/authentication/identity-providers/_samlv2-cors-steps.mdx';
+import SamlTroubleshooting from 'src/content/docs/authentication/identity-providers/_samlv2-troubleshooting.mdx';
 
 <PlanBlurb plan="starter" />
 
 <AvailableSince since="1.26.0"/>
 
-{/* Note: this warning text was taken from the SAML v2 IdP-initiated page in the FusionAuth admin app (/admin/identity-provider/add/SAMLv2IdPInitiated)*/}
+Let users log in to an Application from a dashboard in a SAML v2 Identity Provider (IdP), such as a tile in Okta. The SAML v2 IdP Initiated Identity Provider accepts a SAML response that the IdP sends without a request from FusionAuth.
+
 <Aside type="caution">
-IdP-initiated SSO with this Identity Provider is less secure than a service provider-initiated login, and FusionAuth doesn't recommend IdP-initiated SSO.
-
-During an IdP-initiated login, the third-party Identity Provider sends FusionAuth a SAML Authentication Response that says a user has authenticated, without any context. FusionAuth didn't start the login, so FusionAuth can verify less. FusionAuth must also allow a cross-site request from the third party.
-
-Enable IdP-initiated SSO only to support a legacy integration, or when the user experience matters more than the risk.
+FusionAuth doesn't recommend IdP-initiated login. For the risks, see [SAML v2 IdP-Initiated Login](/docs/authentication/identity-providers/samlv2-idp-initiated-login).
 </Aside>
 
-<Aside type="note">
-In version `1.43.0` and later, you need this configuration only for an IdP that supports only IdP-initiated login. The [SAML v2 Identity Provider](/docs/authentication/identity-providers/overview-samlv2) supports both IdP-initiated and SP-initiated login.
-</Aside>
+When the IdP also supports SP-initiated login, use a [SAML v2 Identity Provider](/docs/authentication/identity-providers/overview-samlv2#enable-idp-initiated-login) with **Enable IdP initiated login** instead. The SAML v2 Identity Provider supports both types of login with one configuration, in FusionAuth `1.43.0` and later.
 
-This Identity Provider lets FusionAuth accept a SAML response that a SAML v2 Identity Provider initiates. FusionAuth acts as the SAML v2 service provider (SP).
+For the steps with Okta, see [Configure SAML v2 IdP-Initiated SSO for Okta](/docs/authentication/identity-providers/enterprise/okta-samlv2-idp-initiated).
 
-A SAML flow usually begins at a service provider such as FusionAuth. In a [[service provider initiated login]], the Identity Provider returns the SAML Authentication Response to the service provider in response to an authentication request. FusionAuth can validate certain parameters, and FusionAuth accepts only a response to a request that FusionAuth initiated.
+## Prerequisites
 
-During an IdP-initiated login, the third-party Identity Provider sends FusionAuth a SAML Authentication Response without a matching request. FusionAuth doesn't have the full context of the login, so FusionAuth can verify less, and FusionAuth must allow a cross-site request from the third party.
+* A FusionAuth plan that includes IdP-initiated login.
+* Permission to create an application in the SAML v2 Identity Provider.
+* The EntityId and the signing certificate of the SAML v2 Identity Provider.
+* An Application in FusionAuth for users to log in to.
 
-Some providers need specific configuration. The following guide covers one of those providers:
+## Import the Signing Certificate
 
-* [Configure SAML v2 IdP-Initiated SSO for Okta](/docs/authentication/identity-providers/enterprise/okta-samlv2-idp-initiated)
+<SamlImportCertificateSteps />
 
-To request a guide for another provider, open a request on [GitHub](https://github.com/FusionAuth/fusionauth-site/issues).
+## Create the Identity Provider
 
-After you complete the configuration, users can log in to FusionAuth directly from the SAML v2 IdP.
+<Steps>
 
-<Aside type="note">
-IdP-initiated login doesn't support [CIMD clients](/docs/authentication/oauth/client-registration#client-id-metadata-documents). The Applications list for this Identity Provider doesn't show [[CIMD]] domains. <AvailableSince since="1.70.0" />
-</Aside>
+1. Navigate to <Breadcrumb>Settings -> Identity Providers</Breadcrumb>. Click the arrow next to the add button, and select <Breadcrumb>SAML v2 IdP Initiated</Breadcrumb>.
 
-## Create a SAML v2 IdP Initiated Identity Provider
+1. Select the Tenant for the Identity Provider, or select `Global identity provider`. You can't change the scope later. For more information, see [Identity Provider Scope](/docs/authentication/identity-providers/identity-provider-scope).
 
-To create the Identity Provider, navigate to <Breadcrumb>Settings -> Identity Providers</Breadcrumb>, click <Breadcrumb>Add provider</Breadcrumb>, and select <Breadcrumb>SAML v2 IdP Initiated</Breadcrumb>. Then complete the required fields on the <Breadcrumb>Add SAML v2 IdP Initiated</Breadcrumb> panel.
+1. Set **Issuer** to the EntityId of the SAML v2 Identity Provider.
 
-<Screenshot id="idp-samlv2-idp-initiated-add" url="/admin/identity-provider/add/SAMLv2IdPInitiated?identityProvider.tenantId=30663132-6464-6665-3032-326466613934&global=false" height={1100} alt="The form to add a SAML v2 IdP Initiated Identity Provider in the Admin UI." />
+1. Add the imported certificate to **Verification keys**.
 
-### Form Fields
+1. On the <Breadcrumb>Options</Breadcrumb> tab, set **Email claim** to the name of the email attribute in the SAML response. When the `NameID` holds the email address, turn on **Use NameId for email** instead.
 
-<APIBlock>
-  <APIField name="Enabled">
-    Whether this Identity Provider is enabled. When you disable the Identity Provider, FusionAuth disables the Identity Provider globally.
-  </APIField>
-  <APIField name="Id" optional>
-    An optional UUID. When you leave out the Id, FusionAuth generates a unique Id.
-  </APIField>
-  <APIField name="Tenant" optional since="1.62.0">
-    The Tenant that this Identity Provider belongs to. The field appears only when you select a specific Tenant on the previous page. When you select `Global identity provider` on the previous page, the field doesn't appear.
-  </APIField>
-  <APIField name="Name" required>
-    A unique name for the Identity Provider. FusionAuth uses the name for display only, and you can change the name later.
-  </APIField>
-  <APIField name="Issuer" required>
-    The [[SAML Entity Id::EntityId]] (unique identifier) of the SAML v2 Identity Provider. The Identity Provider gives you this value.
-  </APIField>
-  <APIField name="Verification keys" required since="1.69.0">
-    The keys in [[Key Master]] that verify the signature on SAML responses from the Identity Provider. Import every signing certificate that the Identity Provider publishes, and add all of them. The key marked **Default** verifies responses whose signature doesn't include a certificate. For more information, see [Signature Verification](/docs/authentication/identity-providers/overview-samlv2#signature-verification).
-  </APIField>
-  <APIField name="Linking strategy" optional since="1.28.0">
-    The linking strategy for the SAML v2 Identity Provider. For more information, see [Linking Strategies](/docs/authentication/identity-providers/linking-strategies).
+1. On the <Breadcrumb>Applications</Breadcrumb> tab, turn on **Enabled** for each Application that users log in to from the IdP. To register new users for the Application, turn on **Create registration**.
 
-    <LinkingStrategyEditLimit />
-  </APIField>
-  <APIField name="Reconcile lambda" optional>
-    A lambda that maps custom claims from the SAML response to the FusionAuth `User` and `Registration`. For more information, see [SAML v2 Reconcile Lambda](/docs/lambdas/reconcile/samlv2-response-reconcile).
+1. Click <IconButton icon="save" />.
 
-    To configure a lambda, navigate to <Breadcrumb>Customizations -> Lambdas</Breadcrumb>.
-  </APIField>
-  <APIField name="Enable debug logging" optional>
-    Some Identity Providers don't comply with the SAML and XML signing specifications, which makes the integration harder.
+</Steps>
 
-    When you enable debug logging, FusionAuth writes debugging information to the Event Log during a SAML login. To view the Event Log, navigate to <Breadcrumb>System -> Event Log</Breadcrumb>.
-  </APIField>
-</APIBlock>
+For a description of each field, see [Form Fields](/docs/authentication/identity-providers/samlv2-settings#form-fields).
 
-### Tenants
+## Set the Redirect URL
 
-<IdpTenantsTab />
+After login, FusionAuth sends the user to a URL in **Authorized redirect URLs** of the Application. To add the URL:
 
-### Options
+<Steps>
 
-<Screenshot id="idp-samlv2-idp-initiated-add-options" url="/admin/identity-provider/add/SAMLv2IdPInitiated?identityProvider.tenantId=30663132-6464-6665-3032-326466613934&global=false#options" crop="#screenshot-band" cropPadding={0} alt="The Options section of the form to add a SAML v2 IdP Initiated Identity Provider." />
+1. Navigate to <Breadcrumb>Applications</Breadcrumb>, and click <IconButton icon="edit" /> next to the Application.
 
-#### Form Fields
+1. On the <Breadcrumb>OAuth</Breadcrumb> tab, add the URL that users land on after login to **Authorized redirect URLs**.
 
-<APIBlock>
-  <APIField name="Unique Id claim" optional>
-    The name of the claim in the SAML response that contains the unique Id of the user. When you leave out the claim, FusionAuth uses the `NameID`.
-  </APIField>
-  <APIField name="Use NameId for email" optional>
-    When enabled, FusionAuth reads the email address of the user from the `NameID` in the SAML response.
-  </APIField>
-  <APIField name="Email claim" required>
-    The name of the email claim in the SAML response.
+1. Click <IconButton icon="save" />.
 
-    When **Use NameId for email** is enabled, the Admin UI hides this field, and the field isn't required.
-  </APIField>
-  <APIField name="Username claim" optional>
-    The name of the username claim in the SAML response. FusionAuth never uses the `NameID` as the username. When you leave out the claim, the user has no username unless the reconcile lambda sets one. Set the claim when the **Linking strategy** links by username.
-  </APIField>
-  <APIField name="Require encrypted assertions" optional since="1.55.1">
-    When enabled, FusionAuth requires encrypted assertions in SAML responses from the Identity Provider. FusionAuth rejects a SAML response that contains an unencrypted assertion.
-  </APIField>
-  <APIField name="Assertion decryption key" optional since="1.55.1">
-    The key that decrypts SAML responses. This field is required when **Require encrypted assertions** is enabled. To create, manage, or import a key, navigate to <Breadcrumb>Settings -> Key Master</Breadcrumb>.
+</Steps>
 
-    The key must contain an RSA private key. Give the matching public key or certificate to the SAML Identity Provider, which uses the public key to encrypt assertions.
-  </APIField>
-</APIBlock>
+## Configure the SAML v2 Identity Provider
 
-## Integration Details
+<Steps>
 
-After you configure the Identity Provider, FusionAuth displays the values that your SAML v2 Identity Provider needs to trust FusionAuth as a [[relying party]]. To view the values, navigate to <Breadcrumb>Settings -> Identity Providers</Breadcrumb>, and click <IconButton icon="view" /> next to your SAML provider.
+1. In the FusionAuth Admin UI, navigate to <Breadcrumb>Settings -> Identity Providers</Breadcrumb>, and click <IconButton icon="view" /> next to the Identity Provider.
 
-<Screenshot id="idp-list-saml-idp-initiated-view" width={1600} url="/admin/identity-provider/" height={800} alt="The Identity Providers list in the Admin UI, with the view action next to a SAML v2 IdP Initiated provider.">
-  <Highlight selector="[data-hl='idp-menu-item']" />
-</Screenshot>
+    <Screenshot id="idp-list-saml-idp-initiated-view" width={1600} url="/admin/identity-provider/" height={800} alt="The Identity Providers list in the Admin UI, with the view action next to a SAML v2 IdP Initiated provider.">
+      <Highlight selector="[data-hl='idp-menu-item']" />
+    </Screenshot>
 
-Scroll to the <Breadcrumb>SAML v2 Integration details</Breadcrumb> section. The section contains the values you need to configure the integration with the SAML v2 IdP.
+1. In the <Breadcrumb>SAML v2 Integration details</Breadcrumb> section, find the Application in **IdP Initiated Callback URLs (ACS)**, and copy the URL.
 
-### SAML v2 Integration Details
+    <Screenshot id="idp-view-saml-idp-initiated" url="/admin/identity-provider/" height={1000} alt="The SAML v2 Integration details section of a SAML v2 IdP Initiated Identity Provider in the Admin UI.">
+      <Highlight selector="[data-hl='idp-dialog-section']" />
+    </Screenshot>
 
-<Screenshot id="idp-view-saml-idp-initiated" url="/admin/identity-provider/" height={1000} alt="The SAML v2 Integration details section of a SAML v2 IdP Initiated Identity Provider in the Admin UI.">
-  <Highlight selector="[data-hl='idp-dialog-section']" />
-</Screenshot>
+1. In the SAML v2 Identity Provider, set the ACS URL, sometimes called the single sign-on URL, to the copied URL. To get a refresh token, add `?scope=offline_access` to the URL.
 
-#### Fields
+1. In the SAML v2 Identity Provider, set the Audience, sometimes called the SP EntityId, to **Issuer** from the Integration Details.
 
-<Fields idp_init />
+1. In the SAML v2 Identity Provider, set `RelayState` to the URL from **Authorized redirect URLs**. When you leave out `RelayState`, FusionAuth uses the first URL in **Authorized redirect URLs**.
 
-## CORS Configuration
+</Steps>
 
-To complete the login request, the SAML v2 Identity Provider sends an HTTP `POST` request to the [[Assertion Consumer Service::callback URL]] in FusionAuth. To let the request through the [[CORS]] filter, navigate to <Breadcrumb>Settings -> System -> CORS</Breadcrumb>. Then add the origin of the SAML IdP as an **Allowed Origin** in the CORS configuration.
+For the rules that FusionAuth applies to the redirect URI and scope, see [SAML v2 IdP-Initiated Login](/docs/authentication/identity-providers/samlv2-idp-initiated-login).
+
+## Configure CORS
+
+<SamlCorsSteps />
+
+## Test the Login
+
+Open a private browser window, log in to the SAML v2 Identity Provider, and open the FusionAuth application from the IdP dashboard. FusionAuth redirects you to the redirect URL with an authorization code. Your application then exchanges the code for tokens at the [Token endpoint](/docs/apis/oauth/token).
 
 ## Troubleshooting
 
-To troubleshoot a SAML flow, enable **Enable debug logging**, and complete the SAML flow. Then navigate to <Breadcrumb>System -> Event Log</Breadcrumb>, and review the entries for configuration issues.
-
-For help with an invalid signature error, see [Invalid Signature Errors](/docs/authentication/identity-providers/overview-samlv2#invalid-signature-errors).
+<SamlTroubleshooting />
