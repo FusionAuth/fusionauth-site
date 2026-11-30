@@ -151,6 +151,14 @@ Every scheduled docs workflow follows the same rules:
 
 We automatically generate a single `sitemap.xml` file that we use for the entire `fusionauth.io` domain. All of the docs, blog, dev-tools, articles, and isolated pages involved in the Astro build get automatically included during the build itself. For `fusionauth.io` content managed externally, we manually add entries to [`astro/public/sitemap-io.xml`](astro/public/sitemap-io.xml).
 
+The CRM publishes no list of its pages, so `scripts/check-sitemap-io.mjs` crawls the live site to keep `sitemap-io.xml` accurate. The crawl starts at the home page and at every URL in the file, and skips the paths the Astro build serves. The script reports entries that return an error, redirect, show a "not found" page, or are marked `noindex`, and live pages that the file leaves out. To run the check, run this from the repository root:
+
+```shell-session
+node scripts/check-sitemap-io.mjs
+```
+
+The weekly **Check external content** workflow runs the same check and lists the changes in the run summary. Edit `sitemap-io.xml` by hand to apply the changes.
+
 ## LLMs.txt
 
 The root `fusionauth.io` LLMs.txt file lives in [`astro/public/llms.txt`](astro/public/llms.txt). We manually add entries to it to keep it up-to-date with changes to the io site. Documentation `llms.txt` files (we produce a tree structure due to site size) are automatically generated. But do note that the root LLMs.txt needs to be updated to point to them properly.

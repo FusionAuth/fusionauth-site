@@ -47,17 +47,17 @@ function buildSitemap() {
       'astro:config:done': ({ config }: { config: { site?: string } }) => {
         siteUrl = (config.site ?? 'https://fusionauth.io').replace(/\/$/, '');
       },
+      // runs after indexPages(), so folder pages already sit at <folder>/index.html
       'astro:build:done': async ({ dir, pages }: { dir: URL; pages: { pathname: string }[] }) => {
         const ioXml = await readFile(new URL('sitemap-io.xml', dir), 'utf-8');
-        const ioUrls = [...ioXml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
+        const ioUrls = [...ioXml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1].trim());
 
         const docUrls: string[] = [];
         for (const { pathname } of pages) {
-          if (pathname.startsWith('/landing/') || pathname.endsWith('.md') || pathname === '/404') continue;
-          const p = pathname === '' ? '/' : (pathname.startsWith('/') ? pathname : '/' + pathname);
-          const rel = p === '/' ? 'index.html' : p.slice(1) + '/index.html';
-          const isIndex = existsSync(new URL(rel, dir));
-          docUrls.push(siteUrl + (isIndex ? (p === '/' ? '/' : p + '/') : p));
+          const p = '/' + pathname.replace(/^\/+|\/+$/g, '');
+          if (p === '/404' || p.startsWith('/landing/') || p.endsWith('.md')) continue;
+          const isIndex = p === '/' || existsSync(new URL(p.slice(1) + '/index.html', dir));
+          docUrls.push(siteUrl + (isIndex ? p.replace(/\/?$/, '/') : p));
         }
 
         const allUrls = [...new Set([...ioUrls, ...docUrls])].sort();
@@ -73,7 +73,6 @@ function buildSitemap() {
     },
   };
 }
-
 
 const mdxComponentImports =
   "import APIField from 'src/components/api/APIField.astro';\n" +
@@ -274,8 +273,8 @@ const config = defineConfig({
         features: { smartPunctuation: false },
       })
     }),
-    buildSitemap(),
     indexPages(),
+    buildSitemap(),
     astroToc({ articleSelector: ['article.fusion-article section', 'article.fusion-article', 'article', 'main'] }),
     genMarkdownPages({
       pageFilter: (url) => !url.startsWith('/articles/') && url !== '/articles.md' && !url.startsWith('/blog/'),
@@ -330,7 +329,7 @@ const config = defineConfig({
       llmsTxtPath: 'articles/llms.txt',
       llmsTxtTitle: 'FusionAuth Articles',
       llmsTxtDescription: 'In-depth articles on CIAM, authentication, OAuth, and identity management from the FusionAuth team. For technical API and integration documentation, see the [FusionAuth Docs index](https://fusionauth.io/docs/llms.txt).',
-      trimTitleSuffix: ' | FusionAuth Docs',
+      trimTitleSuffix: ' | FusionAuth Articles',
       spokesDir: 'articles',
       inlineCategories: ['Overview'],
     }),
@@ -347,6 +346,7 @@ const config = defineConfig({
       llmsTxtPath: 'blog/llms.txt',
       llmsTxtTitle: 'FusionAuth Blog',
       llmsTxtDescription: 'News, tutorials, comparisons, and technical content from the FusionAuth team. For technical API and integration documentation, see the [FusionAuth Docs index](https://fusionauth.io/docs/llms.txt).',
+      trimTitleSuffix: ' | FusionAuth Blog',
     }),
     openapiSummary(),
     // only run link validators when not in a preview/deploy build
