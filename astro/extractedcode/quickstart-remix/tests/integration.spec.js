@@ -1,117 +1,91 @@
 const { test, expect } = require('@playwright/test');
 
-function trackPageDiagnostics(page) {
-  const consoleMessages = [];
-  const pageErrors = [];
+const app = 'http://localhost:3000';
+const fusionAuth = 'http://localhost:9011';
+const apiKey = 'this_really_should_be_a_long_random_alphanumeric_value_but_this_still_works';
+const applicationId = 'f0510a74-da7a-4101-a474-05e7f1d5ba7e';
+const stage = process.env.QUICKSTART_STAGE;
 
-  page.on('console', msg => {
-    consoleMessages.push(`[${msg.type()}] ${msg.text()}`);
-  });
+test.use({ actionTimeout: 10000 });
 
-  page.on('pageerror', err => {
-    pageErrors.push(err.message);
-  });
-
-  return async () => {
-    console.log('\n=== DEBUG INFO ===');
-    console.log('Page URL:', page.url());
-    try {
-      console.log('Page HTML:', await page.content());
-    } catch (contentError) {
-      console.log('Page HTML: <unavailable, page/context already closed>', contentError.message);
-    }
-    console.log('\nConsole messages:', consoleMessages);
-    console.log('\nPage errors:', pageErrors);
-    console.log('=== END DEBUG ===\n');
-  };
+function noteField(page) {
+  return page.getByRole('textbox', { name: 'Your note' });
 }
 
-test('FusionAuth admin login', async ({ page }) => {
-  const dumpDiagnostics = trackPageDiagnostics(page);
+async function saveNote(page, text) {
+  await noteField(page).fill(text);
+  const redirected = page.waitForEvent('framenavigated', frame => frame === page.mainFrame());
+  await page.getByRole('button', { name: 'Save Changes' }).click();
+  await redirected;
+  await expect(noteField(page)).toHaveValue(text);
+}
 
-  try {
-    await page.goto('http://localhost:9011/admin/');
-    await page.waitForLoadState('networkidle');
+async function startLogin(page) {
+  await page.goto(app);
+  await expect(page).toHaveURL(/localhost:3000\/login/);
+  await expect(noteField(page)).toHaveCount(0);
+  await page.getByRole('link', { name: 'Log in with FusionAuth' }).click();
+  await expect(page).toHaveURL(/localhost:9011\/oauth2\/authorize/);
+  expect(new URL(page.url()).searchParams.get('code_challenge_method')).toBe('S256');
+}
 
-    await page.getByPlaceholder('Login').fill('admin@example.com');
-    await page.getByPlaceholder('Password').fill('password');
-    await page.getByRole('button', { name: 'Submit' }).click();
+async function logIn(page, email) {
+  await startLogin(page);
+  await page.getByPlaceholder('Login').fill(email);
+  await page.getByPlaceholder('Password').fill('password');
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page).toHaveURL(url => url.origin === app && url.pathname === '/');
+}
 
-    await expect(page).toHaveURL(/\/admin\//);
-    await expect(page.getByRole('button', { name: 'admin@example.com' })).toBeVisible();
-  } catch (error) {
-    await dumpDiagnostics();
-    throw error;
-  }
+test('starter app saves a note', async ({ page }) => {
+  test.skip(stage !== '0-start');
+  await page.goto(app);
+  await saveNote(page, 'Starter note');
 });
 
-test('Remix app OAuth login via FusionAuth', async ({ page }) => {
-  const dumpDiagnostics = trackPageDiagnostics(page);
-
-  try {
-    await page.goto('http://localhost:3000');
-
-    await expect(page.getByRole('heading', { name: /Welcome to Changebank/i })).toBeVisible();
-
-    await page.getByRole('link', { name: /Login/i }).click();
-
-    await page.waitForURL(/localhost:9011/);
-
-    await page.getByPlaceholder('Login').fill('richard@example.com');
-    await page.getByPlaceholder('Password').fill('password');
-    await page.getByRole('button', { name: 'Submit' }).click();
-
-    await page.waitForURL(/localhost:3000\/account/);
-
-    await expect(page.getByText('richard@example.com')).toBeVisible();
-    await expect(page.getByRole('link', { name: /Logout/i })).toBeVisible();
-
-    await page.getByRole('link', { name: /Logout/i }).click();
-
-    await page.waitForURL('http://localhost:3000/');
-    await expect(page.getByRole('link', { name: /Login/i })).toBeVisible();
-  } catch (error) {
-    await dumpDiagnostics();
-    throw error;
-  }
+test('FusionAuth login, note edit, and logout', async ({ page }) => {
+  test.skip(stage !== '1-fusionauth-added');
+  await logIn(page, 'richard@example.com');
+  await expect(noteField(page)).toHaveValue('Starter note');
+  const response = await page.request.post(app + '/', { form: { content: 'Invalid write' } });
+  expect(response.status()).toBe(403);
+  await saveNote(page, 'Shared note');
+  await page.getByRole('button', { name: 'Logout' }).click();
+  await expect(page).toHaveURL(url => url.origin === app && url.pathname === '/login');
+  await startLogin(page);
+  await expect(page.getByPlaceholder('Login')).toBeVisible();
 });
 
-test('Make Change calculates change correctly', async ({ page }) => {
-  const dumpDiagnostics = trackPageDiagnostics(page);
+test('each user gets their own note', async ({ page, browser, request }) => {
+  test.skip(stage !== '2-multi-user');
+  test.setTimeout(60000);
+  const headers = { Authorization: apiKey };
+  const created = await request.post(`${fusionAuth}/api/user/registration`, {
+    headers,
+    data: {
+      user: { email: 'monica@example.com', password: 'password', firstName: 'Monica', lastName: 'Hall' },
+      registration: { applicationId },
+      skipVerification: true,
+    },
+  });
+  expect(created.ok()).toBeTruthy();
+  const monicaId = (await created.json()).user.id;
 
   try {
-    await page.goto('http://localhost:3000');
-    await page.getByRole('link', { name: /Login/i }).click();
+    await logIn(page, 'richard@example.com');
+    await expect(page.getByRole('heading', { name: 'Welcome, Richard Hendricks' })).toBeVisible();
+    await expect(noteField(page)).toHaveValue('Write a note, Richard Hendricks.');
+    await saveNote(page, 'Richard’s private note');
 
-    await page.waitForURL(/localhost:9011/);
-    await page.getByPlaceholder('Login').fill('richard@example.com');
-    await page.getByPlaceholder('Password').fill('password');
-    await page.getByRole('button', { name: 'Submit' }).click();
+    const otherPage = await browser.newPage();
+    await logIn(otherPage, 'monica@example.com');
+    await expect(otherPage.getByRole('heading', { name: 'Welcome, Monica Hall' })).toBeVisible();
+    await expect(noteField(otherPage)).toHaveValue('Write a note, Monica Hall.');
+    await saveNote(otherPage, 'Monica’s private note');
 
-    await page.waitForURL(/localhost:3000\/account/);
-    await page.getByRole('link', { name: 'Make Change' }).click();
-    await page.waitForURL(/localhost:3000\/change/);
-
-    // These amounts are the ones that expose floating-point error: computing
-    // them as dollars rather than whole cents drops a cent, so 0.29 renders as
-    // "$0.28 with 5 nickels and 3 pennies".
-    const cases = [
-      { amount: '0.29', total: '0.29', nickels: '5', pennies: '4' },
-      { amount: '0.58', total: '0.58', nickels: '11', pennies: '3' },
-      { amount: '1.02', total: '1.02', nickels: '20', pennies: '2' },
-      { amount: '0.15', total: '0.15', nickels: '3', pennies: '0' },
-    ];
-
-    for (const { amount, total, nickels, pennies } of cases) {
-      await page.locator('input[name="amount"]').fill(amount);
-      await page.getByRole('button', { name: 'Make Change' }).click();
-
-      await expect(page.locator('.change-message')).toHaveText(
-        `We can make change for $${total} with ${nickels} nickels and ${pennies} pennies!`
-      );
-    }
-  } catch (error) {
-    await dumpDiagnostics();
-    throw error;
+    await page.reload();
+    await expect(noteField(page)).toHaveValue('Richard’s private note');
+  } finally {
+    await request.delete(`${fusionAuth}/api/user/${monicaId}?hardDelete=true`, { headers });
   }
 });
