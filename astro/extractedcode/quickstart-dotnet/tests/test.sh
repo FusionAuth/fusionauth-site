@@ -19,6 +19,8 @@ cleanup() {
   if [ -d "$FA_REPO_DIR" ]; then
     (cd "$FA_REPO_DIR" && docker compose down -v) || true
   fi
+  # The containers write files as root, so delete them from a container first.
+  docker run --rm -v "$WORK_DIR:/work" alpine find /work -mindepth 1 -delete || true
   rm -rf "$WORK_DIR"
 }
 trap cleanup EXIT
