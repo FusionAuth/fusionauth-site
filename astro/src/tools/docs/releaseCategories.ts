@@ -18,7 +18,7 @@ export const releaseImpacts = [
     id: 'caution',
     label: 'Requires review',
     chipLabel: 'Requires Review',
-    description: 'This change may affect a small number of installations. Test before you update.',
+    description: 'This change may affect a small number of installations.',
     color: 'var(--color-danger)',
     icon: 'caution',
   },
