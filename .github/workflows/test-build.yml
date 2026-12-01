@@ -91,6 +91,36 @@ jobs:
           NODE_OPTIONS=--max_old_space_size=8192 npm run dev-build
         shell: /usr/bin/bash -e -o pipefail {0}
 
+      # separate package, so the site build never installs Playwright
+      - name: Cache accessibility check dependencies
+        id: cache-a11y
+        uses: actions/cache@v6
+        with:
+          path: |
+            astro/a11y/node_modules
+            ~/.cache/ms-playwright
+          key: ${{ runner.os }}-a11y-${{ hashFiles('astro/a11y/package-lock.json') }}
+
+      - name: Install accessibility check dependencies
+        if: steps.cache-a11y.outputs.cache-hit != 'true'
+        run: |
+          cd astro/a11y
+          npm ci
+        shell: bash
+
+      # the browser download is cached; --with-deps still installs the system libraries
+      - name: Install the accessibility check browser
+        run: |
+          cd astro/a11y
+          npx playwright install --with-deps chromium
+        shell: bash
+
+      - name: Check accessibility
+        run: |
+          cd astro
+          npm run a11y
+        shell: /usr/bin/bash -e -o pipefail {0}
+
       - name: Check APIs for completeness against client libs
         run: bash scripts/check-apis.sh --pr
 

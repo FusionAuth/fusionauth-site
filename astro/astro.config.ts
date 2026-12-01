@@ -378,6 +378,7 @@ const config = defineConfig({
         '/partners-form', '/resource/all', '/sso', '/kubernetes',
         '/compare-fusionauth', '/security', '/customers-partners',
         '/license-faq', '/feature-list', '/product-privacy-policy', '/passkeys',
+        '/about-us', '/privacy-policy', '/cookie-policy',
         '/legal/data-processing-addendum.pdf',
         '/auth0-migration',
       ],
