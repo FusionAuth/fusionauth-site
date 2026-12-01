@@ -346,8 +346,6 @@ const config = {
           : await page.evaluate(id => document.querySelector(`el-tab-list button[aria-controls="${id}"]`)?.textContent.trim(), fragment);
         if (!appTab) throw new Error(`no tab for #${fragment}`);
         await selectTab(page, appTab);
-        await page.locator('button').filter({ hasText: appTab }).first().click({ timeout: 3000 });
-        await selectTab(page, appTab);
       } catch (e) {
         throw new Error(`application/edit tab failed: ${e.message}`, { cause: e });
       }
