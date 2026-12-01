@@ -94,6 +94,8 @@
   --color-hover-bg: rgb(186 230 253 / 0.6);
   --color-sidebar-hover-bg: #fff7ed;
   --color-sidebar-current-text: #9a3412;
+  --color-details-border: #bae6fd;
+  --color-details-border-hover: #7dd3fc;
   --color-sidebar-current-bg: #ffedd5;
   --color-interactive-border: #0284c7;
   --color-nav-text: #334155;
@@ -137,7 +139,7 @@
   --footer-text: #475569;
 
   /* glass nav bar */
-  --color-glass-bg: rgb(255 255 255 / 0.75);
+  --color-glass-bg: rgb(255 255 255 / 0.6);
   --color-glass-border: rgb(15 23 42 / 0.1);
   --color-glass-shadow: rgb(15 23 42 / 0.1);
   --color-glass-highlight: rgb(255 255 255 / 0.6);
@@ -178,6 +180,8 @@
   --color-hover-bg: rgb(14 165 233 / 0.14);
   --color-sidebar-hover-bg: rgb(255 125 39 / 0.08);
   --color-sidebar-current-text: #fdba74;
+  --color-details-border: rgb(56 189 248 / 0.25);
+  --color-details-border-hover: rgb(56 189 248 / 0.45);
   --color-sidebar-current-bg: rgb(255 125 39 / 0.16);
   --color-interactive-border: #38bdf8;
   --color-nav-text: #cbd5e1;
@@ -217,7 +221,7 @@
   --color-footer-border: rgb(255 255 255 / 0.15);
   --footer-heading: #f1f5f9;
   --footer-text: #cbd5e1;
-  --color-glass-bg: rgb(11 14 21 / 0.75);
+  --color-glass-bg: rgb(11 14 21 / 0.6);
   --color-glass-border: rgb(255 255 255 / 0.08);
   --color-glass-shadow: rgb(0 0 0 / 0.35);
   --color-glass-highlight: transparent;
@@ -560,13 +564,13 @@ pre[data-has-line-meta] code .line-collapsed.expanded:not(:has(~ .line-collapsed
   html.dark { color-scheme: dark; }
 
   /* the floating nav bar's height, and where sticky content starts below the bar */
-  :root { --nav-height: 3.5rem; --nav-offset: calc(var(--nav-height) + 1rem); }
+  :root { --nav-height: 3.5rem; --nav-offset: calc(var(--nav-height) + 0.25rem); }
   @media (min-width: 1024px) {
     :root { --nav-height: 4.375rem; }
   }
 
   /* sticky offset + scroll margin for release notes */
-  /* the selector sticks at the bar; its padding fills the gap with the page color, so scrolled notes never show between them */
+  /* the selector sticks just under the bar */
   html:has(.release-container) {
     --release-notes-top: var(--nav-height);
     --rn-bg: var(--page-bg);
@@ -857,8 +861,24 @@ foreignObject { overflow: visible; }
 
 #sidebar-toggle:checked ~ #layout-outer #side-nav { display: block; }
 
-/* the release notes selector's top padding is the gap below the nav bar (see --release-notes-top) */
-.release-sticky-header { padding-top: 1.5rem; }
+/* release notes: the scrim stays solid down to the bar's bottom edge, so notes never show through the bar or above the selector */
+html:has(.release-container) .nav-header::before {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1rem), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 1rem), transparent);
+}
+
+/* heading and release note permalinks (#) keep the colors from main: indigo, orange on hover; the doubled class outranks the prose and package rules */
+html a.anchor-link.anchor-link { color: var(--color-indigo-700); }
+html a.anchor-link.anchor-link:hover { color: var(--color-orange-800); }
+html.dark a.anchor-link.anchor-link { color: var(--color-indigo-400); }
+html.dark a.anchor-link.anchor-link:hover { color: var(--color-orange-200); }
+
+/* related cards fade out at the right edge instead of cutting off; end padding lets the last card scroll clear of the fade */
+.related-scroller {
+  padding-right: 4rem;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 4rem), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 4rem), transparent);
+}
 
 /* release note bodies wrap long words, so only wide code scrolls */
 .rni-body { overflow-wrap: anywhere; }
@@ -1054,20 +1074,19 @@ html nav.abt-sidebar.abt-sidebar i { color: var(--color-icon-muted); }
 .dark { --color-icon-muted: #94a3b8; }
 .dark a.group .dark\:text-slate-500, .dark a.group .dark\:text-slate-600 { color: #94a3b8; }
 
-/* fix72: collapsible sections (Details) read as clickable: white fill, blue text and chevron, and a blue border; hover darkens the blue and adds the light blue fill. Doubled selectors outrank the package styles. */
+/* collapsible sections (Details) read as clickable through the blue text and chevron; the border is a subtle tint. Doubled selectors outrank the package styles. */
 html details.abt-details.abt-details {
-  --abt-details-border: var(--color-interactive-border);
-  --abt-details-summary-bg: #ffffff;
+  --abt-details-border: var(--color-details-border);
+  --abt-details-summary-bg: var(--page-bg);
   --abt-details-chevron: var(--color-link);
   box-shadow: none;
 }
-html.dark details.abt-details.abt-details, html .dark details.abt-details.abt-details { --abt-details-summary-bg: #0f172a; }
 html details.abt-details.abt-details > summary.abt-details-summary { color: var(--color-link); }
 html details.abt-details.abt-details .abt-details-chevron { opacity: 1; color: var(--color-link); }
 html details.abt-details.abt-details > summary.abt-details-summary:hover,
 html details.abt-details.abt-details > summary.abt-details-summary:focus-visible { color: var(--color-link-hover); --abt-details-summary-bg: var(--color-hover-bg); }
 html details.abt-details.abt-details:has(> summary:hover),
-html details.abt-details.abt-details:has(> summary:focus-visible) { --abt-details-border: var(--color-link-hover); }
+html details.abt-details.abt-details:has(> summary:focus-visible) { --abt-details-border: var(--color-details-border-hover); }
 html details.abt-details.abt-details > summary:hover .abt-details-chevron { color: var(--color-link-hover); }
 
 /* fix73: every part of the summary (title, inline code, chevron) takes the link blue; !important because prose and package rules color the title's children directly */
@@ -1103,6 +1122,15 @@ html.dark [id^="mermaid-"] .node.d-failed :is(rect,circle,ellipse,polygon,path) 
 html.dark [id^="mermaid-"] .node.d-allow :is(rect,circle,ellipse,polygon,path) { stroke: #4ade80 !important; }
 html.dark [id^="mermaid-"] .node.d-challenge :is(rect,circle,ellipse,polygon,path) { stroke: #f87171 !important; }
 html.dark [id^="mermaid-"] .node.d-focus :is(rect,circle,ellipse,polygon,path) { stroke: #38bdf8 !important; }
+
+/* code nodes: monospace, left-aligned lines; 85% size fits the box the renderer measured with a proportional font, and the 9% shift re-centers the shorter text */
+html [id^="mermaid-"] .node.d-code text {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+  font-size: 0.85em;
+  text-anchor: start !important;
+  transform-box: fill-box;
+  transform: translate(-50%, 9%);
+}
 
 /* fix102: the same roles on subgraph containers (monitoring diagrams) */
 html [id^="mermaid-"] .cluster.d-client rect { fill: #bae6fd !important; stroke: #0369a1 !important; }
