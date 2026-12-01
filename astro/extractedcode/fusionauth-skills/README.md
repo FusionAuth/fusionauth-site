@@ -18,11 +18,13 @@ To learn about FusionAuth, ask a question such as "How do I add Login with Googl
 
 ## Data
 
-The install skill downloads the Docker Compose file from `fusionauth.io` and pulls the FusionAuth, PostgreSQL, and OpenSearch images from Docker Hub. FusionAuth then runs on your machine and stores data in Docker volumes. The skill sets the optional `INSTALLATION_SOURCE` environment variable to your harness and model name, which tells FusionAuth that the install was AI-assisted.
+The install skill copies the Docker Compose file that ships with the plugin, and pulls the FusionAuth, PostgreSQL, and OpenSearch images from Docker Hub. The plugin version matches the FusionAuth release that the compose file pins. FusionAuth then runs on your machine and stores data in Docker volumes. The skill sets the optional `INSTALLATION_SOURCE` environment variable to your harness and model name, which tells FusionAuth that the install was AI-assisted.
 
 The integration skill reads QuickStarts from `fusionauth.io` and installs the libraries each QuickStart names from your language's package registry.
 
 The MCP server sends your questions to `https://ai.fusionauth.io/mcp/docs?client=plugin`. The MCP server needs no account or sign-in.
+
+For how FusionAuth handles your data, see the [FusionAuth Privacy Policy](https://fusionauth.io/privacy-policy).
 
 ## Source
 

@@ -94,11 +94,11 @@ The [`fusionauth-skills`](astro/extractedcode/fusionauth-skills) folder is the F
 
 Both MCP manifests use `https://ai.fusionauth.io/mcp/docs?client=plugin`, and the server ignores the query string. Keep the query string. Every FusionAuth claude.ai account has a "Kapa AI - FusionAuth" connector at the plain URL, and Claude Code hides a plugin's MCP server when the server's URL matches a connector, even a disabled connector.
 
-When you change a skill or the shared metadata, change both manifests. `tests/test.sh` fails when the name, description, license, repository, or MCP server URLs drift apart, or when `plugin.json` breaks an OpenAI field limit.
+When you change a skill or the shared metadata, change both manifests. `tests/test.sh` fails when the name, description, license, repository, version, privacy policy URL, or MCP server URLs drift apart, when the bundled compose file differs from `astro/public/docs/docker-compose.yml`, or when `plugin.json` breaks an OpenAI field limit.
 
 #### Claude
 
-A merge to `main` exports the folder to [FusionAuth/fusionauth-skills](https://github.com/FusionAuth/fusionauth-skills), and the Claude directory scans each new commit on that repository's `main` branch. By default, an Anthropic reviewer approves each scanned version before the directory publishes the version. `.claude-plugin/plugin.json` has no `version`, so the directory tracks commits and nobody has to raise a version number. To check the plugin locally, run `claude plugin validate astro/extractedcode/fusionauth-skills`. To try the plugin in Claude Code, run `claude --plugin-dir astro/extractedcode/fusionauth-skills`.
+A merge to `main` exports the folder to [FusionAuth/fusionauth-skills](https://github.com/FusionAuth/fusionauth-skills), and the Claude directory scans each new commit on that repository's `main` branch. By default, an Anthropic reviewer approves each scanned version before the directory publishes the version. Both manifests set `version` to the FusionAuth release in [`fusionauth-version`](fusionauth-version), and the release pin in [Update the docs for a new FusionAuth release](#update-the-docs-for-a-new-fusionauth-release) raises both. A change to a skill between releases keeps the current version until the next pin. The directory rejects a set-up step that downloads and runs files without a pinned version and checksum, so the install skill copies the compose file that ships in `skills/install-fusionauth-docker` instead of downloading one. To check the plugin locally, run `claude plugin validate astro/extractedcode/fusionauth-skills`. To try the plugin in Claude Code, run `claude --plugin-dir astro/extractedcode/fusionauth-skills`.
 
 The scans start after a one-time submission:
 
@@ -110,7 +110,7 @@ The scans start after a one-time submission:
 
 The OpenAI directory needs a ZIP upload for each change to a skill or to the metadata. Changes to the MCP server's tools need no upload, because OpenAI scans the server daily. The uploader needs the **Apps Management Write** permission in the FusionAuth OpenAI organization, and the organization needs business verification.
 
-1. Raise `version` in `plugin.json`, and merge the change.
+1. Merge a change that raises `version` in `plugin.json`. The release pin raises `version` to each new FusionAuth release, so upload after each pin.
 1. Run the following commands from the repository root. The ZIP holds only the files OpenAI reads, and lands outside the repository so nobody commits the ZIP by mistake:
 
    ```console
@@ -152,7 +152,7 @@ The [`fusionauth-version`](fusionauth-version) file names the FusionAuth release
 When a release ships, run each command from the repository root:
 
 1. Merge the release notes and reference docs for the release into `main`.
-1. Pin the release. The script writes `fusionauth-version` and copies the version into the Docker Compose files and the production Docker examples. Don't edit those copies by hand:
+1. Pin the release. The script writes `fusionauth-version` and copies the version into the Docker Compose files, the production Docker examples, and the FusionAuth plugin's manifests and bundled compose file. Don't edit those copies by hand:
 
    ```console
    FUSIONAUTH_VERSION=<version> bash scripts/update_fusionauth_version.sh
