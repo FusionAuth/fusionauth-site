@@ -10,19 +10,20 @@ on:
         required: false
         default: '0.002'
         type: string
-      shards:
-        description: number of parallel capture shards, each with its own FusionAuth stack
-        required: false
-        default: '4'
-        type: string
 
 permissions:
   contents: write
   pull-requests: write
 
 jobs:
-  update:
+  # one runner per shard, each with its own FusionAuth stack; add a shard to the list to split further
+  capture:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
 
     steps:
       - uses: actions/checkout@v7
@@ -43,19 +44,68 @@ jobs:
         run: npm ci
         working-directory: ./astro/screenshots
 
+      - name: Capture shard ${{ matrix.shard }}
+        run: |
+          set -o pipefail
+          rm -f public/img/docs/screenshots/*.png
+          npm run screenshots -- --strict --shard "${{ matrix.shard }}/${{ strategy.job-total }}" 2>&1 | tee capture.log
+        working-directory: ./astro
+        env:
+          FUSIONAUTH_LICENSE_KEY: ${{ secrets.FUSIONAUTH_LICENSE_KEY }}
+
+      # a failed or killed shard still uploads what it took, so the update job can report it
+      - name: Upload captures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: shard-${{ matrix.shard }}
+          path: |
+            astro/capture.log
+            astro/public/img/docs/screenshots/*.png
+          if-no-files-found: ignore
+
+  update:
+    needs: capture
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: astro/screenshots/package-lock.json
+
+      # the comparison loads its image libraries from the CLI
+      - name: Install screenshots CLI
+        run: npm ci
+        working-directory: ./astro/screenshots
+
+      - name: Download captures
+        uses: actions/download-artifact@v8
+        with:
+          pattern: shard-*
+          path: ${{ runner.temp }}/shards
+
       # script exits 0 when unchanged, 2 when there's something to review, else failed
-      - name: Regenerate and compare
+      - name: Compare
         id: refresh
         run: |
           set +e
-          scripts/refresh-screenshots.sh --threshold "${{ inputs.threshold || '0.002' }}" --shards "${{ inputs.shards || '4' }}" 2>&1 | tee "$RUNNER_TEMP/refresh.log"
+          rm -f astro/public/img/docs/screenshots/*.png
+          cp "$RUNNER_TEMP"/shards/*/public/img/docs/screenshots/*.png astro/public/img/docs/screenshots/
+          cat "$RUNNER_TEMP"/shards/*/capture.log > "$RUNNER_TEMP/capture.log"
+          failed=$([ "$CAPTURE_RESULT" = success ] || echo --capture-failed)
+          scripts/refresh-screenshots.sh --threshold "${{ inputs.threshold || '0.002' }}" --capture-log "$RUNNER_TEMP/capture.log" $failed 2>&1 | tee "$RUNNER_TEMP/refresh.log"
           status=${PIPESTATUS[0]}
           set -e
           if [ "$status" -gt 2 ]; then exit "$status"; fi
           if [ "$status" -eq 1 ]; then exit 1; fi
           echo "changed=$([ "$status" -eq 2 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
         env:
-          FUSIONAUTH_LICENSE_KEY: ${{ secrets.FUSIONAUTH_LICENSE_KEY }}
+          CAPTURE_RESULT: ${{ needs.capture.result }}
 
       # a failed capture still compares the screenshots that worked, so upload its diffs too
       - name: Upload diff images

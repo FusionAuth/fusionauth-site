@@ -13,6 +13,8 @@
 #   scripts/refresh-screenshots.sh --compare-only       # skip capture, compare what is there
 #   scripts/refresh-screenshots.sh --filter api-key     # regenerate only matching screenshots
 #   scripts/refresh-screenshots.sh --shards 4           # capture in 4 parallel shards
+#   scripts/refresh-screenshots.sh --capture-log capture.log [--capture-failed]
+#                                       # compare images captured elsewhere, e.g. by CI shard jobs
 #
 # Requires Docker and the screenshot CLI (npm ci in astro/screenshots). The browser runs in a
 # pinned container (browserContainer in screenshot.config.mjs), so no local browser install is needed.
@@ -33,20 +35,25 @@ THRESHOLD=0.002
 COMPARE_ONLY=0
 FILTER=""
 SHARDS=1
+CAPTURE_LOG=""
+CAPTURE_FAILED=0
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--threshold) THRESHOLD="$2"; shift 2 ;;
 		--compare-only) COMPARE_ONLY=1; shift ;;
 		--filter) FILTER="$2"; shift 2 ;;
 		--shards) SHARDS="$2"; shift 2 ;;
-		-h|--help) sed -n '3,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+		--capture-log) CAPTURE_LOG="$2"; COMPARE_ONLY=1; shift 2 ;;
+		--capture-failed) CAPTURE_FAILED=1; shift ;;
+		-h|--help) sed -n '3,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 		*) echo "Unknown argument: $1" >&2; exit 1 ;;
 	esac
 done
 
 source "$SCRIPT_DIR/lib/run-locally.sh"
 REPRODUCE="scripts/refresh-screenshots.sh --threshold $THRESHOLD"
-[ "$COMPARE_ONLY" -eq 0 ] || REPRODUCE+=" --compare-only"
+# a CI capture reproduces as a full local run
+[ "$COMPARE_ONLY" -eq 0 ] || [ -n "$CAPTURE_LOG" ] || REPRODUCE+=" --compare-only"
 [ -z "$FILTER" ] || REPRODUCE+=" --filter $(printf '%q' "$FILTER")"
 [ "$SHARDS" -eq 1 ] || REPRODUCE+=" --shards $SHARDS"
 # licensed-feature screenshots read the key from the environment, so it never goes in the printed command
@@ -68,6 +75,10 @@ if [ "$COMPARE_ONLY" -eq 1 ]; then
 	git -C "$REPO_ROOT" archive HEAD astro/public/img/docs/screenshots | tar -x -C "$BASELINE" --strip-components=5
 else
 	cp "$SHOTS_DIR"/*.png "$BASELINE"/ 2>/dev/null
+fi
+if [ -n "$CAPTURE_LOG" ]; then
+	cp "$CAPTURE_LOG" "$BASELINE/capture.log" || exit 1
+	[ "$CAPTURE_FAILED" -eq 0 ] || capture_status=1
 fi
 echo "Baseline: $(ls -1 "$BASELINE" | wc -l | tr -d ' ') committed screenshot(s)"
 
@@ -95,8 +106,8 @@ compare() {
 
 if [ "${capture_status:-0}" -ne 0 ]; then
 	echo "ERROR: capture failed" >&2
-	# the CLI ends with "  - <name>: <error>" for each screenshot it couldn't take, after a "[shard i/n] " prefix when sharded
-	failed=$(sed -n '/screenshot(s) failed:/,$s/^\(\[shard [0-9]*\/[0-9]*\] \)\{0,1\}  - \([^:]*\): \(.*\)$/\2\t\3/p' "$BASELINE/capture.log")
+	# the CLI logs "  [i/n] <name> ... FAILED after <t>s: <error>" as each screenshot fails, after a "[shard i/n] " prefix when sharded, so a killed capture has them too
+	failed=$(sed -n 's/^\(\[shard [0-9]*\/[0-9]*\] \)\{0,1\}  \[[0-9]*\/[0-9]*\] \([^ ]*\) \.\.\. FAILED after [0-9.]*s: \(.*\)$/\2\t\3/p' "$BASELINE/capture.log")
 	if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
 		{
 			printf '## Screenshot capture failed\n\n'
@@ -104,7 +115,7 @@ if [ "${capture_status:-0}" -ne 0 ]; then
 				printf '| Screenshot | Error |\n|------------|-------|\n'
 				printf '%s\n' "$failed" | awk -F '\t' '{ gsub(/\|/, "\\|", $2); printf "| `%s` | %s |\n", $1, $2 }'
 			else
-				printf 'The capture stopped before taking screenshots. See the job log.\n'
+				printf 'The capture stopped without a failed screenshot to report. See the job log.\n'
 			fi
 			printf '\n'
 		} >> "$GITHUB_STEP_SUMMARY"

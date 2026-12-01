@@ -13,6 +13,9 @@ import ClientCredentialsScopesSingleEntity from 'src/content/docs/authentication
 import ClientCredentialsScopesMultipleEntities from 'src/content/docs/authentication/oauth/_client_credentials_scopes_multiple_entities.mdx';
 import ClientCredentialsPermissionsExplanation from 'src/content/docs/authentication/oauth/_client_credentials_permissions_explanation.mdx';
 import RepeatedParameterLimit from 'src/content/docs/_shared/_repeated-parameter-limit.mdx';
+import TableGrid from 'astro-better-tables/TableGrid.astro';
+import Row from 'astro-better-tables/Row.astro';
+import Cell from 'astro-better-tables/Cell.astro';
 
 <span id="token"></span>
 
@@ -38,7 +41,7 @@ If you will be using the Authorization Code grant, you will make a request to th
     This value must be set to `application/x-www-form-urlencoded`.
   </APIField>
   <APIField name="X-FusionAuth-TenantId" type="UUID" optional since="1.58.0">
-    The Tenant to which this token belongs. When working with a token for a [universal application](/docs/concepts/types/applications#universal-applications), you must specify a Tenant ID using either this header or the `tenantId` body parameter.
+    The Tenant to which this token belongs. When working with a token for a [universal application](/docs/concepts/types/universal-applications), you must specify a Tenant ID using either this header or the `tenantId` body parameter.
   </APIField>
 </APIBlock>
 
@@ -98,7 +101,7 @@ Send these fields in the request body as form-encoded data (`application/x-www-f
     <RepeatedParameterLimit />
   </APIField>
   <APIField name="tenantId" type="UUID" optional since="1.58.0">
-    The Tenant to which this token belongs. When working with a token for a [universal application](/docs/concepts/types/applications#universal-applications), you must specify a Tenant ID using either this body parameter or the `X-FusionAuth-TenantId` header. If both are provided, the header is used.
+    The Tenant to which this token belongs. When working with a token for a [universal application](/docs/concepts/types/universal-applications), you must specify a Tenant ID using either this body parameter or the `X-FusionAuth-TenantId` header. If both are provided, the header is used.
 
     <AvailableSince since="1.70.0">
     A Tenant Id is also required for a [CIMD client](/docs/authentication/oauth/client-registration#client-id-metadata-documents). The Tenant Id can also be provided as a URL segment, such as `/oauth2/token/{tenantId}`.
@@ -122,6 +125,8 @@ Resource Owner Password Credentials Grant : Exchange User Credentials for a Toke
 
 If you will be using the Resource Owner Password Credential Grant, you will make a request to the Token endpoint to exchange the user's email and password for an access token.
 
+The Password grant returns tokens to any user in the Tenant, including a user with no Registration for the Application. For more information, see [Users Without a Registration](/docs/authentication/oauth/legacy-grants#users-without-a-registration).
+
 <API method="POST" uri="/oauth2/token"/>
 
 ### Request Headers
@@ -132,7 +137,7 @@ If you will be using the Resource Owner Password Credential Grant, you will make
     This value must be set to `application/x-www-form-urlencoded`.
   </APIField>
   <APIField name="X-FusionAuth-TenantId" type="UUID" optional since="1.58.0">
-    The Tenant to which this token belongs. When working with a token for a [universal application](/docs/concepts/types/applications#universal-applications), you must specify a Tenant ID using either this header or the `tenantId` body parameter.
+    The Tenant to which this token belongs. When working with a token for a [universal application](/docs/concepts/types/universal-applications), you must specify a Tenant ID using either this header or the `tenantId` body parameter.
   </APIField>
 </APIBlock>
 
@@ -203,7 +208,7 @@ Send these fields in the request body as form-encoded data (`application/x-www-f
     * `offline_access` - This scope scope is used to request a `refresh_token` be returned in the response
   </APIField>
   <APIField name="tenantId" type="UUID" optional since="1.58.0">
-    The Tenant to which this token belongs. When working with a token for a [universal application](/docs/concepts/types/applications#universal-applications), you must specify a Tenant ID using either this body parameter or the `X-FusionAuth-TenantId` header.
+    The Tenant to which this token belongs. When working with a token for a [universal application](/docs/concepts/types/universal-applications), you must specify a Tenant ID using either this body parameter or the `X-FusionAuth-TenantId` header.
   </APIField>
   <APIField name="user_code" type="String" optional since="1.11.0">
     The end-user verification code.
@@ -236,7 +241,7 @@ This is the Device Access Token Request portion of the [Device Authorization Gra
     This value must be set to `application/x-www-form-urlencoded`.
   </APIField>
   <APIField name="X-FusionAuth-TenantId" type="UUID" optional since="1.58.0">
-    The Tenant to which this token belongs. When working with a token for a [universal application](/docs/concepts/types/applications#universal-applications), you must specify a Tenant ID using either this header or the `tenantId` body parameter.
+    The Tenant to which this token belongs. When working with a token for a [universal application](/docs/concepts/types/universal-applications), you must specify a Tenant ID using either this header or the `tenantId` body parameter.
   </APIField>
 </APIBlock>
 
@@ -264,7 +269,7 @@ Send these fields in the request body as form-encoded data (`application/x-www-f
     This value must be set to `urn:ietf:params:oauth:grant-type:device_code`
   </APIField>
   <APIField name="tenantId" type="UUID" optional since="1.58.0">
-    The Tenant to which this token belongs. When working with a token for a [universal application](/docs/concepts/types/applications#universal-applications), you must specify a Tenant ID using either this body parameter or the `X-FusionAuth-TenantId` header.
+    The Tenant to which this token belongs. When working with a token for a [universal application](/docs/concepts/types/universal-applications), you must specify a Tenant ID using either this body parameter or the `X-FusionAuth-TenantId` header.
   </APIField>
 </APIBlock>
 
@@ -282,15 +287,42 @@ client_id=3c219e58-ed0e-4b18-ad48-f4f92793ae32&device_code=GmRhmhcxhwAzkoEqiMEg_
 The following response applies to the [Complete the Authorization Code Grant Request](#complete-the-authorization-code-grant-request), [Refresh Token Grant Request](#refresh-token-grant-request) and [Complete the Device Authorization Grant Request](#complete-the-device-authorization-grant-request) examples.
 
 
-_Response Codes_
-
-| Code | Description                                                                                                                                                                                                         |
-|------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| 200  | The request was successful.                                                                                                                                                                                         |
-| 400  | The request was invalid and/or malformed. The response will contain a JSON message with the specific errors. The error response JSON is covered in the [<Breadcrumb>OAuth Error</Breadcrumb> section](/docs/apis/oauth/oauth-error) of the API documentation. |
-| 401  | The client could not be verified. Verify your `client_id` and `client_secret` are valid and authorized for this request.                                                                                            |
-| 500  | There was a FusionAuth internal error. A stack trace is provided and logged in the FusionAuth log files.                                                                                                            |
-| 503  | The search index is not available or encountered an exception so the request cannot be completed. The response will contain a JSON body.                                                                            |
+<TableGrid caption="Response Codes" widths="1 6">
+  <Row slot="head">
+    <Cell header>Code</Cell>
+    <Cell header>Description</Cell>
+  </Row>
+  <Row>
+    <Cell>200</Cell>
+    <Cell>
+      The request was successful.
+    </Cell>
+  </Row>
+  <Row>
+    <Cell>400</Cell>
+    <Cell>
+      The request was invalid and/or malformed. The response will contain a JSON message with the specific errors. The error response JSON is covered in the [<Breadcrumb>OAuth Error</Breadcrumb> section](/docs/apis/oauth/oauth-error) of the API documentation.
+    </Cell>
+  </Row>
+  <Row>
+    <Cell>401</Cell>
+    <Cell>
+      The client could not be verified. Verify your `client_id` and `client_secret` are valid and authorized for this request.
+    </Cell>
+  </Row>
+  <Row>
+    <Cell>500</Cell>
+    <Cell>
+      There was a FusionAuth internal error. A stack trace is provided and logged in the FusionAuth log files.
+    </Cell>
+  </Row>
+  <Row>
+    <Cell>503</Cell>
+    <Cell>
+      The search index is not available or encountered an exception so the request cannot be completed. The response will contain a JSON body.
+    </Cell>
+  </Row>
+</TableGrid>
 
 ### Response Body
 
@@ -366,7 +398,7 @@ If you will be using the Refresh Token Grant, you will make a request to the Tok
     This value must be set to `application/x-www-form-urlencoded`.
   </APIField>
   <APIField name="X-FusionAuth-TenantId" type="UUID" optional since="1.58.0">
-    The Tenant to which this token belongs. When working with a token for a [universal application](/docs/concepts/types/applications#universal-applications), you must specify a Tenant ID using either this header or the `tenantId` body parameter.
+    The Tenant to which this token belongs. When working with a token for a [universal application](/docs/concepts/types/universal-applications), you must specify a Tenant ID using either this header or the `tenantId` body parameter.
   </APIField>
 </APIBlock>
 
@@ -429,7 +461,7 @@ Send these fields in the request body as form-encoded data (`application/x-www-f
     Prior to version `1.50.0` the scopes must match those requested during the initial authorization request if provided.
   </APIField>
   <APIField name="tenantId" type="UUID" optional since="1.58.0">
-    The Tenant to which this token belongs. When working with a token for a [universal application](/docs/concepts/types/applications#universal-applications), you must specify a Tenant ID using either this body parameter or the `X-FusionAuth-TenantId` header. If both are provided, the header is used.
+    The Tenant to which this token belongs. When working with a token for a [universal application](/docs/concepts/types/universal-applications), you must specify a Tenant ID using either this body parameter or the `X-FusionAuth-TenantId` header. If both are provided, the header is used.
 
     <AvailableSince since="1.70.0">
     A Tenant Id is also required for a [CIMD client](/docs/authentication/oauth/client-registration#client-id-metadata-documents). The Tenant Id can also be provided as a URL segment, such as `/oauth2/token/{tenantId}`.
@@ -454,15 +486,42 @@ client_id=3c219e58-ed0e-4b18-ad48-f4f92793ae32&grant_type=refresh_token&refresh_
 
 ### Response
 
-_Response Codes_
-
-| Code | Description                                                                                                                                                                                                         |
-|------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| 200  | The request was successful.                                                                                                                                                                                         |
-| 400  | The request was invalid and/or malformed. The response will contain a JSON message with the specific errors. The error response JSON is covered in the [<Breadcrumb>OAuth Error</Breadcrumb> section](/docs/apis/oauth/oauth-error) of the API documentation. |
-| 401  | The client could not be verified. Verify your `client_id` and `client_secret` are valid and authorized for this request.                                                                                            |
-| 500  | There was a FusionAuth internal error. A stack trace is provided and logged in the FusionAuth log files.                                                                                                            |
-| 503  | The search index is not available or encountered an exception so the request cannot be completed. The response will contain a JSON body.                                                                            |
+<TableGrid caption="Response Codes" widths="1 6">
+  <Row slot="head">
+    <Cell header>Code</Cell>
+    <Cell header>Description</Cell>
+  </Row>
+  <Row>
+    <Cell>200</Cell>
+    <Cell>
+      The request was successful.
+    </Cell>
+  </Row>
+  <Row>
+    <Cell>400</Cell>
+    <Cell>
+      The request was invalid and/or malformed. The response will contain a JSON message with the specific errors. The error response JSON is covered in the [<Breadcrumb>OAuth Error</Breadcrumb> section](/docs/apis/oauth/oauth-error) of the API documentation.
+    </Cell>
+  </Row>
+  <Row>
+    <Cell>401</Cell>
+    <Cell>
+      The client could not be verified. Verify your `client_id` and `client_secret` are valid and authorized for this request.
+    </Cell>
+  </Row>
+  <Row>
+    <Cell>500</Cell>
+    <Cell>
+      There was a FusionAuth internal error. A stack trace is provided and logged in the FusionAuth log files.
+    </Cell>
+  </Row>
+  <Row>
+    <Cell>503</Cell>
+    <Cell>
+      The search index is not available or encountered an exception so the request cannot be completed. The response will contain a JSON body.
+    </Cell>
+  </Row>
+</TableGrid>
 
 ### Response Body
 
@@ -511,7 +570,7 @@ If you will be using the Client Credentials grant, you will make a request to th
     This value must be set to `application/x-www-form-urlencoded`.
   </APIField>
   <APIField name="X-FusionAuth-TenantId" type="UUID" optional since="1.58.0">
-    The Tenant to which this token belongs. When working with a token for a [universal application](/docs/concepts/types/applications#universal-applications), you must specify a Tenant ID using either this header or the `tenantId` body parameter.
+    The Tenant to which this token belongs. When working with a token for a [universal application](/docs/concepts/types/universal-applications), you must specify a Tenant ID using either this header or the `tenantId` body parameter.
   </APIField>
 </APIBlock>
 
@@ -554,9 +613,11 @@ Do not send them in a query string or as JSON.
     <ClientCredentialsScopesMultipleEntities />
 
     <ClientCredentialsPermissionsExplanation />
+
+    This grant doesn't support the **`resource`** parameter. FusionAuth sets the **`aud`** claim only from the `target-entity` scopes, and ignores a **`resource`** URI. A **`resource`** value that isn't a valid URI returns a `400` response.
   </APIField>
   <APIField name="tenantId" type="UUID" optional since="1.58.0">
-    The Tenant to which this token belongs. When working with a token for a [universal application](/docs/concepts/types/applications#universal-applications), you must specify a Tenant ID using either this body parameter or the `X-FusionAuth-TenantId` header.
+    The Tenant to which this token belongs. When working with a token for a [universal application](/docs/concepts/types/universal-applications), you must specify a Tenant ID using either this body parameter or the `X-FusionAuth-TenantId` header.
   </APIField>
 </APIBlock>
 
@@ -575,15 +636,42 @@ grant_type=client_credentials
 ### Response
 
 
-_Response Codes_
-
-| Code | Description                                                                                                                                                                                                         |
-|------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| 200  | The request was successful.                                                                                                                                                                                         |
-| 400  | The request was invalid and/or malformed. The response will contain a JSON message with the specific errors. The error response JSON is covered in the [<Breadcrumb>OAuth Error</Breadcrumb> section](/docs/apis/oauth/oauth-error) of the API documentation. |
-| 401  | The client could not be verified. Verify your `client_id` and `client_secret` are valid and authorized for this request.                                                                                            |
-| 500  | There was a FusionAuth internal error. A stack trace is provided and logged in the FusionAuth log files.                                                                                                            |
-| 503  | The search index is not available or encountered an exception so the request cannot be completed. The response will contain a JSON body.                                                                            |
+<TableGrid caption="Response Codes" widths="1 6">
+  <Row slot="head">
+    <Cell header>Code</Cell>
+    <Cell header>Description</Cell>
+  </Row>
+  <Row>
+    <Cell>200</Cell>
+    <Cell>
+      The request was successful.
+    </Cell>
+  </Row>
+  <Row>
+    <Cell>400</Cell>
+    <Cell>
+      The request was invalid and/or malformed. The response will contain a JSON message with the specific errors. The error response JSON is covered in the [<Breadcrumb>OAuth Error</Breadcrumb> section](/docs/apis/oauth/oauth-error) of the API documentation.
+    </Cell>
+  </Row>
+  <Row>
+    <Cell>401</Cell>
+    <Cell>
+      The client could not be verified. Verify your `client_id` and `client_secret` are valid and authorized for this request.
+    </Cell>
+  </Row>
+  <Row>
+    <Cell>500</Cell>
+    <Cell>
+      There was a FusionAuth internal error. A stack trace is provided and logged in the FusionAuth log files.
+    </Cell>
+  </Row>
+  <Row>
+    <Cell>503</Cell>
+    <Cell>
+      The search index is not available or encountered an exception so the request cannot be completed. The response will contain a JSON body.
+    </Cell>
+  </Row>
+</TableGrid>
 
 ### Response Body
 
@@ -700,16 +788,48 @@ grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange
 
 ### Response
 
-_Response Codes_
-
-| Code | Description |
-|------|-------------|
-| 200  | The request was successful. |
-| 400  | The request was invalid, the subject token failed validation, the policy engine denied the exchange, a policy lambda failed, or a webhook failed to accept the `token.exchange` event. The response contains a JSON body described in the [<Breadcrumb>OAuth Error</Breadcrumb> section](/docs/apis/oauth/oauth-error) of the API documentation. |
-| 401  | FusionAuth could not verify the exchanger's `client_id` and `client_secret`. |
-| 403  | The Token Exchange Policy lambda denied the exchange. The **`error_reason`** value is `lambda_denied`. |
-| 422  | The Token Exchange Populate lambda failed. |
-| 500  | There was a FusionAuth internal error. A stack trace is provided and logged in the FusionAuth log files. |
+<TableGrid caption="Response Codes" widths="1 6">
+  <Row slot="head">
+    <Cell header>Code</Cell>
+    <Cell header>Description</Cell>
+  </Row>
+  <Row>
+    <Cell>200</Cell>
+    <Cell>
+      The request was successful.
+    </Cell>
+  </Row>
+  <Row>
+    <Cell>400</Cell>
+    <Cell>
+      The request was invalid, the subject token failed validation, the policy engine denied the exchange, a policy lambda failed, or a webhook failed to accept the `token.exchange` event. The response contains a JSON body described in the [<Breadcrumb>OAuth Error</Breadcrumb> section](/docs/apis/oauth/oauth-error) of the API documentation.
+    </Cell>
+  </Row>
+  <Row>
+    <Cell>401</Cell>
+    <Cell>
+      FusionAuth could not verify the exchanger's `client_id` and `client_secret`.
+    </Cell>
+  </Row>
+  <Row>
+    <Cell>403</Cell>
+    <Cell>
+      The Token Exchange Policy lambda denied the exchange. The **`error_reason`** value is `lambda_denied`.
+    </Cell>
+  </Row>
+  <Row>
+    <Cell>422</Cell>
+    <Cell>
+      The Token Exchange Populate lambda failed.
+    </Cell>
+  </Row>
+  <Row>
+    <Cell>500</Cell>
+    <Cell>
+      There was a FusionAuth internal error. A stack trace is provided and logged in the FusionAuth log files.
+    </Cell>
+  </Row>
+</TableGrid>
 
 ### Response Body
 

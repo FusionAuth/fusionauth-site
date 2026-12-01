@@ -47,17 +47,17 @@ function buildSitemap() {
       'astro:config:done': ({ config }: { config: { site?: string } }) => {
         siteUrl = (config.site ?? 'https://fusionauth.io').replace(/\/$/, '');
       },
+      // runs after indexPages(), so folder pages already sit at <folder>/index.html
       'astro:build:done': async ({ dir, pages }: { dir: URL; pages: { pathname: string }[] }) => {
         const ioXml = await readFile(new URL('sitemap-io.xml', dir), 'utf-8');
-        const ioUrls = [...ioXml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
+        const ioUrls = [...ioXml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1].trim());
 
         const docUrls: string[] = [];
         for (const { pathname } of pages) {
-          if (pathname.startsWith('/landing/') || pathname.endsWith('.md') || pathname === '/404') continue;
-          const p = pathname === '' ? '/' : (pathname.startsWith('/') ? pathname : '/' + pathname);
-          const rel = p === '/' ? 'index.html' : p.slice(1) + '/index.html';
-          const isIndex = existsSync(new URL(rel, dir));
-          docUrls.push(siteUrl + (isIndex ? (p === '/' ? '/' : p + '/') : p));
+          const p = '/' + pathname.replace(/^\/+|\/+$/g, '');
+          if (p === '/404' || p.startsWith('/landing/') || p.endsWith('.md')) continue;
+          const isIndex = p === '/' || existsSync(new URL(p.slice(1) + '/index.html', dir));
+          docUrls.push(siteUrl + (isIndex ? p.replace(/\/?$/, '/') : p));
         }
 
         const allUrls = [...new Set([...ioUrls, ...docUrls])].sort();
@@ -73,7 +73,6 @@ function buildSitemap() {
     },
   };
 }
-
 
 const mdxComponentImports =
   "import APIField from 'src/components/api/APIField.astro';\n" +
@@ -167,7 +166,7 @@ const lightboxProvider = () => ({
     // satteri appends the layout import; hoist it so layout CSS loads first, as with unified
     const layoutImport = code.match(/^import \{ jsx as __astro_layout_jsx__ \} from 'astro\/jsx-runtime';\nimport __astro_layout_component__ from .*;$/m);
     if (layoutImport) code = `${layoutImport[0]}\n${code.replace(layoutImport[0], '')}`;
-    code = `import _LightboxImage from "src/components/LightboxImage.astro";\n${code}`;
+    code = `import _LightboxImage from "astro-better-lightbox/LightboxImage.astro";\n${code}`;
     code = code.replace(
       "components: { Fragment: _Fragment, ...props.components, },",
       "components: { Fragment: _Fragment, img: _LightboxImage, ...props.components, },"
@@ -253,7 +252,7 @@ const config = defineConfig({
       processor: satteri({
         mdastPlugins: [
           mermaidTitle(),       // inserts title nodes before we transform code blocks
-          mermaidSSR(),         // replaces mermaid blocks with pre-rendered SVGs
+          mermaidSSR({ lightbox: true }), // replaces mermaid blocks with pre-rendered SVGs that open in a lightbox
           shellSession(),
           glossaryTerms(glossaryOptions),
           requiredProps(),
@@ -275,8 +274,8 @@ const config = defineConfig({
         features: { smartPunctuation: false },
       })
     }),
-    buildSitemap(),
     indexPages(),
+    buildSitemap(),
     astroToc({ articleSelector: ['article.fusion-article section', 'article.fusion-article', 'article', 'main'] }),
     genMarkdownPages({
       pageFilter: (url) => !url.startsWith('/articles/') && url !== '/articles.md' && !url.startsWith('/blog/'),
@@ -331,7 +330,7 @@ const config = defineConfig({
       llmsTxtPath: 'articles/llms.txt',
       llmsTxtTitle: 'FusionAuth Articles',
       llmsTxtDescription: 'In-depth articles on CIAM, authentication, OAuth, and identity management from the FusionAuth team. For technical API and integration documentation, see the [FusionAuth Docs index](https://fusionauth.io/docs/llms.txt).',
-      trimTitleSuffix: ' | FusionAuth Docs',
+      trimTitleSuffix: ' | FusionAuth Articles',
       spokesDir: 'articles',
       inlineCategories: ['Overview'],
     }),
@@ -348,6 +347,7 @@ const config = defineConfig({
       llmsTxtPath: 'blog/llms.txt',
       llmsTxtTitle: 'FusionAuth Blog',
       llmsTxtDescription: 'News, tutorials, comparisons, and technical content from the FusionAuth team. For technical API and integration documentation, see the [FusionAuth Docs index](https://fusionauth.io/docs/llms.txt).',
+      trimTitleSuffix: ' | FusionAuth Blog',
     }),
     openapiSummary(),
     // only run link validators when not in a preview/deploy build
