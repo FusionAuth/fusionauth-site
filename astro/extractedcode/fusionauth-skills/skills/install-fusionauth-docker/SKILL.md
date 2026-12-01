@@ -9,7 +9,8 @@ description: Install and run FusionAuth locally with Docker Compose, including
 
 The FusionAuth docs are the source of truth for these steps. Before you start,
 read https://fusionauth.io/docs/get-started/install.md and
-follow it wherever it differs from this skill.
+follow it wherever it differs from this skill, except for the compose file:
+use the one that ships with this skill.
 
 1. Check that `docker compose version` succeeds. If it fails, tell the user to
    install Docker 23 or later, or a compatible tool such as OrbStack or Podman,
@@ -19,14 +20,14 @@ follow it wherever it differs from this skill.
 1. Check that nothing else is listening on port 9011. If something is, ask the
    user whether to stop it or use another port.
 
-1. Download the compose file into an empty directory:
+1. Copy the `docker-compose.yml` file that ships next to this `SKILL.md` into
+   an empty directory. Don't edit the image version in the file. FusionAuth
+   pins the image to the release the docs document.
 
-   ```shell
-   curl -fsSL -o docker-compose.yml https://fusionauth.io/docs/docker-compose.yml
-   ```
-
-   Don't edit the image version in this file. FusionAuth keeps it pinned to the
-   release the docs document.
+   When no `docker-compose.yml` sits next to this `SKILL.md`, such as when the
+   user pasted the skill into the harness, don't download one yourself. Ask
+   the user to download the compose file into the directory by following
+   https://fusionauth.io/docs/get-started/install, then continue.
 
 1. Set `INSTALLATION_SOURCE` to your harness name, model name, and model
    version, such as `Opencode / Claude Sonnet 4.6`. This optional step tells

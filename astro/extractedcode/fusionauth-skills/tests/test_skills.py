@@ -1,4 +1,4 @@
-"""Cheap checks for every skills/<name>/SKILL.md (frontmatter, line length, no pinned FusionAuth version) and the plugin manifests."""
+"""Cheap checks for every skills/<name>/SKILL.md (frontmatter, line length, no pinned FusionAuth version), the plugin manifests, and the bundled compose file."""
 
 import json
 import re
@@ -77,14 +77,27 @@ def check_manifests():
     for key in ("name", "description", "license", "repository"):
         if claude.get(key) != openai.get(key):
             errors.append(f'"{key}" differs between .claude-plugin/plugin.json and plugin.json')
-    # no version means the Claude directory and GitHub installs track commits, so nobody has to bump it
-    if "version" in claude:
-        errors.append('remove "version" from .claude-plugin/plugin.json; the directory tracks commits')
-    if "version" not in openai:
-        errors.append('plugin.json needs a "version"; raise it for each OpenAI ZIP')
+    # both directories need a version; scripts/update_fusionauth_version.sh sets it to the pinned FusionAuth release
+    if not claude.get("version") or claude.get("version") != openai.get("version"):
+        errors.append('"version" must be set and match in .claude-plugin/plugin.json and plugin.json; run scripts/update_fusionauth_version.sh')
+    openai_privacy = openai.get("extensions", {}).get("com.openai", {}).get("interface", {}).get("privacyPolicyURL")
+    if not claude.get("privacyPolicyUrl") or claude.get("privacyPolicyUrl") != openai_privacy:
+        errors.append('"privacyPolicyUrl" in .claude-plugin/plugin.json must be set and match "privacyPolicyURL" in plugin.json')
     if server_urls(claude_mcp) != server_urls(openai_mcp):
         errors.append("MCP servers differ between .mcp.json and mcp.json")
-    return errors + check_openai_limits(openai.get("extensions", {}).get("com.openai", {}))
+    return errors + check_compose() + check_openai_limits(openai.get("extensions", {}).get("com.openai", {}))
+
+
+def check_compose():
+    # the install skill copies this file instead of downloading one, so the plugin runs the reviewed version
+    bundled = Path("skills/install-fusionauth-docker/docker-compose.yml")
+    if not bundled.is_file():
+        return [f"{bundled} is missing; the install skill copies it"]
+    # in the docs repo, the copy must match the compose file the docs serve; the published repo has no docs copy
+    docs = Path("../../public/docs/docker-compose.yml")
+    if docs.is_file() and docs.read_text() != bundled.read_text():
+        return [f"{bundled} differs from astro/public/docs/docker-compose.yml; copy the docs file over it"]
+    return []
 
 
 def check_openai_limits(extension):
