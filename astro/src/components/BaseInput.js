@@ -2,7 +2,7 @@
 
 export function border(error, borderless, focusWithin, additionalClasses) {
   let borderValue = borderless ? ["border border-transparent ring-1 ring-transparent relative rounded shadow-sm w-full focus:outline-none"] :
-      ["border border-slate-300 ring-1 ring-transparent relative rounded shadow-sm w-full focus:outline-none dark:border-slate-500"];
+      ["border border-slate-500 ring-1 ring-transparent relative rounded shadow-sm w-full focus:outline-none dark:border-slate-500"];
   if (error) {
     borderValue.push("border-red-500");
 

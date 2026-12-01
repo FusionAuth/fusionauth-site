@@ -1,24 +1,25 @@
 export const releaseCategories = [
-  { id: 'theme-update',        label: 'Theme Update',        color: '#e11d48' },
-  { id: 'new-feature',         label: 'New Feature',         color: '#16a34a' },
-  { id: 'enhancement',         label: 'Enhancement',         color: '#2563eb' },
-  { id: 'known-issue',         label: 'Known Issue',         color: '#bb4448' },
-  { id: 'deprecated',          label: 'Deprecated',          color: '#ffcc48' },
-  { id: 'fix',                 label: 'Fix',                 color: '#d97706' },
-  { id: 'security',            label: 'Security',            color: '#566f98' },
-  { id: 'internal',            label: 'Internal',            color: '#71717a' },
-  { id: 'sdk',                 label: 'SDK',                 color: '#d98fd9' },
-  { id: 'database-migration',  label: 'Database Migration',  color: '#aa1d48' },
+  { id: 'theme-update',        label: 'Theme Update',        color: 'var(--color-warning)' },
+  { id: 'new-feature',         label: 'New Feature',         color: 'var(--color-success)' },
+  { id: 'enhancement',         label: 'Enhancement',         color: 'var(--color-success)' },
+  { id: 'known-issue',         label: 'Known Issue',         color: 'var(--color-warning)' },
+  { id: 'deprecated',          label: 'Deprecated',          color: 'var(--color-warning)' },
+  { id: 'fix',                 label: 'Fix',                 color: 'var(--color-success)' },
+  { id: 'security',            label: 'Security',            color: 'var(--color-security)' },
+  { id: 'internal',            label: 'Internal',            color: 'var(--color-neutral)' },
+  { id: 'sdk',                 label: 'SDK',                 color: 'var(--color-neutral)' },
+  { id: 'database-migration',  label: 'DB Migration',  color: 'var(--color-warning)' },
 ];
 
+// colors are role tokens from style.css; New feature, Enhancement, and Fix share success, and the warning group shares one amber
 // `impact` prop on <Item>; icon names match the Aside caution and danger types
 export const releaseImpacts = [
   {
     id: 'caution',
     label: 'Requires review',
     chipLabel: 'Requires Review',
-    description: 'This change may affect a small number of installations. Test before you update.',
-    color: '#ea580c',
+    description: 'This change may affect a small number of installations.',
+    color: 'var(--color-danger)',
     icon: 'caution',
   },
   {
@@ -26,7 +27,7 @@ export const releaseImpacts = [
     label: 'Breaking change',
     chipLabel: 'Breaking Change',
     description: 'This change requires action in some installations. Read the note before you update.',
-    color: '#dc2626',
+    color: 'var(--color-breaking)',
     icon: 'danger',
   },
 ];
@@ -56,3 +57,10 @@ export function getReleaseImpact(id: string) {
 export function rejectBreakingFlag(props: Record<string, unknown>) {
   if ('breaking' in props) throw new Error(`The release note \`breaking\` flag was removed. Use ${impactHint} instead.`);
 }
+
+// filter chips are grouped by what the reader is deciding; ids match releaseCategories and impactFilters
+export const filterGroups = [
+  { label: "What's new", ids: ['security', 'new-feature', 'enhancement', 'fix'] },
+  { label: 'Before you update', ids: ['impact-breaking', 'impact-caution', 'database-migration', 'deprecated', 'known-issue', 'theme-update'] },
+  { label: 'Other', ids: ['sdk', 'internal'] },
+];
