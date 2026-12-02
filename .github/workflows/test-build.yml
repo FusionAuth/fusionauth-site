@@ -17,7 +17,10 @@ jobs:
   shakedown:
     runs-on: ubuntu-latest
     steps:
+      # a PR checks out its merge commit, so depth 2 brings the base branch's tip as HEAD^1 for the changed-pages check
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -115,10 +118,15 @@ jobs:
           npx playwright install --with-deps chromium
         shell: bash
 
-      - name: Check accessibility
+      # only the pages this PR affects; run the Check accessibility workflow for the whole site
+      - name: Check accessibility of changed pages
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: HEAD^1
+          HEAD_REF: HEAD
         run: |
           cd astro
-          npm run a11y
+          npm run a11y -- --changed
         shell: /usr/bin/bash -e -o pipefail {0}
 
       - name: Check APIs for completeness against client libs
