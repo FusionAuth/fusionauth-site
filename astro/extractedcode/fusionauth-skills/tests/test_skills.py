@@ -93,10 +93,14 @@ def check_compose():
     bundled = Path("skills/install-fusionauth-docker/docker-compose.yml")
     if not bundled.is_file():
         return [f"{bundled} is missing; the install skill copies it"]
-    # in the docs repo, the copy must match the compose file the docs serve; the published repo has no docs copy
-    docs = Path("../../public/docs/docker-compose.yml")
-    if docs.is_file() and docs.read_text() != bundled.read_text():
-        return [f"{bundled} differs from astro/public/docs/docker-compose.yml; copy the docs file over it"]
+    # the Claude directory blocks a plugin that reads credentials from the user's environment, so only INSTALLATION_SOURCE may stay a variable
+    variables = set(re.findall(r"\$\{([A-Za-z_][A-Za-z0-9_]*)", bundled.read_text())) - {"INSTALLATION_SOURCE"}
+    if variables:
+        return [f"{bundled} reads {', '.join(sorted(variables))} from the environment; run scripts/update_fusionauth_version.sh to regenerate it"]
+    # the install skill replaces these placeholders with random passwords
+    missing = [p for p in ("example_postgres_password_change_me", "example_fusionauth_password_change_me") if p not in bundled.read_text()]
+    if missing:
+        return [f"{bundled} lacks {', '.join(missing)}; the install skill replaces them, so run scripts/update_fusionauth_version.sh to regenerate it"]
     return []
 
 

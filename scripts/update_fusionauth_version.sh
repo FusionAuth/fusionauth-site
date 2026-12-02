@@ -17,7 +17,7 @@ case "${1:-}" in
     printf '  astro/src/content/docs/deploy/production/install/fusionauth-app.mdx (the production Docker examples)\n'
     printf '  astro/extractedcode/example-lambdas/docker-compose.yml (the lambda conformance check)\n'
     printf '  astro/src/content/docs/deploy/production/marketplaces/heroku.mdx (the Heroku Dockerfile)\n'
-    printf '  astro/extractedcode/fusionauth-skills/skills/install-fusionauth-docker/docker-compose.yml (the compose file the plugin ships)\n'
+    printf '  astro/extractedcode/fusionauth-skills/skills/install-fusionauth-docker/docker-compose.yml (the compose file the plugin ships, generated from the docs copy)\n'
     printf '  astro/extractedcode/fusionauth-skills/.claude-plugin/plugin.json and plugin.json (the plugin version for the Claude and OpenAI directories)\n'
     printf 'Set FUSIONAUTH_VERSION to pin a specific version. With --check, report copies that differ from fusionauth-version without changing files, and fail if the pinned image is not on Docker Hub.\n'
     printf 'With --check-latest, fail when fusionauth-version pins a release other than the latest one.\n'
@@ -69,9 +69,25 @@ is_plugin_manifest() {
   [[ "$1" == */plugin.json ]]
 }
 
+# the plugin ships the docs compose file with every ${NAME:-default} set to its default, so the plugin reads no
+# passwords from the user's environment (the Claude directory blocks that); INSTALLATION_SOURCE stays, the skill sets it.
+# the passwords become placeholders that the install skill replaces with random values, so no install shares one
+plugin_compose=astro/extractedcode/fusionauth-skills/skills/install-fusionauth-docker/docker-compose.yml
+plugin_compose_from_docs() {
+  sed -E \
+    -e '2s/.*/# A copy of https:\/\/fusionauth.io\/docs\/docker-compose.yml with literal values, so the plugin reads nothing from your environment except INSTALLATION_SOURCE. The install skill replaces the example passwords with random ones./' \
+    -e 's/\$\{INSTALLATION_SOURCE:-/@@KEEP@@/' \
+    -e 's/\$\{[A-Z_]+:-([^}]*)\}/\1/g' \
+    -e 's/@@KEEP@@/${INSTALLATION_SOURCE:-/' \
+    -e 's/^( +(POSTGRES_PASSWORD|DATABASE_ROOT_PASSWORD): ).*/\1example_postgres_password_change_me/' \
+    -e 's/^( +DATABASE_PASSWORD: ).*/\1example_fusionauth_password_change_me/'
+}
+
 # the screenshot pin is wrapped in ${FUSIONAUTH_IMAGE:-...} so it can be overridden locally
 pin_copy() {
-  if is_plugin_manifest "$1"; then
+  if [[ "$1" == "$plugin_compose" ]]; then
+    pin_copy astro/public/docs/docker-compose.yml "$2" | plugin_compose_from_docs
+  elif is_plugin_manifest "$1"; then
     sed -E "s#(\"version\": \")[0-9]+\.[0-9]+\.[0-9]+\"#\1$2\"#" "$repo_root/$1"
   else
     sed -E "s#(fusionauth/fusionauth-app:)[0-9]+\.[0-9]+\.[0-9]+#\1$2#" "$repo_root/$1"

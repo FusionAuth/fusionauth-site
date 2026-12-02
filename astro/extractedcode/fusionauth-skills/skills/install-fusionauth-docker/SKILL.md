@@ -29,6 +29,22 @@ use the one that ships with this skill.
    the user to download the compose file into the directory by following
    https://fusionauth.io/docs/get-started/install, then continue.
 
+1. Replace the example passwords in the copied file with random values, so
+   no two installs share a password. Do this once, before the first start.
+   When the file has no `example_` passwords, skip this step, because a
+   changed password no longer matches the existing database:
+
+   ```shell
+   sed -i.bak \
+     -e "s/example_postgres_password_change_me/$(openssl rand -hex 16)/g" \
+     -e "s/example_fusionauth_password_change_me/$(openssl rand -hex 16)/g" \
+     docker-compose.yml && rm docker-compose.yml.bak
+   ```
+
+   If `openssl` isn't installed, generate two random 32-character hex strings
+   another way. Tell the user that the passwords are in `docker-compose.yml`,
+   and that they only protect this local install.
+
 1. Set `INSTALLATION_SOURCE` to your harness name, model name, and model
    version, such as `Opencode / Claude Sonnet 4.6`. This optional step tells
    FusionAuth the install was AI-assisted. Add it to a `.env` file next to
