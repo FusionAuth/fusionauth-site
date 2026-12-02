@@ -39,6 +39,12 @@ const ogLogo = readFileSync(new URL('./src/components/FusionAuthLogo.astro', imp
   .replace(/\s+class=\{[^}]*\}/, '')
   .replaceAll('currentColor', '#ffffff');
 
+// CRM pages aren't in the build, so match sitemap-io.xml paths exactly (with or without trailing slash)
+const crmPaths = [...readFileSync(new URL('./public/sitemap-io.xml', import.meta.url), 'utf-8')
+  .matchAll(/<loc>https:\/\/fusionauth\.io([^<]*)<\/loc>/g)]
+  .map(m => m[1].trim().replace(/\/$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+const crmPagePattern = new RegExp(`^(?:${crmPaths.join('|')})/?$`);
+
 function buildSitemap() {
   let siteUrl: string;
   return {
@@ -365,22 +371,9 @@ const config = defineConfig({
       excludeDestinations: [
         // Routes that only exist at runtime (auth, Flask examples in code blocks)
         '/login', '/logout', '/register', '/user/login', '/user/logout',
-        // Pages that live outside the Astro build (marketing site, external tools)
-        // No trailing slash — prefix match covers /community and /community/foo
-        '/platform', '/cdn', '/dev-tools', '/tech-papers', '/feature', '/features',
-        '/webinar', '/community', '/forum', '/compare', '/industry', '/license',
-        '/partners', '/video', '/event', '/ebooks', '/glossary', '/guides',
-        '/permify-docs',
-        '/buildvsbuy', '/auth0-migration', '/aws-reinvent22', '/aws-reinvent23',
-        '/lp/state-of-ai-and-identity',
-        // Standalone marketing / legal pages not in the Astro build
-        '/pricing', '/download', '/contact', '/get-started', '/passwordless',
-        '/direct-download', '/jobs', '/careers', '/password-history',
-        '/partners-form', '/resource/all', '/sso', '/kubernetes',
-        '/compare-fusionauth', '/security', '/customers-partners',
-        '/license-faq', '/feature-list', '/product-privacy-policy', '/passkeys',
-        '/legal/data-processing-addendum.pdf',
-        '/auth0-migration',
+        // separate apps on fusionauth.io, prefix match
+        '/community/forum', '/permify-docs',
+        crmPagePattern,
       ],
     })
   ],
