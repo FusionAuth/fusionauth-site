@@ -30,7 +30,7 @@ function parseArgs(argv) {
     else if (arg === '--dist') opts.dist = next();
     else if (arg === '--json') opts.json = next();
     else if (arg.startsWith('--')) throw new Error(`Unknown option ${arg}. Pass --all, --changed, or page paths such as /docs/apis/users/create.`);
-    else opts.paths.push(arg);
+    else opts.paths.push(arg.startsWith('/') ? arg : `/${arg}`);
   }
   const unknown = opts.modes.filter(m => !MODES[m]);
   if (unknown.length) throw new Error(`Unknown mode ${unknown.join(', ')}. Use ${Object.keys(MODES).join(', ')}.`);
