@@ -52,7 +52,8 @@ docker run --rm -v "$APP_DIR:/app" -w /app mcr.microsoft.com/dotnet/sdk:10.0 \
 
 for stage in 0-start 1-fusionauth-added 2-multi-user; do
   echo "Testing $stage"
-  cp -R "$PROJECT_DIR/$stage/." "$APP_DIR/"
+  # Copy inside a container because the app folder belongs to the containers' root user.
+  docker run --rm -v "$PROJECT_DIR/$stage:/src:ro" -v "$APP_DIR:/app" alpine cp -R /src/. /app/
   if [ "$stage" = 1-fusionauth-added ]; then
     docker run --rm -v "$APP_DIR:/app" -v "$WORK_DIR/nuget:/root/.nuget" -w /app \
       mcr.microsoft.com/dotnet/sdk:10.0 dotnet add Notes.csproj package Microsoft.AspNetCore.Authentication.OpenIdConnect --version 10.0.15
