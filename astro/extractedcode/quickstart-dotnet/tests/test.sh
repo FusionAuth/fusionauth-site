@@ -43,8 +43,9 @@ BROWSER_CONTAINER="$(docker run -d --network "container:$FA_CONTAINER" \
   -v "$SCRIPT_DIR:/tests:ro" -w /tests -e NODE_PATH=/opt/quickstart-test/lib/node_modules \
   mcr.microsoft.com/playwright:v1.62.0 sleep infinity)"
 docker exec "$BROWSER_CONTAINER" npm install -g --prefix /opt/quickstart-test @playwright/test@1.62.0
+# The admin login page only appears once Kickstart has finished.
 docker exec "$BROWSER_CONTAINER" timeout 480 bash -c \
-  'until curl -fsS http://localhost:9011/.well-known/openid-configuration >/dev/null; do sleep 3; done'
+  'until curl -fsSL http://localhost:9011/admin/ 2>/dev/null | grep -q "<title>Login"; do sleep 3; done'
 
 mkdir "$APP_DIR"
 docker run --rm -v "$APP_DIR:/app" -w /app mcr.microsoft.com/dotnet/sdk:10.0 \
