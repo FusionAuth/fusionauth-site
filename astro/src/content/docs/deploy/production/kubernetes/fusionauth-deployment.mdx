@@ -119,6 +119,20 @@ Set the runtime mode to `production` and turn on [silent mode](/docs/deploy/prod
 
 <ExtractedCode src="example-kubernetes/values.snippet.app.yaml" lang="yaml" title="Runtime and silent mode configuration" />
 
+### Kickstart
+
+When you want FusionAuth to start configured, use [Kickstart](/docs/get-started/develop/kickstart). Kickstart completes the initial setup, so FusionAuth skips the Setup Wizard. The Kickstart file must create an admin user, or nobody can log in to the Admin UI. Kickstart only runs against an empty database, so the Kickstart file only takes effect on the first install.
+
+Keep the API key and the admin password in a Secret, so the values stay out of `values.yaml` and your Helm release history. Use long random values, such as the output of `openssl rand -hex 32`:
+
+<ExtractedCode src="example-kubernetes/commands/create-kickstart-secret.sh" lang="shell" title="Create a Secret for the Kickstart API key and admin password" />
+
+Then add the following to `values.yaml`, and replace `<admin-email>` with the email address of your admin user. The **environment** value exposes each Secret key to the FusionAuth container as an environment variable, and the Kickstart file reads each variable with `#{ENV.VARIABLE_NAME}`. The request registers the admin user to the FusionAuth application with the `admin` role:
+
+<ExtractedCode src="example-kubernetes/kickstart-values.yaml" lang="yaml" title="Kickstart configuration" />
+
+To keep other values out of `values.yaml`, add a key to the Secret and an **environment** entry for the key, then reference the variable in the Kickstart file. For the full Kickstart syntax, see [Using Environment Variables](/docs/get-started/develop/kickstart#using-environment-variables).
+
 ## Deploy FusionAuth To the Cluster
 
 Now that `values.yaml` is ready, it is time to install the chart on the cluster. The `helm install` command is used to install a chart by name and can be applied using the syntax:
@@ -170,7 +184,7 @@ As instructed by the success message output above, you can create a proxy enabli
 Forwarding from 127.0.0.1:9011 -> 9011
 ```
 
-Navigate to `http://localhost:9011` and you will land on the FusionAuth Setup Wizard. For a complete tutorial walking you through the initial FusionAuth configuration, see [Setup Wizard & First Login](/docs/get-started/first-time-setup).
+Navigate to `http://localhost:9011`. When you configured [Kickstart](#kickstart), log in with the admin user from the Kickstart file. Otherwise, you land on the FusionAuth Setup Wizard. For a complete tutorial walking you through the initial FusionAuth configuration, see [Setup Wizard & First Login](/docs/get-started/first-time-setup).
 
 <Screenshot id="first-time-setup-wizard" url="/admin/setup-wizard" fullPage={true} alt="The Setup Wizard with the admin user details filled in." />
 
