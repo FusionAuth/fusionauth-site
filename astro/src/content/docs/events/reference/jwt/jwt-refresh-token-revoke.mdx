@@ -12,7 +12,6 @@ export const eventType = 'jwt.refresh-token.revoke';
 
 <Event name="JWT Refresh Token Revoke"
        eventType={eventType}
-       description="This event is generated when a group is updated. The JSON includes the Group that was updated."
        scope="application"
        transactional="true">
 
@@ -20,18 +19,26 @@ export const eventType = 'jwt.refresh-token.revoke';
     This event is generated when a refresh token is revoked. The JSON includes either the User Id and User or the Application Id depending on what was revoked. It will also include the time to live duration (in seconds) for each Application. This value is used to determine if JWTs are valid or not based on their expiration instants.
   </p>
 
-  <p slot="description">
-    The following scenarios will cause this event to be generated:
-  </p>
-
-  <ul slot="description">
-    <li>A single Refresh Token is revoked</li>
-    <li>All Refresh Tokens owned by a single User are revoked (if there is at least one valid Refresh Token for this User)</li>
-    <li>All Refresh Tokens owned by a single User for an Application are revoked</li>
-    <li>All Refresh Tokens for an Application are revoked</li>
-  </ul>
-
 </Event>
+
+### Triggers
+
+FusionAuth sends this event when:
+
+* You call `DELETE /api/jwt/refresh` to revoke one refresh token, all of a user's refresh tokens, a user's refresh tokens for one Application, or all refresh tokens for an Application. The Admin UI calls this endpoint when you delete a user's session. For more information, see [Revoke Refresh Tokens](/docs/apis/jwt/revoke-refresh-tokens).
+* You call `POST /api/logout`. When **`global`** is `true`, FusionAuth revokes all of the user's refresh tokens.
+* You delete a user, including through a bulk delete or a Tenant delete.
+* You deactivate a user.
+* When the Tenant **Refresh token revocation** setting includes the matching option, a user changes their password, enables the first multi-factor method, or receives a user action that prevents login. For more information, see [Revoke Sessions](/docs/authentication/sessions/revoke-sessions).
+* When the Tenant **Refresh token revocation** setting includes reuse of a one-time use token, a client reuses a rotated one-time use refresh token outside the grace period.
+* FusionAuth rejects a `refresh_token` grant because the refresh token's scopes fail the Application's `Reject` unknown scope policy.
+
+FusionAuth doesn't send this event when:
+
+* FusionAuth revokes all of a user's refresh tokens, and the user has no refresh tokens.
+* A user logs out through `/oauth2/logout`. FusionAuth ends the SSO session, and the SSO session doesn't belong to an Application.
+* You delete an Application. FusionAuth deletes the Application's refresh tokens without the event.
+* A Connector updates a user's password during login.
 
 ### Revoking Single Refresh Token
 

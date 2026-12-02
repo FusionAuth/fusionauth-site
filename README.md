@@ -164,6 +164,12 @@ When a release ships, run each command from the repository root:
    bash scripts/check-apis.sh
    ```
 
+1. Check the event docs against the release. The script lists event pages and example JSON with an event type the release doesn't have, and event types with no page. The `Check event types` GitHub action runs the same script on every PR that touches the event docs or `fusionauth-version`:
+
+   ```console
+   scripts/check-event-types.mjs
+   ```
+
 1. Refresh the content generated from the release:
 
    ```console
