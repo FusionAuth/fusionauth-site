@@ -32,7 +32,7 @@ Navigate to [minikube start](https://minikube.sigs.k8s.io/docs/start/) and compl
 
 For example, on macOS, Homebrew is a popular **installer type**:
 
-```shell-session title="Install minikube"
+```shell-session
 brew install minikube
 ```
 
@@ -46,17 +46,19 @@ Before proceeding, make sure Docker Desktop has sufficient resources allocated. 
 
 Start minikube by additionally specifying **cpus** and **memory**.
 
-```shell-session title="Start minikube"
+```shell-session
 minikube start --cpus 4 --memory 5g
 ```
 
-When the command finishes, it will configure `kubectl` to point to the minikube cluster. You can confirm this by checking the status:
+When the command finishes, minikube points `kubectl` at the minikube cluster. To confirm, check the status:
 
-```shell-session title="Get minikube status"
+```shell-session
 minikube status
 ```
 
-```plaintext title="Output"
+Each component reports `Running` or `Configured`:
+
+```plaintext
 minikube
 type: Control Plane
 host: Running
@@ -75,15 +77,15 @@ The database keeps its data inside the container, so you lose the data when the 
 
 First, store a password for the `postgres` superuser in a Secret. Choose your own password, and note it, because you will use it again when you deploy FusionAuth:
 
-<ExtractedCode src="example-kubernetes/minikube/commands/create-postgres-secret.sh" lang="shell" title="Create a Secret for the PostgreSQL superuser" />
+<ExtractedCode src="example-kubernetes/minikube/commands/create-postgres-secret.sh" lang="shell-session" />
 
 Then create a file named `postgres.yaml` with a Deployment that runs PostgreSQL and a Service that exposes it to the rest of the cluster:
 
-<ExtractedCode src="example-kubernetes/minikube/postgres.yaml" lang="yaml" title="PostgreSQL configuration" />
+<ExtractedCode src="example-kubernetes/minikube/postgres.yaml" lang="yaml" title="postgres.yaml" />
 
 Apply the file:
 
-<ExtractedCode src="example-kubernetes/minikube/commands/apply-postgres.sh" lang="shell" title="Deploy PostgreSQL" />
+<ExtractedCode src="example-kubernetes/minikube/commands/apply-postgres.sh" lang="shell-session" />
 
 ## Deploy Elasticsearch
 
@@ -91,23 +93,25 @@ FusionAuth supports Elasticsearch `7.6.1` through `7.17.x`. This guide runs a si
 
 Store a password for the `elastic` user in a Secret, and note it as well:
 
-<ExtractedCode src="example-kubernetes/minikube/commands/create-elasticsearch-secret.sh" lang="shell" title="Create a Secret for the elastic user" />
+<ExtractedCode src="example-kubernetes/minikube/commands/create-elasticsearch-secret.sh" lang="shell-session" />
 
 Then create a file named `elasticsearch.yaml`:
 
-<ExtractedCode src="example-kubernetes/minikube/elasticsearch.yaml" lang="yaml" title="Elasticsearch configuration" />
+<ExtractedCode src="example-kubernetes/minikube/elasticsearch.yaml" lang="yaml" title="elasticsearch.yaml" />
 
 Apply the file:
 
-<ExtractedCode src="example-kubernetes/minikube/commands/apply-elasticsearch.sh" lang="shell" title="Deploy Elasticsearch" />
+<ExtractedCode src="example-kubernetes/minikube/commands/apply-elasticsearch.sh" lang="shell-session" />
 
 ## Verify the Deployments
 
-It may take a minute or two for the pods to reach a `READY` state. Check them with `kubectl`:
+The pods can take a minute or two to become ready. To check the pods, list them:
 
-<ExtractedCode src="example-kubernetes/minikube/commands/get-pods.sh" lang="shell" title="Get pods" />
+<ExtractedCode src="example-kubernetes/minikube/commands/get-pods.sh" lang="shell-session" />
 
-```plaintext title="Output"
+The `READY` column shows `1/1` for each pod:
+
+```plaintext
 NAME                             READY   STATUS    RESTARTS   AGE   IP           NODE       NOMINATED NODE   READINESS GATES
 elasticsearch-5ccc6b7c77-vm76w   1/1     Running   0          38s   10.244.0.6   minikube   <none>           <none>
 postgres-78cf4d89f8-ppkdj        1/1     Running   0          38s   10.244.0.5   minikube   <none>           <none>
@@ -115,11 +119,13 @@ postgres-78cf4d89f8-ppkdj        1/1     Running   0          38s   10.244.0.5  
 
 <PodReady />
 
-Each Deployment has a [Service](https://kubernetes.io/docs/concepts/services-networking/service/) that exposes it to the rest of the cluster:
+Each Deployment has a [Service](https://kubernetes.io/docs/concepts/services-networking/service/) that exposes the Deployment to the rest of the cluster. To see the Services, list them:
 
-<ExtractedCode src="example-kubernetes/minikube/commands/get-services.sh" lang="shell" title="Get services" />
+<ExtractedCode src="example-kubernetes/minikube/commands/get-services.sh" lang="shell-session" />
 
-```plaintext title="Output"
+The list includes a Service for each Deployment:
+
+```plaintext
 NAME            TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)    AGE
 elasticsearch   ClusterIP   10.96.9.215    <none>        9200/TCP   38s
 kubernetes      ClusterIP   10.96.0.1      <none>        443/TCP    58s
