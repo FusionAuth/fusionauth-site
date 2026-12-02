@@ -97,6 +97,10 @@ def check_compose():
     variables = set(re.findall(r"\$\{([A-Za-z_][A-Za-z0-9_]*)", bundled.read_text())) - {"INSTALLATION_SOURCE"}
     if variables:
         return [f"{bundled} reads {', '.join(sorted(variables))} from the environment; run scripts/update_fusionauth_version.sh to regenerate it"]
+    # the install skill replaces these placeholders with random passwords
+    missing = [p for p in ("example_postgres_password_change_me", "example_fusionauth_password_change_me") if p not in bundled.read_text()]
+    if missing:
+        return [f"{bundled} lacks {', '.join(missing)}; the install skill replaces them, so run scripts/update_fusionauth_version.sh to regenerate it"]
     return []
 
 

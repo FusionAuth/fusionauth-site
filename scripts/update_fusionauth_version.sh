@@ -70,14 +70,17 @@ is_plugin_manifest() {
 }
 
 # the plugin ships the docs compose file with every ${NAME:-default} set to its default, so the plugin reads no
-# passwords from the user's environment (the Claude directory blocks that); INSTALLATION_SOURCE stays, the skill sets it
+# passwords from the user's environment (the Claude directory blocks that); INSTALLATION_SOURCE stays, the skill sets it.
+# the passwords become placeholders that the install skill replaces with random values, so no install shares one
 plugin_compose=astro/extractedcode/fusionauth-skills/skills/install-fusionauth-docker/docker-compose.yml
 plugin_compose_from_docs() {
   sed -E \
-    -e '2s/.*/# A copy of https:\/\/fusionauth.io\/docs\/docker-compose.yml with literal values, so the plugin reads nothing from your environment except INSTALLATION_SOURCE./' \
+    -e '2s/.*/# A copy of https:\/\/fusionauth.io\/docs\/docker-compose.yml with literal values, so the plugin reads nothing from your environment except INSTALLATION_SOURCE. The install skill replaces the example passwords with random ones./' \
     -e 's/\$\{INSTALLATION_SOURCE:-/@@KEEP@@/' \
     -e 's/\$\{[A-Z_]+:-([^}]*)\}/\1/g' \
-    -e 's/@@KEEP@@/${INSTALLATION_SOURCE:-/'
+    -e 's/@@KEEP@@/${INSTALLATION_SOURCE:-/' \
+    -e 's/^( +(POSTGRES_PASSWORD|DATABASE_ROOT_PASSWORD): ).*/\1example_postgres_password_change_me/' \
+    -e 's/^( +DATABASE_PASSWORD: ).*/\1example_fusionauth_password_change_me/'
 }
 
 # the screenshot pin is wrapped in ${FUSIONAUTH_IMAGE:-...} so it can be overridden locally
