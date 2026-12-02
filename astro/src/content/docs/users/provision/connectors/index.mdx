@@ -1,6 +1,6 @@
 ---
 title: Connectors
-description: FusionAuth Connectors allow you to authenticate users against external data sources and optionally migrate them.
+description: Learn how Connectors authenticate users against external data sources and optionally migrate the users into FusionAuth.
 tags: connectors, user migration, external authentication, ldap connector, generic connector, data source
 ---
 import { YouTube } from '@astro-community/astro-embed-youtube';
@@ -11,27 +11,26 @@ import { YouTube } from '@astro-community/astro-embed-youtube';
 
 <AvailableSince since="1.18.0"/>
 
-Connectors allow you to connect other sources of user data to your FusionAuth instance. Once the connection is created, you may either:
+Connectors link FusionAuth to other sources of user data. A Connector does one of the following:
 
-* Authenticate the user against the external data source, or
-* Authenticate and migrate the user from the external data source to FusionAuth
+* Authenticates users against the external data source.
+* Authenticates users and migrates the users from the external data source into FusionAuth.
 
-The following Connectors are available:
-
+FusionAuth offers the following Connectors:
 
 <ChildCards />
 
-If you're looking for a Connector not listed here, review the open feature requests in [GitHub](https://github.com/FusionAuth/fusionauth-issues/issues) and either vote or comment on an existing feature, or open a new feature request if you do not find an existing issue.
+When you need a Connector that FusionAuth doesn't offer, search the open feature requests in the [FusionAuth issues repository](https://github.com/FusionAuth/fusionauth-issues/issues). Vote or comment on an existing request, or open a new request.
 
-Find Connectors in the Admin UI by navigating to <Breadcrumb>Settings -> Connectors</Breadcrumb> or use the [Connectors](/docs/apis/connectors/) APIs.
+To manage Connectors in the Admin UI, navigate to <Breadcrumb>Settings -> Connectors</Breadcrumb>. You can also use the [Connectors APIs](/docs/apis/connectors).
 
 <Screenshot id="migration-connectors-list" url="/admin/connector/" crop="[data-migration-window]" cropPadding={0} chrome={true} alt="The Connectors list." />
 
 ## Data Flow
 
-If you are using a Connector, then to your end user and application, it is exactly the same as if FusionAuth is authenticating directly against the FusionAuth user datastore. Connector usage is transparent.
+Your users and applications can't tell that a Connector is in use. A login through a Connector looks the same as a login against the FusionAuth user datastore.
 
-The following diagram shows the data flow for an [[Authorization Code grant]] when a Connector is configured:
+The following diagram shows the data flow for an [[Authorization Code grant]] with a Connector:
 
 ```mermaid title="During an Authorization Code grant, FusionAuth sends the credentials of the user through a Connector to your identity datastore, then returns tokens to the app."
 sequenceDiagram
@@ -58,92 +57,101 @@ sequenceDiagram
   FusionAuth -->> App : Return Tokens
 ```
 
+The user enters credentials on the FusionAuth login page. FusionAuth passes the credentials to the Connector, and the Connector checks the credentials against your identity datastore. The Connector returns the user data to FusionAuth. FusionAuth then completes the login as usual.
+
 ## Authentication
 
-Using a Connector for authentication alone results in similar functionality to using the data source as an Identity Provider, but without the redirects. Subsequent logins continue to use the external source as the System of Record, including for user data such as registrations and group membership. FusionAuth also deletes the user's multi-factor authentication methods on each login. For more information, see the system of record sections of the [Generic Connector](/docs/users/provision/connectors/generic-connector#using-the-generic-connector-as-the-system-of-record) and [LDAP Connector](/docs/users/provision/connectors/ldap-connector#using-the-ldap-connector-as-the-system-of-record) pages.
+When a Connector authenticates users without migrating the users, the external data source stays the system of record. Every login checks the external data source, and every login replaces user data such as registrations and group memberships. FusionAuth also deletes the user's multi-factor authentication methods at each login. For more information, see the system of record sections of the [Generic Connector](/docs/users/provision/connectors/generic-connector#using-the-generic-connector-as-the-system-of-record) and [LDAP Connector](/docs/users/provision/connectors/ldap-connector#using-the-ldap-connector-as-the-system-of-record) pages.
 
-In contrast to the typical usage of an Identity Provider, with a Connector the user doesn't choose their identity provider; the administrator does. (Though an administrator can use the `idp_hint` parameter to force certain Identity Provider.) In addition, if the data source contains additional user profile information, a Connector allows you to map that into your user object. Finally, the identity data provider doesn't have to implement the OIDC or SAML specification.
-
-Using a Connector for authentication allows you to use an external user management system as another data source for FusionAuth. If the data source can speak [[LDAP]] or HTTP, you can authenticate users against it.
-
-The user will be placed into the same tenant as the application they are authenticating against.
+Authentication through a Connector works like an Identity Provider without the redirects. With a Connector, the administrator chooses the data source, and the user doesn't. A Connector can also map extra profile data from the data source into the FusionAuth user. The data source doesn't need to implement OIDC or SAML. Any data source that speaks [[LDAP]] or HTTP works.
 
 <Aside type="caution">
-    Adding a Connector can create users with registrations and roles that include access to the FusionAuth Admin UI.
+A Connector can create users with registrations and roles that grant access to the FusionAuth Admin UI.
 </Aside>
-
-### Required Fields
-
-If you are authenticating a user, you must provide the following fields in the user object you return.
-
-* `user.username`, `user.email`, or `user.phoneNumber`
-* `user.id`: a FusionAuth compatible UUID
-
-If you are using the generic connector, you are building the `user` object, so ensure these fields are in the JSON. If you are using the LDAP connector, make sure you set these fields in the configured LDAP Reconcile lambda.
-
-In addition, ensure that the same `user.id` is returned each time a user is retrieved. If you have an LDAP attribute in the form of a UUID or a value that can be translated to a UUID, using that attribute or its translation is recommended. If you have to generate a UUID, ensure that you are able to return the same value each time the user authenticates. Doing so ensures that FusionAuth knows which user is being referenced, even if the username, email address, or phone number changes.
-
-### Suggested Fields
-
-If you are authenticating a user, you likely want to populate these fields:
-
-* `user.registrations`: the applications to which this user should have access. Providing at least one entry in this array will associate a user with an application in FusionAuth, authorizing them to access the application. At a minimum, you likely want to add the application the user is logging into.
 
 ## Migration
 
-In this scenario, the user data is migrated from the external data source to FusionAuth. Subsequent logins will authenticate against FusionAuth, not the external data store. The external data store is never again consulted for any login of the migrated user. In addition, any future changes in the external data store will not be propagated to FusionAuth. 
+When a Connector migrates users, FusionAuth copies each user from the external data source at the user's first successful login. Later logins authenticate against FusionAuth. FusionAuth doesn't consult the external data source for that user again, so later changes in the external data source don't reach FusionAuth.
 
-Using a Connector in this way allows for a phased migration. Let your users sign in and migrate their data as they do so. All changes to user data like group membership should then be made in FusionAuth. You can run the old system for a time, then shut it off and remove its configuration, then relying on FusionAuth for all user authentication.
+Migration through a Connector supports a phased migration, where each user migrates at the user's first login. After a user migrates, make changes to the user's data, such as group memberships, in FusionAuth. When enough users have migrated, shut off the old system and remove the Connector configuration. For more information, see [Slow Migration](/docs/migrate/slow-migration).
 
-The user will be placed into the same tenant as the application they are authenticating against.
+## User Fields
+
+The Generic Connector gets a FusionAuth user object from your API. The LDAP Connector builds the user object in the [LDAP Reconcile lambda](/docs/lambdas/reconcile/ldap-connector-reconcile). FusionAuth handles the user object from both Connectors the same way.
 
 ### Required Fields
 
-If you are migrating a user, you must provide the following fields in the user object you return.
+Every user object must include the following fields:
 
-* `user.username`, `user.email`, or `user.phoneNumber`
-* `user.id`: a FusionAuth compatible UUID
+* **`user.id`**: a FusionAuth-compatible [UUID](/docs/apis/data-types#uuids).
+* At least one of **`user.email`**, **`user.username`**, or **`user.phoneNumber`**.
 
-If you are using the generic connector, you are building the `user` object, so ensure these fields are in the JSON. If you are using the LDAP connector, make sure you set these fields in the lambda.
+When a required field is missing, FusionAuth discards the user, and the login fails.
 
-If you don't have a UUID to associate with this user, you may create a random one, as the source datastore won't be consulted after the user is initially migrated. 
+When the Connector authenticates users without migrating the users, return the same **`user.id`** at every login. FusionAuth then recognizes the user even when the user's email address, username, or phone number changes. Use a directory attribute that holds a UUID, or an attribute that you can translate to a UUID. When the Connector migrates users, FusionAuth doesn't consult the data source again, so a random UUID works.
 
-### Suggested Fields
+### Fields FusionAuth Stores
 
-If you are migrating a user, you likely want to populate these fields:
+FusionAuth stores the profile fields of the user object, such as **`user.firstName`** and **`user.data`**. Use **`user.data`** for application or migration data, such as the migration date for later searches.
 
-* `user.registrations`: the applications to which this user should have access. Providing at least one entry in this array will associate a user with an application in FusionAuth, authorizing them to access the application. At a minimum, you likely want to add the application the user is logging into.
-* **user.data**: arbitrary data associated with the user. This can be application or migration specific. For example, you could indicate the migration date of a user for subsequent searches.
+The following fields need extra care:
+
+* **`user.registrations`**: the applications that the user can access. Add at least the application that the user logs into. Each **`applicationId`** must match an existing Application, and each role must match a role name on that Application. FusionAuth also stores the other registration fields, such as **`data`** and **`timezone`**.
+* **`user.memberships`**: the groups that the user belongs to. Each **`groupId`** must match an existing Group in the tenant.
+* **`user.verified`** and **`user.verifiedInstant`**: when **`user.verified`** is `true`, FusionAuth marks the user's email address and phone number as verified. FusionAuth reads these fields only at the user's first login.
+* **`user.passwordChangeRequired`**: when the Connector migrates the user, FusionAuth asks the user to change the password at the first login. When the Connector doesn't migrate the user, FusionAuth ignores the field.
+* **`user.twoFactor.methods`**: when the Connector migrates the user, FusionAuth stores the multi-factor authentication methods and challenges the user at login. FusionAuth generates the method Ids.
+
+When a registration or membership references an Id that doesn't exist, FusionAuth discards the user, and the login fails. FusionAuth writes the validation errors to <Breadcrumb>System -> Event Log</Breadcrumb>.
+
+<Aside type="caution" title="Return MFA methods only for migrated users">
+When the Connector doesn't migrate the user, leave out **`user.twoFactor.methods`**. FusionAuth stores the methods at the first login, and every later login fails validation because the methods already exist.
+</Aside>
+
+### Fields FusionAuth Sets
+
+FusionAuth sets the following fields and ignores the values in the user object:
+
+* **`user.password`**: FusionAuth stores the password that the user entered at login. A password in the user object doesn't work for login.
+* **`user.passwordLastUpdateInstant`**: the time of the first login.
+* **`user.tenantId`**: the tenant of the application that the user logs into.
+* **`user.connectorId`**: the Id of the Connector, or the Id of the FusionAuth Connector when the Connector migrates the user.
+* **`user.active`**: `true` at the first login. Later logins keep the stored value, so a user that you deactivate in FusionAuth can't log in.
+* **`user.insertInstant`** and **`user.lastUpdateInstant`**: the times that FusionAuth creates and updates the user.
+* **`user.identities`**: FusionAuth builds the identities from **`user.email`**, **`user.username`**, and **`user.phoneNumber`**.
 
 ## Connector Policies
 
-Connectors can be enabled on a per tenant basis. This is done with a Connector policy. These may change over time.
+A Connector policy enables a Connector for a tenant. Each tenant lists its Connector policies in order, and each Connector appears at most once in the list.
 
-In the following screenshot you will see that we have enabled two custom Connectors for the [[Default tenant]]. The default Connector is present as well. 
+The following screenshot shows two custom Connectors enabled for the [[Default Tenant]], followed by the FusionAuth Connector:
 
 <Screenshot id="migration-tenant-connector-policies" url="/admin/tenant/edit/00000000-0000-0000-0000-f10000000031#connectors" crop="#screenshot-band" cropPadding={0} alt="The Tenant Connector policy configuration tab." />
 
-The order of operations matters for Connectors. The Connector policy rules are applied in order when a user authenticates for the first time. 
+FusionAuth applies the Connector policies in order at a user's first login. In the screenshot, FusionAuth handles first-time users as follows:
 
-In the above system, first time users who have an email address with a domain `example.com` will be authenticated against the Active Directory Connector. If they are not found, they'll be authenticated against the Legacy User API Connector. If they are not found in that system, the user will be authenticated against the FusionAuth Connector.
+* For a user with an email address at `example.com`, FusionAuth tries the Active Directory Connector first. When the Active Directory Connector doesn't find the user, FusionAuth tries the Legacy User API Connector, then the FusionAuth Connector.
+* For a user with an email address at any other domain, FusionAuth tries the Legacy User API Connector first, then the FusionAuth Connector.
 
-Users who have an email address with any other domain will be authenticated against the Legacy User API Connector the first time they log in. If they are not found in that system, the user will be authenticated against the FusionAuth Connector.
-
-On authentication the Connector creates the user object and stores it into FusionAuth. Once a user is authenticated against a Connector, they will always be authenticated against that same data source. If a Connector is deleted, users will be authenticated against the Connectors in the order defined by the current policy.
+At the first successful login, the Connector creates the user in FusionAuth. Later logins authenticate the user against the same Connector. When you delete a Connector, FusionAuth authenticates the Connector's users against the Connectors in the current policy order.
 
 ### Domains
 
-A domain may be either be the string `*` in which case the Connector policy applies to all users, or one or more valid email domains such as `example.com` or `piedpiper.com`. If more than one domain is entered, they must be separated by newlines.
+Set the domains of a Connector policy to one of the following values:
 
-## Connectors Vs Identity Providers
+* `*`, which applies the policy to all users.
+* One or more email domains, such as `example.com` or `piedpiper.com`. Put each domain on its own line.
 
-Connectors share many features with [Identity Providers](/docs/authentication/identity-providers/). Both can connect FusionAuth to an external system of record for user identity.
+A policy with email domains applies only to users who log in with an email address.
 
-How can you decide between them? While they each have strengths, these questions may be helpful in choosing:
+## Connectors and Identity Providers
 
-* Are you looking to migrate users into FusionAuth? A Connector is a better option.
-* Does your external system support a standard such as OIDC or SAML? An Identity Provider is what you want.
-* Are you looking to connect to a system which only supports LDAP? A Connector is the better fit.
-* Will the external system remain the system of record for the users? An Identity Provider is typically a better choice.
-* Does your existing identity store expose no standard way to share identity data? A Connector is the better option.
+Connectors share many features with [Identity Providers](/docs/authentication/identity-providers/). Both connect FusionAuth to an external system of record for user identity.
 
+The following questions help you choose:
+
+* When you want to migrate users into FusionAuth, use a Connector.
+* When your external system supports a standard such as OIDC or SAML, use an Identity Provider.
+* When your external system supports only LDAP, use a Connector.
+* When the external system stays the system of record for the users, an Identity Provider is usually the better choice.
+* When your identity store has no standard way to share identity data, use a Connector.

@@ -1,5 +1,6 @@
-"""Cheap checks for every skills/<name>/SKILL.md: frontmatter, line length, and no pinned FusionAuth version."""
+"""Cheap checks for every skills/<name>/SKILL.md (frontmatter, line length, no pinned FusionAuth version), the plugin manifests, and the bundled compose file."""
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -60,6 +61,65 @@ def check(skill):
     return errors
 
 
+def server_urls(servers):
+    return {name: server.get("url") for name, server in servers.items()}
+
+
+def check_manifests():
+    errors = []
+    try:
+        claude = json.loads(Path(".claude-plugin/plugin.json").read_text())
+        openai = json.loads(Path("plugin.json").read_text())
+        claude_mcp = json.loads(Path(".mcp.json").read_text())["mcpServers"]
+        openai_mcp = json.loads(Path("mcp.json").read_text())["mcpServers"]
+    except (OSError, ValueError, KeyError) as error:
+        return [f"can't read a manifest: {error}"]
+    for key in ("name", "description", "license", "repository"):
+        if claude.get(key) != openai.get(key):
+            errors.append(f'"{key}" differs between .claude-plugin/plugin.json and plugin.json')
+    # both directories need a version; scripts/update_fusionauth_version.sh sets it to the pinned FusionAuth release
+    if not claude.get("version") or claude.get("version") != openai.get("version"):
+        errors.append('"version" must be set and match in .claude-plugin/plugin.json and plugin.json; run scripts/update_fusionauth_version.sh')
+    openai_privacy = openai.get("extensions", {}).get("com.openai", {}).get("interface", {}).get("privacyPolicyURL")
+    if not claude.get("privacyPolicyUrl") or claude.get("privacyPolicyUrl") != openai_privacy:
+        errors.append('"privacyPolicyUrl" in .claude-plugin/plugin.json must be set and match "privacyPolicyURL" in plugin.json')
+    if server_urls(claude_mcp) != server_urls(openai_mcp):
+        errors.append("MCP servers differ between .mcp.json and mcp.json")
+    return errors + check_compose() + check_openai_limits(openai.get("extensions", {}).get("com.openai", {}))
+
+
+def check_compose():
+    # the install skill copies this file instead of downloading one, so the plugin runs the reviewed version
+    bundled = Path("skills/install-fusionauth-docker/docker-compose.yml")
+    if not bundled.is_file():
+        return [f"{bundled} is missing; the install skill copies it"]
+    # the Claude directory blocks a plugin that reads credentials from the user's environment, so only INSTALLATION_SOURCE may stay a variable
+    variables = set(re.findall(r"\$\{([A-Za-z_][A-Za-z0-9_]*)", bundled.read_text())) - {"INSTALLATION_SOURCE"}
+    if variables:
+        return [f"{bundled} reads {', '.join(sorted(variables))} from the environment; run scripts/update_fusionauth_version.sh to regenerate it"]
+    # the install skill replaces these placeholders with random passwords
+    missing = [p for p in ("example_postgres_password_change_me", "example_fusionauth_password_change_me") if p not in bundled.read_text()]
+    if missing:
+        return [f"{bundled} lacks {', '.join(missing)}; the install skill replaces them, so run scripts/update_fusionauth_version.sh to regenerate it"]
+    return []
+
+
+def check_openai_limits(extension):
+    # limits the OpenAI portal enforces, which otherwise only show up after an upload
+    errors = []
+    interface, review = extension.get("interface", {}), extension.get("review", {})
+    for key in ("displayName", "shortDescription"):
+        if len(interface.get(key, "")) > 30:
+            errors.append(f'interface "{key}" in plugin.json is longer than 30 characters')
+    prompts = interface.get("defaultPrompt", [])
+    if len(prompts) > 3 or any(len(prompt) > 128 for prompt in prompts):
+        errors.append('interface "defaultPrompt" in plugin.json needs at most 3 prompts of at most 128 characters')
+    cases = review.get("test_cases", {})
+    if len(cases.get("positive", [])) != 5 or len(cases.get("negative", [])) != 3:
+        errors.append('review "test_cases" in plugin.json needs exactly 5 positive and 3 negative cases')
+    return errors
+
+
 def main():
     skills = sorted(Path("skills").glob("*/SKILL.md"))
     if not skills:
@@ -75,6 +135,14 @@ def main():
                 print(f"  {error}")
         else:
             print(f"ok   {skill}")
+    errors = check_manifests()
+    if errors:
+        failed = True
+        print("FAIL plugin manifests")
+        for error in errors:
+            print(f"  {error}")
+    else:
+        print("ok   plugin manifests")
     return 1 if failed else 0
 
 
