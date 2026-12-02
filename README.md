@@ -119,6 +119,8 @@ The OpenAI directory needs a ZIP upload for each change to a skill or to the met
    zip -r ~/fusionauth-plugin.zip plugin.json mcp.json skills assets README.md LICENSE.txt -x '*.DS_Store'
    ```
 
+   Don't upload a ZIP of `FusionAuth/fusionauth-skills`. That repository has only the Claude manifest, which has no listing URLs, icons, or test cases.
+
 1. Open the plugin at [platform.openai.com/plugins](https://platform.openai.com/plugins), select **Upload plugin to make changes**, and upload the ZIP.
 1. Resolve the findings in **Metadata & Skills**, submit the version for review, and publish the version after approval.
 
