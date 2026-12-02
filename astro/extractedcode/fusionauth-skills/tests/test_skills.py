@@ -114,9 +114,20 @@ def check_openai_limits(extension):
     prompts = interface.get("defaultPrompt", [])
     if len(prompts) > 3 or any(len(prompt) > 128 for prompt in prompts):
         errors.append('interface "defaultPrompt" in plugin.json needs at most 3 prompts of at most 128 characters')
+    for key in ("websiteURL", "supportURL", "privacyPolicyURL", "termsOfServiceURL"):
+        if not interface.get(key, "").startswith("https://"):
+            errors.append(f'interface "{key}" in plugin.json must be an HTTPS URL')
+    for key in ("logo", "composerIcon"):
+        path = interface.get(key, "")
+        if not path.startswith("./") or not Path(path).is_file():
+            errors.append(f'interface "{key}" in plugin.json must be a ./ path to an image in the plugin')
     cases = review.get("test_cases", {})
     if len(cases.get("positive", [])) != 5 or len(cases.get("negative", [])) != 3:
         errors.append('review "test_cases" in plugin.json needs exactly 5 positive and 3 negative cases')
+    if not review.get("demo_recording_url"):
+        errors.append('review "demo_recording_url" in plugin.json is required for MCP review')
+    if not extension.get("publication", {}).get("release_notes"):
+        errors.append('publication "release_notes" in plugin.json is required for MCP review')
     return errors
 
 
