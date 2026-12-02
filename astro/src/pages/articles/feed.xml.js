@@ -4,7 +4,7 @@ import rss from '@astrojs/rss';
 function convertToRSS(post) {
   return {
     title: post.data.title || 'uh-oh, no title',
-    pubDate: post.data.updated_date || post.data.publish_date || '2024-01-01',
+    pubDate: post.data.dateModified || post.data.datePublished,
     description: post.data.description || 'uh-oh, no desc',
     link: `/articles/${post.id}`,
     author: post.data.author,
@@ -13,7 +13,7 @@ function convertToRSS(post) {
 }
 
 export async function GET(context) {
-  const articles = await getCollection('articles');
+  const articles = await getCollection('articles', ({ id }) => id !== 'index' && !id.endsWith('/index'));
   return rss({
     title: "FusionAuth Articles",
     description: "The FusionAuth articles offer all kinds of insight on software development, authentication and the FusionAuth product.",
