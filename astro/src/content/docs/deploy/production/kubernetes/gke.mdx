@@ -5,21 +5,22 @@ tags: docker, kubernetes, k8s, container, gke
 ---
 import Kubectl from 'src/content/docs/deploy/production/kubernetes/_kubectl.mdx';
 
-This guide will show you how to set up a GKE cluster on Google Cloud Platform, commonly referred to as GCP. When completed, you will have a fully functional Kubernetes cluster ready to deploy FusionAuth to as well as a PostgreSQL database using GCP's Cloud SQL.
-The following method uses the default settings when provisioning the GKE cluster with the required resources and services. It is recommended that you consult [Google Kubernetes Engine](https://cloud.google.com/kubernetes-engine/docs) for full GKE documentation, including any custom changes needed for your situation.
+This guide sets up a GKE cluster on Google Cloud Platform (GCP), and a PostgreSQL database in Cloud SQL. When you finish, the cluster is ready for FusionAuth.
+
+The guide uses the default settings to provision the GKE cluster and the services the cluster needs. For custom settings, see the [Google Kubernetes Engine documentation](https://cloud.google.com/kubernetes-engine/docs).
 
 ## Requirements
 
-* [Google Cloud Platform](https://console.cloud.google.com/) account with sufficient IAM permissions to create resources.
-* `gcloud` - Command Line tool used to manage resources in Google Cloud. For installation instructions, see [Installing Cloud SDK](https://cloud.google.com/sdk/docs/install).
-* `gke-gcloud-auth-plugin` - Lets `kubectl` authenticate to GKE clusters. Install it with `gcloud components install gke-gcloud-auth-plugin`. For more information, see [Install kubectl and configure cluster access](https://cloud.google.com/kubernetes-engine/docs/how-to/cluster-access-for-kubectl).
+* A [Google Cloud Platform](https://console.cloud.google.com/) account with IAM permissions to create resources.
+* `gcloud`, the command-line tool for managing Google Cloud resources. For installation instructions, see [Installing Cloud SDK](https://cloud.google.com/sdk/docs/install).
+* `gke-gcloud-auth-plugin`, which lets `kubectl` authenticate to GKE clusters. Install the plugin with `gcloud components install gke-gcloud-auth-plugin`. For more information, see [Install kubectl and configure cluster access](https://cloud.google.com/kubernetes-engine/docs/how-to/cluster-access-for-kubectl).
 <Kubectl />
 
 ## Architecture
 
-The resulting GKE cluster will use a VPC-native cluster in the `us-west1` region of which consists of three availability zones (`us-west1-a`, `us-west1-b`, and `us-west1-c`). You will provision a Cloud SQL PostgreSQL instance to satisfy installation requirements of FusionAuth.
+The guide creates a VPC-native cluster in the `us-west1` region, which has three availability zones: `us-west1-a`, `us-west1-b`, and `us-west1-c`. FusionAuth needs a database, so you also provision a Cloud SQL PostgreSQL instance.
 
-GCP provides a number of configuration options designed to meet specific needs based on cluster availability and workload types. For this example, you will use the [Standard mode of operation](https://cloud.google.com/kubernetes-engine/docs/concepts/cluster-architecture).
+GKE offers several modes of operation for different availability needs and workload types. This guide uses the [Standard mode of operation](https://cloud.google.com/kubernetes-engine/docs/concepts/cluster-architecture).
 
 ```mermaid title="kubectl talks to the API server in the GKE zonal control plane, which manages the nodes and connected Google Cloud services."
 flowchart LR
@@ -52,63 +53,65 @@ flowchart LR
 ## Project Setup
 
 <Aside type="tip">
-Each of these commands can take anywhere from a few seconds to a few minutes to run. It can also take several minutes for the propagation to appear in the Google Cloud Console. Be patient and refresh your browser when checking for verification.
+Each command can take a few seconds to a few minutes to run. Changes can take several more minutes to appear in the Google Cloud Console. When a change doesn't appear, wait and refresh the browser.
 </Aside>
 
-Having installed the [Cloud SDK](https://cloud.google.com/sdk/docs/install), authorize `gcloud` to access GCP using your Google credentials:
+Authorize `gcloud` to access GCP with your Google credentials:
 
-```shell-session title="Authorize gcloud"
+```shell-session
 gcloud auth login
 ```
 
-Now create a new project used to organize all of your Google Cloud resources:
+Create a project to hold your Google Cloud resources:
 
-<Aside type="tip">
-If you get an error when trying to create the project stating "Project creation failed. The project Id you specified is already in use by another project. Please try an alternative ID.", you may need to choose a new id such as fusionauth-gke-example-9876.  Be sure then to replace the Id you use in all the subsequent commands.
-</Aside>
-
-```shell-session title="Create a project"
+```shell-session
 gcloud projects create fusionauth-gke-example \
   --name="FusionAuth GKE example"
 ```
 
-You will want to set the newly created project as your default project. When you create resources and enable APIs, they will be assigned to your default project:
+`gcloud` creates the project and enables the default services:
 
-```shell-session title="Set the default project"
-gcloud config set project fusionauth-gke-example
-```
-
-```plaintext title="Output of the default project selection command"
+```plaintext
 Create in progress for [https://cloudresourcemanager.googleapis.com/v1/projects/fusionauth-gke-example].
 Waiting for [operations/cp.999999999156305912] to finish...done.
 Enabling service [cloudapis.googleapis.com] on project [fusionauth-gke-example]...
 ```
 
+<Aside type="tip">
+When the project Id is already in use, `gcloud` returns the error "Project creation failed. The project Id you specified is already in use by another project." Choose another Id, such as `fusionauth-gke-example-9876`, and use the new Id in every later command.
+</Aside>
+
+Set the new project as your default project. `gcloud` then creates resources and enables APIs in the default project:
+
+```shell-session
+gcloud config set project fusionauth-gke-example
+```
+
 ### Enable Billing
 
-In order to proceed, you will need to enable and link billing for your project. To do this:
+Link a billing account to your project:
 
 1. Navigate to the [GCP Console](https://console.cloud.google.com/).
-2. From the navigation menu, select <Breadcrumb>Billing</Breadcrumb>.
-3. Verify that billing is enabled for your project. If it's not, follow the prompts to link a billing to your project.
+1. From the navigation menu, select <Breadcrumb>Billing</Breadcrumb>.
+1. When billing isn't enabled for your project, follow the prompts to link a billing account to the project.
 
 ### Enable Required APIs
 
-Enable the [Kubernetes Engine API](https://cloud.google.com/kubernetes-engine/docs/reference/rest). This will allow you to make a service request to the API to create your GKE cluster:
+To create the GKE cluster, enable the [Kubernetes Engine API](https://cloud.google.com/kubernetes-engine/docs/reference/rest):
 
-```shell-session title="Enable Kubernetes Engine API"
+```shell-session
 gcloud services enable container.googleapis.com
 ```
 
-You will need to enable the [Cloud SQL API](https://cloud.google.com/sql/docs/mysql/admin-api) in order to create a PostgreSQL database. Run the following command to do this:
+To create the PostgreSQL database, enable the [Cloud SQL API](https://cloud.google.com/sql/docs/postgres/admin-api):
 
-```shell-session title="Enable Cloud SQL API"
+```shell-session
 gcloud services enable sqladmin.googleapis.com
 ```
 
-In order for our GKE cluster to communicate with PostgreSQL and Elasticsearch on internal IP addresses, the [Service Networking API](https://cloud.google.com/service-infrastructure/docs/service-networking/getting-started) must be enabled:
+For the GKE cluster to reach Cloud SQL on an internal IP address, enable the [Service Networking API](https://cloud.google.com/service-infrastructure/docs/service-networking/getting-started):
 
-```shell-session title="Enable Cloud SQL API"
+```shell-session
 gcloud services enable servicenetworking.googleapis.com \
     --project=fusionauth-gke-example
 ```
@@ -117,7 +120,7 @@ gcloud services enable servicenetworking.googleapis.com \
 
 Allocate an IP address range for private communication on your VPC:
 
-```shell-session title="Create a private IP address range"
+```shell-session
 gcloud compute addresses create fusionauth-private-range \
   --global \
   --purpose=VPC_PEERING \
@@ -127,9 +130,9 @@ gcloud compute addresses create fusionauth-private-range \
   --network=default
 ```
 
-In order for GKE to communicate with Cloud SQL and Elasticsearch over a private network you need to create a private connection from your VPC network to the underlying service producer network.
+For GKE to reach Cloud SQL over a private network, create a private connection from your VPC network to the service producer network:
 
-```shell-session title="Create a private connection"
+```shell-session
 gcloud services vpc-peerings connect \
   --service=servicenetworking.googleapis.com \
   --ranges=fusionauth-private-range \
@@ -139,11 +142,9 @@ gcloud services vpc-peerings connect \
 
 ## Create a GKE Cluster
 
-With your project configured, billing enabled, and the Kubernetes Engine API enabled, you can proceed to create your GKE cluster.
+Create the cluster:
 
-To create a new cluster, execute the following.
-
-```shell-session title="Create GKE cluster"
+```shell-session
 gcloud container clusters create fusionauth-cluster \
   --num-nodes=1 \
   --region=us-west1 \
@@ -153,59 +154,60 @@ gcloud container clusters create fusionauth-cluster \
   --labels=goog-partner-solution=isol_plb32_001kf000012eawziay_hgq452iixrlzpeddhfr5gp4uxglz5lvn
 ```
 
-* `num-nodes` - The number of nodes to be created in each zone. In this example, you specify the region of which consists of three zones. Therefore you will have a total of `3` nodes.
-* `region` - The region to create the cluster.
-* `enable-ip-alias` - Indicates to create a [VPC-native cluster](https://cloud.google.com/kubernetes-engine/docs/concepts/alias-ips). This greatly simplifies network connectivity when communicating with the database by making pod IP addresses natively routable within the cluster's VPC network.
-* `cluster-ipv4-cidr` - Used to create the subnet's secondary IP address range for Pods. \[optional\]
-* `services-ipv4-cidr` - Used to create the subnet's secondary IP address range for Services. \[optional\]
-* `labels` - FusionAuth's identifier in the Google Cloud Marketplace program. This is a static value and you use the exact values shown here. \[optional\]
+The command uses the following flags:
 
-Without a `--cluster-version` flag, GKE uses the default version of the cluster's release channel.
+* `num-nodes`: The number of nodes in each zone. The `us-west1` region has three zones, so the cluster has `3` nodes in total.
+* `region`: The region to create the database instance in.
+* `enable-ip-alias`: Creates a [VPC-native cluster](https://cloud.google.com/kubernetes-engine/docs/concepts/alias-ips). Pod IP addresses are then routable within the cluster's VPC network, so pods can reach the database directly.
+* `cluster-ipv4-cidr`: Optional. The secondary IP address range of the subnet for Pods.
+* `services-ipv4-cidr`: Optional. The secondary IP address range of the subnet for Services.
+* `labels`: Optional. The FusionAuth identifier in the Google Cloud Marketplace program. Use the value exactly as shown.
 
-For more information on the [create](https://cloud.google.com/sdk/gcloud/reference/container/clusters/create) command, see [gcloud container clusters create](https://cloud.google.com/sdk/gcloud/reference/container/clusters/create) documentation.
+Without a `--cluster-version` flag, GKE uses the default version of the cluster's release channel. For more information, see the [gcloud container clusters create](https://cloud.google.com/sdk/gcloud/reference/container/clusters/create) documentation.
 
 ### Update Kubernetes Configuration
 
-If [the create operation](https://cloud.google.com/sdk/gcloud/reference/container/clusters/create) completed successfully, the last thing it will do is update your local `~/.kube` file. If that didn't happen for whatever reason, `gcloud` provides the following to update your configuration and set the newly created cluster as the active context. This will let you use `kubectl` to access your cluster.
+When the create command succeeds, `gcloud` updates your local `~/.kube` configuration as the last step. When the configuration didn't update, fetch the cluster credentials and set the new cluster as the active context, so `kubectl` can access the cluster:
 
-```shell-session title="Get and update Kubeconfig"
+```shell-session
 gcloud container clusters get-credentials fusionauth-cluster
 ```
 
 ### Verify Cluster Configuration
 
-Execute the [list](https://cloud.google.com/sdk/gcloud/reference/container/clusters/list) command to see GKE clusters that have been configured.
+List your GKE clusters:
 
-```shell-session title="Get cluster information"
+```shell-session
 gcloud container clusters list
 ```
 
-```shell title="Cluster list results"
+The `STATUS` column shows `RUNNING` for the new cluster:
+
+```plaintext
 NAME                LOCATION  MASTER_VERSION      MASTER_IP     MACHINE_TYPE  NODE_VERSION        NUM_NODES  STATUS
 fusionauth-cluster  us-west1  1.35.0-gke.1192000  34.83.218.38  e2-medium     1.35.0-gke.1192000  3          RUNNING
 ```
 
-You now have a fully functional provisioned GKE cluster. For good measure, view the nodes that have been created.
-Use `kubectl` to make requests to the Kubernetes API Server.
+Then list the cluster's nodes with `kubectl`:
 
-```shell-session title="Get list of nodes running on the cluster"
+```shell-session
 kubectl get nodes -o wide
 ```
 
-```shell title="Get nodes results"
+The `STATUS` column shows `Ready` for all three nodes:
+
+```plaintext
 NAME                                                STATUS   ROLES    AGE   VERSION               INTERNAL-IP   EXTERNAL-IP      OS-IMAGE                             KERNEL-VERSION   CONTAINER-RUNTIME
 gke-fusionauth-cluster-default-pool-2a2e7af5-nrrb   Ready    <none>   66m   v1.35.0-gke.1192000   10.138.0.23   35.203.183.157   Container-Optimized OS from Google   6.6.97+          containerd://2.0.6
 gke-fusionauth-cluster-default-pool-30c935b6-0mt4   Ready    <none>   66m   v1.35.0-gke.1192000   10.138.0.24   35.185.202.53    Container-Optimized OS from Google   6.6.97+          containerd://2.0.6
 gke-fusionauth-cluster-default-pool-431a5f55-rf11   Ready    <none>   66m   v1.35.0-gke.1192000   10.138.0.22   34.145.99.163    Container-Optimized OS from Google   6.6.97+          containerd://2.0.6
 ```
 
-Great! You have three nodes in a `READY` status. You can proceed to setting up a database.
-
 ## Create a Database
 
-Create a SQL Cloud PostgreSQL instance required for FusionAuth installation.
+Create a Cloud SQL for PostgreSQL instance for FusionAuth:
 
-```shell-session title="Create Cloud SQL for PostgreSQL instance"
+```shell-session
 gcloud sql instances create fusionauth-test-db \
   --project=fusionauth-gke-example \
   --database-version=POSTGRES_17 \
@@ -216,107 +218,114 @@ gcloud sql instances create fusionauth-test-db \
   --no-assign-ip
 ```
 
-* `project` - The Id of the shared VPC service.
-* `database-version` - Database engine type and version. See FusionAuth supported databases [here](/docs/deploy/production/system-requirements#database).
-* `edition` - The Cloud SQL edition. Shared-core tiers such as `db-g1-small` are only available in the Enterprise edition.
-* `tier` - Machine type for a shared-core instance.
-* `region` - The region to create the cluster.
-* `network` - Network in the current project that the instance will be part of.
-* `no-assign-ip` - Disables assignment of a public IP address.
+The command uses the following flags:
 
-For more information on the [create](https://cloud.google.com/sdk/gcloud/reference/sql/instances/create) command, see [gcloud sql instances create](https://cloud.google.com/sdk/gcloud/reference/sql/instances/create) documentation.
+* `project`: The Id of your Google Cloud project.
+* `database-version`: The database engine and version. For the databases FusionAuth supports, see [System Requirements](/docs/deploy/production/system-requirements#database).
+* `edition`: The Cloud SQL edition. Shared-core tiers such as `db-g1-small` are only available in the Enterprise edition.
+* `tier`: The machine type for a shared-core instance.
+* `region`: The region to create the cluster in.
+* `network`: The network in the current project that the instance joins.
+* `no-assign-ip`: Turns off the public IP address.
+
+For more information, see the [gcloud sql instances create](https://cloud.google.com/sdk/gcloud/reference/sql/instances/create) documentation.
 
 ### Configure the Default User
 
-Google cloud SQL requires that you execute the following to configure the `postgres` user.
+Set a password for the `postgres` user. The `--prompt-for-password` flag keeps the password out of your shell history. Use the same password for the superuser Secret in the deployment guide:
 
-```shell-session title="Set admin user password"
+```shell-session
 gcloud sql users set-password postgres \
   --instance=fusionauth-test-db \
-  --password=changeMeToSomethingMoreSecure
+  --prompt-for-password
 ```
 
 ### Verify Database Creation
 
-```shell-session title="Get list of Cloud SQL instances in the current project"
+List the Cloud SQL instances in the project:
+
+```shell-session
 gcloud sql instances list
 ```
 
-```shell title="List Cloud SQL instances results"
+The `STATUS` column shows `RUNNABLE`, and the `PRIVATE_ADDRESS` column shows the address FusionAuth connects to:
+
+```plaintext
 NAME                 DATABASE_VERSION  LOCATION    TIER               PRIMARY_ADDRESS  PRIVATE_ADDRESS  STATUS
 fusionauth-test-db   POSTGRES_17       us-west1-a  db-g1-small        -                10.50.144.5      RUNNABLE
 ```
 
-## Configure Search Engine
+## Configure the Search Engine
 
-There are two options available to configure search in FusionAuth. The first is a simple search through the database search engine and the second is the Elasticsearch engine. For more details on the differences, please see [Search And FusionAuth](/docs/users/search).
+FusionAuth search runs on the database or on Elasticsearch. For the differences between the search engines, see [Search and FusionAuth](/docs/users/search).
 
 ### Database Search
 
-The database search is the easiest to configure. To use this option, no additional configuration needs to occur at this point.  However, after completing provisioning the Google Kubernetes Engine Cluster instructions, there are additional [steps required](/docs/deploy/production/kubernetes/gke#next-steps). One of those steps is setting configuration values in a `values.yaml` file. To use the database search engine, you will set the `engine` value under `search` in the `values.yaml` to `database`.
+Database search needs no infrastructure. When you configure `values.yaml` in the deployment guide, set **search.engine** to `database`:
 
-```yaml
+```yaml title="values.yaml"
 search:
-  # search.engine -- Defines backend for fusionauth search capabilities. Valid values for engine are 'elasticsearch' or 'database'.
   engine: database
 ```
 
-### Deploy Elasticsearch using Elastic Cloud
+For more information, see [Search Configuration](/docs/deploy/production/kubernetes/fusionauth-deployment#search-configuration).
 
-To use the Elasticsearch engine, Google Cloud offers its Elasticsearch Service through Elastic Cloud. This section will guide you through setting up your account and deploying an Elasticsearch cluster.
+### Deploy Elasticsearch Using Elastic Cloud
 
-From the navigation menu in the GCP console, click on [Elasticsearch Service](https://console.cloud.google.com/marketplace/product/endpoints/elasticsearch-service.gcpmarketplace.elastic.co) and then click the <Breadcrumb>Enable</Breadcrumb> button. Follow the instructions on the next screen to set up a new Elastic Cloud subscription.
+To use Elasticsearch, set up an Elasticsearch cluster through the Elasticsearch Service on Google Cloud, which runs on Elastic Cloud.
 
-![Elasticsearch service enable subscription screen](/img/docs/get-started/download-and-install/kubernetes/es-enable.png)
+From the navigation menu in the GCP console, click [Elasticsearch Service](https://console.cloud.google.com/marketplace/product/endpoints/elasticsearch-service.gcpmarketplace.elastic.co), then click <Breadcrumb>Enable</Breadcrumb>. Follow the instructions on the next screen to set up an Elastic Cloud subscription.
 
-After you have set up a subscription you will land on the [GCP Elasticsearch Service Overview](https://console.cloud.google.com/apis/api/elasticsearch-service.gcpmarketplace.elastic.co/) page. From here, click on the <Breadcrumb>Manage Via Elastic</Breadcrumb> button near the top of the window.
+![The Elasticsearch Service subscription screen with the Enable button.](/img/docs/get-started/download-and-install/kubernetes/es-enable.png)
 
-![GCP Elasticsearch service screen](/img/docs/get-started/download-and-install/kubernetes/es-manage-via.png)
+After you set up a subscription, GCP shows the [Elasticsearch Service Overview](https://console.cloud.google.com/apis/api/elasticsearch-service.gcpmarketplace.elastic.co/) page. Click <Breadcrumb>Manage Via Elastic</Breadcrumb> near the top of the window.
 
-This will redirect you to the [Elastic Cloud](https://cloud.elastic.co/home) website. Login to [Elastic Cloud](https://cloud.elastic.co/home) using your Google account credentials.
+![The GCP Elasticsearch Service overview screen with the Manage Via Elastic button.](/img/docs/get-started/download-and-install/kubernetes/es-manage-via.png)
 
-After logging in, you will arrive at your Elastic Cloud dashboard. To begin creating a new Elasticsearch cluster, click on the <Breadcrumb>Create deployment</Breadcrumb> button.
+GCP redirects you to [Elastic Cloud](https://cloud.elastic.co/home). Log in to Elastic Cloud with your Google account credentials.
 
-![Elastic Cloud dashboard screen](/img/docs/get-started/download-and-install/kubernetes/es-cloud-dashboard.png)
+Elastic Cloud shows your dashboard. To create an Elasticsearch cluster, click <Breadcrumb>Create deployment</Breadcrumb>.
 
-Input a name for your deployment and again click on <Breadcrumb>Create deployment</Breadcrumb>.
+![The Elastic Cloud dashboard with the Create deployment button.](/img/docs/get-started/download-and-install/kubernetes/es-cloud-dashboard.png)
+
+Enter a name for your deployment, and click <Breadcrumb>Create deployment</Breadcrumb> again.
 
 <Aside type="caution">
-FusionAuth supports Elasticsearch `7.6.1` through `7.17.x` and OpenSearch `2.x`. Choose one of these versions when you create the deployment. If your provider doesn't offer a supported version, use OpenSearch, or set **search.engine** to `database` when you deploy FusionAuth.
+FusionAuth supports Elasticsearch `7.6.1` through `7.17.x` and OpenSearch `2.x`. Choose one of these versions when you create the deployment. When your provider doesn't offer a supported version, use OpenSearch, or set **search.engine** to `database` when you deploy FusionAuth.
 </Aside>
 
-![Create deployment screen](/img/docs/get-started/download-and-install/kubernetes/es-create-deployment.png)
+![The Elastic Cloud create deployment screen.](/img/docs/get-started/download-and-install/kubernetes/es-create-deployment.png)
 
-At this point, your deployment is now being created. You will be presented with deployment credentials on the next page. Download or save your credentials as instructed.
+While Elastic Cloud creates the deployment, the next page shows the deployment credentials. Download or save the credentials as instructed.
 
-![Save credentials screen](/img/docs/get-started/download-and-install/kubernetes/es-save-credentials.png)
+![The Elastic Cloud screen that shows the deployment credentials.](/img/docs/get-started/download-and-install/kubernetes/es-save-credentials.png)
 
-When your deployment creation process is complete, click on the <Breadcrumb>Continue</Breadcrumb> button. You will then be directed to your Elastic Cloud dashboard and will see your new deployment listed.
+When Elastic Cloud finishes creating the deployment, click <Breadcrumb>Continue</Breadcrumb>. Elastic Cloud returns you to the dashboard, which lists the new deployment. To manage the deployment, click the deployment name.
 
-Click on the name of your deployment to manage it.
+![The Elastic Cloud dashboard with the new deployment listed.](/img/docs/get-started/download-and-install/kubernetes/es-cloud-dashboard-2.png)
 
-![Elastic Cloud dashboard with deployment screen](/img/docs/get-started/download-and-install/kubernetes/es-cloud-dashboard-2.png)
+The deployment dashboard shows the endpoints for connecting to the deployment.
 
-From this dashboard, you have access to all of the necessary endpoint information you will need to connect to your deployment.
+![The Elastic Cloud deployment dashboard with the endpoint links.](/img/docs/get-started/download-and-install/kubernetes/es-dashboard.png)
 
-![Elastic Cloud deployment dashboard screen](/img/docs/get-started/download-and-install/kubernetes/es-dashboard.png)
-
-Under **Applications**, click on the <Breadcrumb>Copy endpoint</Breadcrumb> link next to <Breadcrumb>Elasticsearch</Breadcrumb> to copy the URL to your clipboard. You will need to save this URL for use when [deploying FusionAuth](/docs/deploy/production/kubernetes/fusionauth-deployment) to your GKE cluster.
+Under **Applications**, next to **Elasticsearch**, click <Breadcrumb>Copy endpoint</Breadcrumb> to copy the URL. Save the URL, because you need the URL when you [deploy FusionAuth](/docs/deploy/production/kubernetes/fusionauth-deployment) to your GKE cluster.
 
 ## Next Steps
 
-You now are running all the necessary infrastructure to deploy a containerized application to GKE.
+The infrastructure for FusionAuth is ready. To deploy FusionAuth, follow [Deploy with k8s](/docs/deploy/production/kubernetes/fusionauth-deployment). When you configure the chart, use the following values:
+
+* **database.host**: the `PRIVATE_ADDRESS` of the Cloud SQL instance
+* **database.rootUser.username**: `postgres`, with the password you set for the `postgres` user as the superuser password
+* When you use Elasticsearch, **search.host** is the host name from the Elasticsearch endpoint URL, without `https://` or the port. Set **search.protocol** to `https`, and **search.port** to the port from the URL, or `443` when the URL has no port. Use the deployment credentials that Elastic Cloud showed as the search username and password.
 
 <Aside type="note" title="Additional GKE Configuration">
- There is an additional configuration value when running the next steps for running in a cluster on the GKE. In the Deploy FusionAuth in Kubernetes instructions below, there is a [Helm Chart Configuraiton](/docs/deploy/production/kubernetes/fusionauth-deployment#helm-chart-configuration) section. In addition to following the directions given in that section, you will need to update an additional section of the `values.yaml` file. You will need to find the section for the `podLabels` and replace it with the following:
+On GKE, `values.yaml` needs one more value. When you reach [Configure the Helm Chart](/docs/deploy/production/kubernetes/fusionauth-deployment#configure-the-helm-chart) in the deployment guide, also add the following `podLabels` section to `values.yaml`:
 
- ```yaml title="Additional podLabels configuration"
+```yaml title="values.yaml"
 podLabels: {
     goog-partner-solution: isol_plb32_001kf000012eawziay_hgq452iixrlzpeddhfr5gp4uxglz5lvn
 }
 ```
-This allows the pod to be associated with FusionAuth in the Google Cloud Marketplace program. This is a static value and you will use the exact values shown here.
+
+The label associates the pod with FusionAuth in the Google Cloud Marketplace program. Use the value exactly as shown.
 </Aside>
-
-Next up, [Deploy FusionAuth in Kubernetes](/docs/deploy/production/kubernetes/fusionauth-deployment).
-

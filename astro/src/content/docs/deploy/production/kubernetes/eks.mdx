@@ -5,65 +5,56 @@ tags: docker, kubernetes, k8s, container, eks, elastic
 ---
 import Kubectl from 'src/content/docs/deploy/production/kubernetes/_kubectl.mdx';
 
-This guide will show you how to quickly set up an EKS cluster in AWS. When completed, you will have a fully functional Kubernetes cluster ready for a FusionAuth deployment. The following method uses the default settings when provisioning the EKS cluster with the required resources and services.
+This guide sets up an EKS cluster in AWS with the default settings, plus the database and search services that FusionAuth needs. At the end, the cluster is ready for a FusionAuth deployment.
 
-## Required Tools
+## Requirements
 
-* `AWS CLI` - Amazon Command Line Interface. This allows users to interact with AWS resources and services from the command-line. For more information, see [Installing, updating, and uninstalling the AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/cli-chap-install.html). This will need to be installed and configured for a user with [IAM permissions to manage EKS](https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelastickubernetesservice.html).
-* `eksctl` - For this guide, you will use `eksctl`, a command line tool for managing EKS clusters. For installation information, see [The eksctl command line utility](https://docs.aws.amazon.com/eks/latest/userguide/eksctl.html).
+* `AWS CLI`, the Amazon command-line tool for AWS resources and services. Configure the AWS CLI for a user with [IAM permissions to manage EKS](https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonelastickubernetesservice.html). For more information, see [Installing, updating, and uninstalling the AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/cli-chap-install.html).
+* `eksctl`, the command-line tool for managing EKS clusters. For installation information, see [The eksctl command line utility](https://docs.aws.amazon.com/eks/latest/userguide/eksctl.html).
 <Kubectl />
 
 ## Architecture
 
-The resulting EKS cluster will use a dedicated VPC with two availability zones, each consisting of a public and private subnet. It will use an autoscaling node group with a node (Linux EC2 instance) in each private subnet. Additionally, you will provision a PostgreSQL RDS instance to satisfy installation requirements of FusionAuth.
+The EKS cluster uses a dedicated VPC with two availability zones. Each zone has a public subnet and a private subnet. By default, `eksctl` runs the node group in the public subnets, with one node, a Linux EC2 instance, in each zone. FusionAuth also needs a database, so you provision a PostgreSQL RDS instance.
 
 <Aside type="note">
-For the remainder of this guide, the value used for region will be `us-west-1`.
+This guide uses the `us-west-1` region.
 </Aside>
 
-```mermaid title="The EKS cluster uses a VPC with a public and a private subnet in each of two availability zones."
+```mermaid title="The EKS cluster runs one node in the public subnet of each of two availability zones."
 flowchart TB
     subgraph AWS[AWS Cloud]
         subgraph VPC["VPC 192.168.0.0/16"]
-            subgraph BastionASG[Bastion autoscaling group]
-                subgraph Pub1[Public subnet 1, zone 1]
-                    B1[Bastion host]
-                end
-                subgraph Pub2[Public subnet 2, zone 2]
-                    B2[Bastion host]
-                end
-            end
             subgraph NodeASG[Node autoscaling group]
-                subgraph Priv1[Private subnet 1, zone 1]
+                subgraph Pub1[Public subnet 1, zone 1]
                     N1[Kubernetes node]
                 end
-                subgraph Priv2[Private subnet 2, zone 2]
+                subgraph Pub2[Public subnet 2, zone 2]
                     N2[Kubernetes node]
                 end
             end
+            Priv1[Private subnet 1, zone 1]
+            Priv2[Private subnet 2, zone 2]
         end
         EKS
     end
-    %% invisible links put the bastion group beside the node group, zones in matching rows
-    B1 ~~~ N1
-    B2 ~~~ N2
     N1 <--> EKS
     N2 <--> EKS
 ```
 
 ## Create an EKS Cluster
 
-Prior to creating the cluster, either create a new key pair or have an existing pair on hand. This is because providing a key when running the create command configures EKS to allow SSH access to the created compute nodes. If a key is not provided, this can not be changed later. Having SSH access allows for easier troubleshooting.
+Before you create the cluster, create a key pair or have an existing key pair on hand. When you pass a key to the create command, EKS allows SSH access to the compute nodes. You can't add SSH access after you create the cluster, and SSH access makes troubleshooting easier.
 
-```shell-session title="Create key pair"
+```shell-session
 aws ec2 create-key-pair --region us-west-1 --key-name eksExampleKeyPair
 ```
 
-If successful, information about your new key will be displayed. Store the private key for future use.
+The command prints information about the new key. Store the private key for later use.
 
-Now create a new EKS cluster.
+Next, create the EKS cluster:
 
-```shell-session title="Create EKS cluster"
+```shell-session
 eksctl create cluster \
 --name fusionauth-example \
 --region us-west-1 \
@@ -72,9 +63,9 @@ eksctl create cluster \
 --ssh-public-key eksExampleKeyPair
 ```
 
-This command uses CloudFormation to provision all of the necessary resources that your EKS cluster needs. You should see output that looks something like this:
+`eksctl` uses CloudFormation to provision the resources that the EKS cluster needs. When the cluster is ready, the last line of the output says so:
 
-```plaintext title="CloudFormation output"
+```plaintext
 2026-11-03 14:18:03 [ℹ]  using region us-west-1
 2026-11-03 14:18:03 [ℹ]  setting availability zones to [us-west-1a us-west-1c]
 2026-11-03 14:18:03 [ℹ]  nodegroup "ng-3fa00736" will use "" [AmazonLinux2023/1.35]
@@ -90,13 +81,15 @@ This command uses CloudFormation to provision all of the necessary resources tha
 2026-11-03 14:43:50 [✔]  EKS cluster "fusionauth-example" in "us-west-1" region is ready
 ```
 
-We now have a fully functional provisioned EKS cluster. You will need additional information, in particular the VPC Id, subnet Ids, and security group Id, all of which are used later in this guide. Use the CLI to describe our newly created cluster to retrieve this configuration data.
+Later steps need the cluster's subnet Ids and cluster security group Id. To get the values, describe the cluster:
 
-```shell-session title="Get cluster information"
+```shell-session
 aws eks describe-cluster --name fusionauth-example
 ```
 
-```json title="Cluster information JSON output"
+Note the **subnetIds** and **clusterSecurityGroupId** values in the output. EKS attaches the cluster security group to the nodes of a managed node group, so later steps use **clusterSecurityGroupId** for the database and the OpenSearch domain:
+
+```json
 {
     "cluster": {
         "name": "fusionauth-example",
@@ -130,75 +123,75 @@ aws eks describe-cluster --name fusionauth-example
 }
 ```
 
-Note the VPC Id, subnet Ids, and security group Id.
+`eksctl` also added the new cluster to `~/.kube/config`, as the log shows, so `kubectl` can send requests to the cluster. To review the Kubernetes nodes, list the nodes:
 
-Now review the Kubernetes nodes that have been created.
-This is where `kubectl` comes in handy. Looking at the previous log, you will notice that one of the last things `eksctl` did was update the `~/.kube/config` file with the new cluster configuration. Go ahead and use `kubectl` to make requests to the Kubernetes API Server.
-
-```shell-session title="Get EKS cluster nodes"
+```shell-session
 kubectl get nodes -o wide
+```
 
+The `STATUS` column shows `Ready` for both nodes:
+
+```plaintext
 NAME                                           STATUS   ROLES    AGE     VERSION               INTERNAL-IP      EXTERNAL-IP    OS-IMAGE                        KERNEL-VERSION                     CONTAINER-RUNTIME
 ip-192-168-45-153.us-west-1.compute.internal   Ready    <none>   4m57s   v1.35.0-eks-3cfe0ce   192.168.45.153   50.18.29.248   Amazon Linux 2023.9.20261020   6.12.46-66.121.amzn2023.x86_64   containerd://2.1.4
 ip-192-168-91-228.us-west-1.compute.internal   Ready    <none>   4m54s   v1.35.0-eks-3cfe0ce   192.168.91.228   3.101.73.65    Amazon Linux 2023.9.20261020   6.12.46-66.121.amzn2023.x86_64   containerd://2.1.4
 ```
 
-Great! We have two instances in a `READY` status.
-
 ### Create a Database
 
-Create a Postgres RDS instance required for FusionAuth installation. For simplicity, this database will be created in the same VPC and configured with the same security groups applied to the private subnets. Finally, you will modify the inbound rules to the security group to allow traffic on port 5432. This will enable our worker nodes to communicate with the database successfully!
+FusionAuth requires a database, so create a PostgreSQL RDS instance. This guide creates the database in the cluster's VPC, with the cluster security group. Then you add an inbound rule on port `5432` to the cluster security group, so the nodes can reach the database.
 
-Since an RDS instance needs to be assigned to a database subnet group, you may either assign it to an existing group with subnets in the same VPC or create a new one.
-Here, you create a new subnet group using the subnets assigned to your cluster in the cluster creation step.
+An RDS instance needs a database subnet group. You can use an existing group with subnets in the same VPC. This guide creates a new subnet group from the cluster's subnets:
 
-```shell-session title="Create DB subnet group"
+```shell-session
 aws rds create-db-subnet-group \
 --db-subnet-group-name fusionauth-example-db-group \
 --db-subnet-group-description "FusionAuth example database subnet group" \
 --subnet-ids "subnet-091347798a21eabe2" "subnet-0cb7540073e8b30aa" "subnet-052f8750345045581" "subnet-040e32678cf7a85da"
 ```
 
-Now create the database. Set **db-subnet-group** and **vpc-security-group-ids** to the values for the subnet Id and the VPC Id from the above creation steps.
+Next, create the database. To keep the superuser password out of your shell history, read the password into a variable first. Use the same password for the superuser Secret in the deployment guide:
 
-```shell-session title="Create Postgresql DB instance"
+```shell-session
+read -s DB_PASSWORD
+```
+
+Then create the database. Set **db-subnet-group** to the name of the subnet group you created, and **vpc-security-group-ids** to the **clusterSecurityGroupId** from the cluster information:
+
+```shell-session
 aws rds create-db-instance \
     --db-instance-identifier fusionauth-eks-example \
     --allocated-storage 20 \
     --db-instance-class db.m6g.large \
     --engine postgres \
     --master-username postgres \
-    --master-user-password changeMeToSomethingMoreSecure \
+    --master-user-password "$DB_PASSWORD" \
     --no-publicly-accessible \
-    --vpc-security-group-ids sg-08b95dbacc02ba628 \
+    --vpc-security-group-ids sg-07cf61370371ba323 \
     --db-subnet-group fusionauth-example-db-group \
     --availability-zone us-west-1c \
     --port 5432
 ```
 
-Add an inbound rule to the security group to allow nodes to access the database. Again, use the security group Id from above.
+To let the nodes reach the database, add an inbound rule to the cluster security group:
 
-```shell-session title="Create inbound rule"
+```shell-session
 aws ec2 authorize-security-group-ingress \
-    --group-id sg-08b95dbacc02ba628 \
+    --group-id sg-07cf61370371ba323 \
     --protocol tcp \
     --port 5432 \
-    --source-group sg-08b95dbacc02ba628
+    --source-group sg-07cf61370371ba323
 ```
 
-You are done! To confirm the database has been created, simply ask AWS using the **db-instance-identifier** used on the creation step.
+Provisioning the database takes a few minutes. To check on the database, describe the instance with the **db-instance-identifier** from the create step:
 
-<Aside type="note">
-It may take a few minutes for the provisioning process to complete.
-</Aside>
-
-```shell-session title="Get DB instance information"
+```shell-session
 aws rds describe-db-instances --db-instance-identifier fusionauth-eks-example
 ```
 
-The resulting output should contain an **Endpoint** attribute. This value will be necessary when configuring your FusionAuth deployment.
+When **DBInstanceStatus** is `available`, the output contains an **Endpoint** attribute. Note the **Endpoint** address, because you use the address to configure your FusionAuth deployment:
 
-```json title="DB instance JSON output"
+```json
 {
     "DBInstances": [
         {
@@ -216,9 +209,9 @@ The resulting output should contain an **Endpoint** attribute. This value will b
 
 ### Create an Amazon OpenSearch Service Domain
 
-Define a policy that will enable EKS to talk to the OpenSearch domain. Copy the following JSON, replacing the value for **ACCOUNT_ID**, to a local file and save it as `eks-policy.json`:
+To let EKS reach the OpenSearch domain, define an IAM policy. Save the following JSON to a local file named `eks-policy.json`, and replace `<ACCOUNT_ID>` with your AWS account Id:
 
-```json title="Policy JSON"
+```json title="eks-policy.json"
 {
   "Version": "2012-10-17",
   "Statement": [
@@ -235,23 +228,23 @@ Define a policy that will enable EKS to talk to the OpenSearch domain. Copy the 
 
 Create the policy:
 
-```shell-session title="Create access policy"
+```shell-session
 aws iam create-policy \
 --policy-name fusionauth-es-policy \
 --policy-document file://eks-policy.json
 ```
 
-Attach the policy to the service role that assigned to your EKS cluster:
+Attach the policy to the service role of your EKS cluster:
 
-```shell-session title="Assign policy to EKS role"
+```shell-session
 aws iam attach-role-policy \
   --policy-arn arn:aws:iam::<ACCOUNT_ID>:policy/fusionauth-es-policy \
   --role-name <role-name>
 ```
 
-Create a domain access policy to be assigned to the new OpenSearch domain. Copy the following, replacing the value for **ACCOUNT_ID**, to a local file and save it as `access-policy.json`:
+Next, define an access policy for the new OpenSearch domain. FusionAuth doesn't sign search requests with IAM credentials, so the policy allows every principal, and the domain's VPC placement and security group limit who can reach the domain. Only the cluster and anything else with the cluster security group can connect. Save the following JSON to a local file named `access-policy.json`, and replace `<ACCOUNT_ID>` with your AWS account Id:
 
-```json title="Create OpenSearch domain access policy"
+```json title="access-policy.json"
 {
   "Version": "2012-10-17",
   "Statement": [
@@ -267,22 +260,33 @@ Create a domain access policy to be assigned to the new OpenSearch domain. Copy 
 }
 ```
 
-Create a new cluster, updating the subnet Ids and security group Ids:
+Create the OpenSearch domain with one of your subnet Ids and the **clusterSecurityGroupId**:
 
-```shell-session title="Create the OpenSearch domain"
+```shell-session
 aws opensearch create-domain \
 --domain-name fusionauth-es \
 --engine-version OpenSearch_2.19 \
 --cluster-config InstanceType=m5.large.search,InstanceCount=1 \
---vpc-options SubnetIds=subnet-040e32678cf7a85da,SecurityGroupIds=sg-08b95dbacc02ba628 \
+--vpc-options SubnetIds=subnet-040e32678cf7a85da,SecurityGroupIds=sg-07cf61370371ba323 \
 --ebs-options EBSEnabled=true,VolumeType=gp3,VolumeSize=10 \
 --access-policies file://access-policy.json
 ```
 
+Creating the domain takes several minutes. When the domain is ready, get the domain's VPC endpoint, which you need when you deploy FusionAuth:
+
+```shell-session
+aws opensearch describe-domain --domain-name fusionauth-es --query 'DomainStatus.Endpoints.vpc'
+```
+
 ## Next Steps
 
-You now are running all the necessary infrastructure to deploy a containerized application to EKS.
+The EKS cluster now has the infrastructure that FusionAuth needs. To install FusionAuth on the cluster, follow [Deploy with k8s](/docs/deploy/production/kubernetes/fusionauth-deployment). When you configure the chart, use the following values:
 
-Next up, [Deploy FusionAuth in Kubernetes](/docs/deploy/production/kubernetes/fusionauth-deployment).
+* **database.host**: the **Endpoint** address of the RDS instance
+* **database.rootUser.username**: `postgres`, with the password you read into `DB_PASSWORD` as the superuser password
+* **search.host**: the VPC endpoint of the OpenSearch domain
+* **search.protocol**: `https`
+* **search.port**: `443`
+* No `basicAuth`, because the domain doesn't use fine-grained access control
 
-It is recommended that you consult [Getting started with Amazon EKS](https://docs.aws.amazon.com/eks/latest/userguide/getting-started.html) for more EKS documentation, including needed customization for your situation.
+To customize EKS for your situation, see [Getting started with Amazon EKS](https://docs.aws.amazon.com/eks/latest/userguide/getting-started.html).
