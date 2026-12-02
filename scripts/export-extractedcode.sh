@@ -47,10 +47,10 @@ publish_repo() {
 		if [ "$(basename "$REPOSITORY_PATH")" = "example-get-started" ]; then
 			test_ignore="/tests/test.sh"
 		fi
-		# The Claude directory scans the published plugin and refuses mcp.json (the OpenAI MCP manifest) from unverified organizations; the OpenAI ZIP is built from this repo, so mcp.json stays here.
+		# The Claude directory scans the published plugin, and only the OpenAI ZIP reads plugin.json and mcp.json (the OpenAI manifests); the ZIP is built from this repo, so both stay here.
 		local extra_ignore=()
 		if [ "$(basename "$REPOSITORY_PATH")" = "fusionauth-skills" ]; then
-			extra_ignore=(-i "/mcp.json")
+			extra_ignore=(-i "/mcp.json" -i "/plugin.json")
 		fi
 		# A project opts in to publishing its .github directory (e.g. when a workflow is the example) with publishGithubDirectory.txt.
 		local github_ignore=(-i "/.github")

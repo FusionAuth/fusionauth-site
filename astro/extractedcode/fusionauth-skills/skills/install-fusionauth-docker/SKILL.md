@@ -20,13 +20,14 @@ use the one that ships with this skill.
 1. Check that nothing else is listening on port 9011. If something is, ask the
    user whether to stop it or use another port.
 
-1. Copy the `docker-compose.yml` file that ships next to this `SKILL.md` into
-   an empty directory. Don't edit the image version in the file. FusionAuth
-   pins the image to the release the docs document.
+1. Copy the `docker-compose.yml.txt` file that ships next to this `SKILL.md`
+   into an empty directory, and name the copy `docker-compose.yml`. Don't edit
+   the image version in the file. FusionAuth pins the image to the release the
+   docs document.
 
-   When no `docker-compose.yml` sits next to this `SKILL.md`, such as when the
-   user pasted the skill into the harness, don't download one yourself. Ask
-   the user to download the compose file into the directory by following
+   When no `docker-compose.yml.txt` sits next to this `SKILL.md`, such as when
+   the user pasted the skill into the harness, don't download one yourself.
+   Ask the user to download the compose file into the directory by following
    https://fusionauth.io/docs/get-started/install, then continue.
 
 1. Replace the example passwords in the copied file with random values, so

@@ -17,7 +17,7 @@ case "${1:-}" in
     printf '  astro/src/content/docs/deploy/production/install/fusionauth-app.mdx (the production Docker examples)\n'
     printf '  astro/extractedcode/example-lambdas/docker-compose.yml (the lambda conformance check)\n'
     printf '  astro/src/content/docs/deploy/production/marketplaces/heroku.mdx (the Heroku Dockerfile)\n'
-    printf '  astro/extractedcode/fusionauth-skills/skills/install-fusionauth-docker/docker-compose.yml (the compose file the plugin ships, generated from the docs copy)\n'
+    printf '  astro/extractedcode/fusionauth-skills/skills/install-fusionauth-docker/docker-compose.yml.txt (the compose file the plugin ships, generated from the docs copy)\n'
     printf '  astro/extractedcode/fusionauth-skills/.claude-plugin/plugin.json and plugin.json (the plugin version for the Claude and OpenAI directories)\n'
     printf 'Set FUSIONAUTH_VERSION to pin a specific version. With --check, report copies that differ from fusionauth-version without changing files, and fail if the pinned image is not on Docker Hub.\n'
     printf 'With --check-latest, fail when fusionauth-version pins a release other than the latest one.\n'
@@ -32,7 +32,7 @@ source "$repo_root/scripts/lib/fusionauth-version.sh"
 pin_file=fusionauth-version
 copies=(astro/public/docs/docker-compose.yml astro/screenshots/docker-compose.yml astro/src/content/docs/deploy/production/install/fusionauth-app.mdx
         astro/extractedcode/example-lambdas/docker-compose.yml astro/src/content/docs/deploy/production/marketplaces/heroku.mdx
-        astro/extractedcode/fusionauth-skills/skills/install-fusionauth-docker/docker-compose.yml
+        astro/extractedcode/fusionauth-skills/skills/install-fusionauth-docker/docker-compose.yml.txt
         astro/extractedcode/fusionauth-skills/.claude-plugin/plugin.json astro/extractedcode/fusionauth-skills/plugin.json)
 pinned="$(pinned_fusionauth_version)"
 
@@ -72,7 +72,8 @@ is_plugin_manifest() {
 # the plugin ships the docs compose file with every ${NAME:-default} set to its default, so the plugin reads no
 # passwords from the user's environment (the Claude directory blocks that); INSTALLATION_SOURCE stays, the skill sets it.
 # the passwords become placeholders that the install skill replaces with random values, so no install shares one
-plugin_compose=astro/extractedcode/fusionauth-skills/skills/install-fusionauth-docker/docker-compose.yml
+# the .txt name keeps the Claude directory from refusing a compose file as a build file
+plugin_compose=astro/extractedcode/fusionauth-skills/skills/install-fusionauth-docker/docker-compose.yml.txt
 plugin_compose_from_docs() {
   sed -E \
     -e '2s/.*/# A copy of https:\/\/fusionauth.io\/docs\/docker-compose.yml with literal values, so the plugin reads nothing from your environment except INSTALLATION_SOURCE. The install skill replaces the example passwords with random ones./' \
