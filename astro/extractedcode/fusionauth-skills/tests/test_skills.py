@@ -90,7 +90,7 @@ def check_manifests():
 
 def check_compose():
     # the install skill copies this file instead of downloading one, so the plugin runs the reviewed version
-    bundled = Path("skills/install-fusionauth-docker/docker-compose.yml")
+    bundled = Path("skills/install-fusionauth-docker/docker-compose.yml.txt")
     if not bundled.is_file():
         return [f"{bundled} is missing; the install skill copies it"]
     # the Claude directory blocks a plugin that reads credentials from the user's environment, so only INSTALLATION_SOURCE may stay a variable
