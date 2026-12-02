@@ -1,4 +1,5 @@
-import { piedPiperAppId, defaultTenantId, projectRoot, baseUrl, freshUrl, appPort, freshPort, apiKey, runtime, makeTag, highlightHelpers, runTemporaryState, selectTab, tabsReady } from './screenshots/setup/kit.mjs';
+import { piedPiperAppId, defaultTenantId, projectRoot, baseUrl, freshUrl, appPort, freshPort, maintenancePort, apiKey, runtime, makeTag, highlightHelpers, runTemporaryState, loadFresh, selectTab, tabsReady } from './screenshots/setup/kit.mjs';
+import * as docs_deploy_production_install from './screenshots/setup/deploy/production/install/fusionauth-app.mjs';
 import { join } from 'path';
 import { existsSync, readFileSync } from 'fs';
 import { modules, resources } from './screenshots/setup/index.mjs';
@@ -24,6 +25,9 @@ for (const module of modules) {
 const temporaryResources = [...new Set(Object.values(shots).flatMap(shot => shot.temporaryResources ?? []))].sort((a, b) => a.order - b.order);
 const temporaryState = [...new Set(Object.values(shots).flatMap(shot => shot.temporaryState ?? []))].sort((a, b) => a.order - b.order);
 
+// list searches persist in a cookie per list, so one shot's search would filter the list in later shots
+const clearListSearches = context => context.clearCookies({ name: /IndexAction\$s$/ });
+
 const config = {
   baseUrl,
   outputDir: 'public/img/docs/screenshots',
@@ -32,6 +36,7 @@ const config = {
   maxWindow: { width: 2560, height: 2500 },
   browser: 'webkit',
   browserContainer: true,
+  lightbox: true,
   chrome: {
     style: 'macos',
     renderIn: 'css',
@@ -44,8 +49,13 @@ const config = {
   },
   docker: {
     compose: 'screenshots/docker-compose.yml',
-    service: 'fusionauth fusionauth-fresh',
-    env: { FUSIONAUTH_PORT: String(appPort), FUSIONAUTH_FRESH_PORT: String(freshPort) },
+    // only the first-time setup and Maintenance Mode shots use their own instances, so other shards skip those containers
+    service: specs => [
+      'fusionauth',
+      specs.some(spec => shots[spec.name]?.fresh) && 'fusionauth-fresh',
+      specs.some(spec => docs_deploy_production_install.screenshotIds.includes(spec.name)) && 'fusionauth-maintenance',
+    ].filter(Boolean).join(' '),
+    env: { FUSIONAUTH_PORT: String(appPort), FUSIONAUTH_FRESH_PORT: String(freshPort), FUSIONAUTH_MAINTENANCE_PORT: String(maintenancePort) },
     healthcheck: {
       url: `${baseUrl}/api/health`,
       timeout: 300000,
@@ -53,7 +63,7 @@ const config = {
     },
   },
 
-  beforeAll: async context => {
+  beforeAll: async (context, { specs } = {}) => {
     // 1.70 scrolls smoothly, so the capture's scroll to the crop area hasn't moved yet when it shoots
     await context.addInitScript(() => document.addEventListener('DOMContentLoaded', () => document.documentElement.style.setProperty('scroll-behavior', 'auto', 'important')));
     runtime.leftoversContext = context;
@@ -99,6 +109,8 @@ const config = {
     runtime.adminLocale = (await context.cookies(`${baseUrl}`)).find(c => c.name === 'fusionauth.locale')?.value;
     await page.close();
     for (const resource of resources) await resource(context);
+    await clearListSearches(context);
+    if (!specs?.some(spec => shots[spec.name]?.fresh)) return;
     const freshDeadline = Date.now() + 300_000;
     while (!(await fetch(`${freshUrl}/api/status`, { signal: AbortSignal.timeout(5000) }).then(r => r.ok, () => false))) {
       if (Date.now() >= freshDeadline) throw new Error('Fresh FusionAuth instance did not become ready');
@@ -106,7 +118,23 @@ const config = {
     }
   },
 
+  // cleaning up after each shot means the next shot's first load is already clean
+  afterScreenshot: async (page, ctx) => {
+    await docs_deploy_production_install.afterScreenshot(page, ctx);
+    await clearListSearches(page.context());
+  },
+
   beforeScreenshot: async (page, ctx) => {
+    if (await docs_deploy_production_install.beforeScreenshot(page, ctx)) return;
+
+    // with SCREENSHOT_TIMING=1, each stage adds h.<stage>=<ms> to the progress line
+    let stageStart = Date.now();
+    const stage = name => {
+      if (!ctx?.timings) return;
+      const now = Date.now();
+      ctx.timings[`h.${name}`] = (ctx.timings[`h.${name}`] ?? 0) + now - stageStart;
+      stageStart = now;
+    };
     const shot = shots[ctx?.name] ?? {};
     // fresh-instance shots skip the kickstarted instance's setup
     if (shot.fresh) {
@@ -122,24 +150,22 @@ const config = {
 
     const fragment = hash.slice(1);
 
+    // cookie resets load the page once, after the last reset
+    let cookiesChanged = false;
+
     if (runtime.multiTenantCookies) {
       await page.context().clearCookies();
       await page.context().addCookies(runtime.multiTenantCookies);
       runtime.multiTenantCookies = undefined;
-      await page.goto(url, { waitUntil: 'networkidle' });
+      cookiesChanged = true;
     }
 
     if (runtime.savedSso && !shot.signedOut) {
       await page.context().addCookies([runtime.savedSso]);
       runtime.savedSso = undefined;
-      await page.goto(url, { waitUntil: 'networkidle' });
+      cookiesChanged = true;
     }
 
-    // list searches persist in a cookie per list, so one shot's search would filter the list in later shots
-    if ((await page.context().cookies(baseUrl)).some(c => c.name.endsWith('IndexAction$s'))) {
-      await page.context().clearCookies({ name: /IndexAction\$s$/ });
-      await page.goto(url, { waitUntil: 'networkidle' });
-    }
 
     if (runtime.operateMetricsKeyExists && !shot.keepMetricsKey) {
       // cleared first so a failed delete fails this shot only, not every later one
@@ -160,6 +186,7 @@ const config = {
       await page.locator('.prime-dialog.open').waitFor({ state: 'hidden', timeout: 10000 });
       await page.waitForLoadState('networkidle');
       await page.goto(url, { waitUntil: 'networkidle' });
+      cookiesChanged = false;
     }
 
     if (runtime.adminLocale && pathname.startsWith('/admin')) {
@@ -167,7 +194,7 @@ const config = {
       const locale = (await context.cookies(`${baseUrl}`)).find(c => c.name === 'fusionauth.locale');
       if (locale?.value !== runtime.adminLocale) {
         await context.addCookies([{ name: 'fusionauth.locale', value: runtime.adminLocale, url: `${baseUrl}` }]);
-        await page.reload({ waitUntil: 'networkidle' });
+        cookiesChanged = true;
       }
     }
 
@@ -175,9 +202,12 @@ const config = {
       await page.context().clearCookies();
       await page.context().addCookies(runtime.registerCookies);
       runtime.registerCookies = undefined;
-      await page.goto(url, { waitUntil: 'networkidle' });
+      cookiesChanged = true;
     }
 
+    if (cookiesChanged) await loadFresh(page, url);
+
+    stage('reset');
     const oauthAppId = piedPiperAppId;
 
     const oauthTenantId = defaultTenantId;
@@ -199,8 +229,9 @@ const config = {
       ...highlightHelpers(page, fragment),
     };
     await runTemporaryState(page, url, shot, temporaryResources, temporaryState);
+    stage('temporary');
 
-    await shot.prepare?.(page, ctx, info, 'prepare');
+    await shot.prepare?.(page, ctx, info, 'prepare'); stage('prepare');
 
     if (pathname.startsWith('/account')) {
       const modified = !!shot.modifiedAccount;
@@ -210,7 +241,7 @@ const config = {
       }
     }
 
-    await shot.prepare?.(page, ctx, info, 'afterAccount');
+    await shot.prepare?.(page, ctx, info, 'afterAccount'); stage('afterAccount');
 
     for (const [id, value] of Object.entries(shot.select ?? {})) {
       const selected = await page.evaluate(
@@ -234,8 +265,16 @@ const config = {
       }, id);
       if (!switched) throw new Error(`switch not found: ${id}`);
     }
+    // switches and selects open sections with a scripted slide; wait for the heights to settle
+    if (shot.switch || shot.select) {
+      await page.waitForFunction(() => new Promise(resolve => {
+        const heights = () => [...document.querySelectorAll('.slide-open')].map(e => e.offsetHeight).join();
+        const before = heights();
+        setTimeout(() => resolve(heights() === before), 300);
+      }), null, { timeout: 10000 });
+    }
 
-    await shot.prepare?.(page, ctx, info, 'afterControls');
+    await shot.prepare?.(page, ctx, info, 'afterControls'); stage('afterControls');
 
     if (pathname.startsWith('/admin/theme/view/') && fragment) {
       const tab = page.locator(`main button[data-tab="${fragment}"]`);
@@ -247,7 +286,7 @@ const config = {
       await page.waitForTimeout(1500);
     }
 
-    await shot.prepare?.(page, ctx, info, 'afterThemeTab');
+    await shot.prepare?.(page, ctx, info, 'afterThemeTab'); stage('afterThemeTab');
 
     if (/^\/admin\/(webhook\/(add|edit)|system-configuration\/edit)/.test(pathname) && fragment) {
       const label = await page.evaluate(id => document.querySelector(`el-tab-list button[aria-controls="${id}"]`)?.textContent.trim(), fragment);
@@ -255,7 +294,7 @@ const config = {
       await selectTab(page, label);
     }
 
-    await shot.prepare?.(page, ctx, info, 'afterSystemTab');
+    await shot.prepare?.(page, ctx, info, 'afterSystemTab'); stage('afterSystemTab');
 
     if (shot.signedOut) {
       const context = page.context();
@@ -264,9 +303,9 @@ const config = {
       await page.goto(url, { waitUntil: 'networkidle' });
     }
 
-    await shot.prepare?.(page, ctx, info, 'afterSignOut');
+    await shot.prepare?.(page, ctx, info, 'afterSignOut'); stage('afterSignOut');
 
-    await shot.prepare?.(page, ctx, info, 'beforeUserTabs');
+    await shot.prepare?.(page, ctx, info, 'beforeUserTabs'); stage('beforeUserTabs');
 
     if (url.includes('00000000-0000-0000-0000-10000000000') && pathname.startsWith('/admin/user/manage/') && !shot.skipUserWait) {
       try {
@@ -295,21 +334,17 @@ const config = {
       if (fragment === 'entity-grants') await page.locator('#entity-grants td').first().waitFor();
     }
 
-    await shot.prepare?.(page, ctx, info, 'normalizeUser');
+    await shot.prepare?.(page, ctx, info, 'normalizeUser'); stage('normalizeUser');
 
-    await shot.prepare?.(page, ctx, info, 'afterUserTabs');
+    await shot.prepare?.(page, ctx, info, 'afterUserTabs'); stage('afterUserTabs');
 
     if (pathname.includes('/admin/application/edit') || (pathname.includes('/admin/application/add') && fragment)) {
-      await page.waitForTimeout(500);
       try {
         await tabsReady(page);
         const appTab = !fragment
           ? 'Security'
           : await page.evaluate(id => document.querySelector(`el-tab-list button[aria-controls="${id}"]`)?.textContent.trim(), fragment);
         if (!appTab) throw new Error(`no tab for #${fragment}`);
-        await selectTab(page, appTab);
-        await page.locator('button').filter({ hasText: appTab }).first().click({ timeout: 3000 });
-        await page.waitForTimeout(1000);
         await selectTab(page, appTab);
       } catch (e) {
         throw new Error(`application/edit tab failed: ${e.message}`, { cause: e });
@@ -342,6 +377,7 @@ const config = {
             return { clicked: false, available: allLabels };
           }, tabLabel);
           if (!result.clicked) throw new Error(`tab "${tabLabel}" not found; available: ${JSON.stringify(result.available)}`);
+          // the tab draws its fields after the click; without this pause, the capture misses them
           await page.waitForTimeout(1000);
           await selectTab(page, tabLabel);
         } catch (e) {
@@ -350,7 +386,7 @@ const config = {
       }
 
       // send-test-email screenshot: tag and scroll to the test email control
-      await shot.prepare?.(page, ctx, info, 'tenantTab');
+      await shot.prepare?.(page, ctx, info, 'tenantTab'); stage('tenantTab');
 
       // webauthn tab: click enable toggle only if workflow fieldsets aren't already visible
       // (beforeAll enables WebAuthn when a license key is present; clicking again would disable it)
@@ -365,7 +401,7 @@ const config = {
         await page.waitForTimeout(400);
       }
 
-      await shot.prepare?.(page, ctx, info, 'afterTenantWorkflow');
+      await shot.prepare?.(page, ctx, info, 'afterTenantWorkflow'); stage('afterTenantWorkflow');
     }
 
     if (pathname.includes('/admin/email/template/edit/') && fragment === 'localization') {
@@ -391,7 +427,7 @@ const config = {
       }
     }
 
-    await shot.prepare?.(page, ctx, info, 'beforeSizing');
+    await shot.prepare?.(page, ctx, info, 'beforeSizing'); stage('beforeSizing');
 
     if (shot.skipSizing) await shot.prepare?.(page, ctx, info, 'size');
     else {
@@ -468,7 +504,7 @@ const config = {
       if (!boxed) throw new Error(`section not found: ${shot.sectionBox}`);
     }
 
-    await shot.prepare?.(page, ctx, info, 'afterSections');
+    await shot.prepare?.(page, ctx, info, 'afterSections'); stage('afterSections');
 
     if (shot.band) {
       const height = await page.evaluate(sel => {
@@ -500,7 +536,7 @@ const config = {
       await page.waitForTimeout(300);
     }
 
-    await shot.prepare?.(page, ctx, info, 'afterFraming');
+    await shot.prepare?.(page, ctx, info, 'afterFraming'); stage('afterFraming');
 
     if (shot.legacyVersion) {
       await page.evaluate(() => {
@@ -558,10 +594,11 @@ const config = {
       );
     }
 
-    await shot.prepare?.(page, ctx, info, 'afterDates');
+    await shot.prepare?.(page, ctx, info, 'afterDates'); stage('afterDates');
 
-    await shot.prepare?.(page, ctx, info, 'finish');
+    await shot.prepare?.(page, ctx, info, 'finish'); stage('finish');
   },
+
 };
 
 // drop playwright's "page.evaluate: Error:" prefix and say which page the setup was on

@@ -85,6 +85,54 @@ For projects that benefit from a cloneable repository, the `/astro/extractedcode
 
 Astro builds automatically generate code snippets before rendering pages.
 
+### Publish the FusionAuth plugin
+
+The [`fusionauth-skills`](astro/extractedcode/fusionauth-skills) folder is the FusionAuth plugin for the Claude and OpenAI plugin directories. The plugin bundles the agent skills and the [Docs MCP server](https://fusionauth.io/docs/get-started/develop/docs-mcp-server). Each directory reads a different manifest:
+
+* Claude reads `.claude-plugin/plugin.json` and `.mcp.json`.
+* OpenAI reads `plugin.json` and `mcp.json`. The export to `FusionAuth/fusionauth-skills` leaves out `mcp.json`, because the Claude directory refuses that file from an organization it doesn't list as verified. The OpenAI ZIP comes from this folder, so the ZIP still includes `mcp.json`.
+
+Both MCP manifests use `https://ai.fusionauth.io/mcp/docs?client=plugin`, and the server ignores the query string. Keep the query string. Every FusionAuth claude.ai account has a "Kapa AI - FusionAuth" connector at the plain URL, and Claude Code hides a plugin's MCP server when the server's URL matches a connector, even a disabled connector.
+
+When you change a skill or the shared metadata, change both manifests. `tests/test.sh` fails when the name, description, license, repository, version, privacy policy URL, or MCP server URLs drift apart, when the bundled compose file reads an environment variable other than `INSTALLATION_SOURCE`, or when `plugin.json` breaks an OpenAI field limit.
+
+#### Claude
+
+A merge to `main` exports the folder to [FusionAuth/fusionauth-skills](https://github.com/FusionAuth/fusionauth-skills), and the Claude directory scans each new commit on that repository's `main` branch. By default, an Anthropic reviewer approves each scanned version before the directory publishes the version. Both manifests set `version` to the FusionAuth release in [`fusionauth-version`](fusionauth-version), and the release pin in [Update the docs for a new FusionAuth release](#update-the-docs-for-a-new-fusionauth-release) raises both. A change to a skill between releases keeps the current version until the next pin. The directory rejects a set-up step that downloads and runs files without a pinned version and checksum, so the install skill copies the compose file that ships in `skills/install-fusionauth-docker` instead of downloading one. The release pin generates that file from `astro/public/docs/docker-compose.yml` with every `${NAME:-default}` set to its default, because the directory also blocks a plugin that reads a password from the user's environment. The passwords become `example_..._change_me` placeholders, and the skill replaces each placeholder with a random value before the first start, so no two installs share a password. Don't edit the bundled file by hand. To check the plugin locally, run `claude plugin validate astro/extractedcode/fusionauth-skills`. To try the plugin in Claude Code, run `claude --plugin-dir astro/extractedcode/fusionauth-skills`.
+
+The scans start after a one-time submission:
+
+1. Give the `EXAMPLE_PUBLISH_TOKEN` personal access token write access to `FusionAuth/fusionauth-skills`, so the export can push.
+1. At [claude.ai/directory/manage](https://claude.ai/directory/manage), select **Submit new**, then **Plugin bundle**. On a Team or Enterprise account, only an Owner, or a member with the Directory permission, can submit.
+1. Connect a GitHub account with push access to `FusionAuth/fusionauth-skills`, and choose the **GitHub push webhook** update option. The webhook needs admin access to the repository.
+
+#### OpenAI
+
+The OpenAI directory needs a ZIP upload for each change to a skill or to the metadata. Changes to the MCP server's tools need no upload, because OpenAI scans the server daily. The uploader needs the **Apps Management Write** permission in the FusionAuth OpenAI organization, and the organization needs business verification.
+
+1. Merge a change that raises `version` in `plugin.json`. The release pin raises `version` to each new FusionAuth release, so upload after each pin.
+1. Run the following commands from the repository root. The ZIP holds only the files OpenAI reads, and lands outside the repository so nobody commits the ZIP by mistake:
+
+   ```console
+   cd astro/extractedcode/fusionauth-skills
+   rm -f ~/fusionauth-plugin.zip
+   zip -r ~/fusionauth-plugin.zip plugin.json mcp.json skills assets README.md LICENSE -x '*.DS_Store'
+   ```
+
+1. Open the plugin at [platform.openai.com/plugins](https://platform.openai.com/plugins), select **Upload plugin to make changes**, and upload the ZIP.
+1. Resolve the findings in **Metadata & Skills**, submit the version for review, and publish the version after approval.
+
+For the first submission, select **Upload new or existing plugin**, choose the verified FusionAuth developer identity, and choose **With MCP**. OpenAI doesn't support adding an MCP server to a skills-only plugin later. The first submission also asks for the following values. `plugin.json` supplies the starter prompts, the test cases, and the commerce declaration, so the portal only asks for the rest:
+
+* MCP server URL: `https://ai.fusionauth.io/mcp/docs?client=plugin`, with no authentication. Use the same URL as `mcp.json`.
+* Domain verification: the portal generates a token. Set `openaiAppsChallenge` in `docs/src/index.ts` of the [fusionauth-mcp](https://github.com/fusionauth-eng/fusionauth-mcp) repository to the token, and deploy. The server then returns the token at `https://ai.fusionauth.io/.well-known/openai-apps-challenge`. Select **Verify Domain**, and leave the token in place after verification.
+* Demo recording: `review.demo_recording_url` in `plugin.json` points to [`fusionauth-plugin-demo.webm`](astro/public/img/docs/fusionauth-plugin-demo.webm), a Claude Code session that runs the install skill and a Docs MCP server question. OpenAI requires a recording for MCP review. Record a new demo when a skill changes what the agent does.
+* Tool annotation justifications, for both `ask_fusionauth_question` and `search_fusionauth_sources`:
+  * Read-only: "The tool searches the FusionAuth docs, GitHub issues, and videos and returns text. The tool creates, changes, and deletes nothing."
+  * Not destructive: "The tool performs no writes, so the tool can't destroy data."
+  * Not open world: "The tool only queries the kapa.ai index of FusionAuth docs, GitHub issues, and videos. The tool doesn't browse the web or reach arbitrary sites."
+* Reviewer credentials: none. The server needs no sign-in.
+
 ## Refresh external content
 
 Docker, Kubernetes, and Kafka configuration examples remain owned by their external repositories. To refresh only the files displayed in the docs, run this from the repository root (requires Bash, Git, and curl):
@@ -99,42 +147,24 @@ Run the offline refresh regression tests with `bash astro/extractedcode/configur
 
 ## Update the docs for a new FusionAuth release
 
-The [`fusionauth-version`](fusionauth-version) file at the repository root names the FusionAuth release the docs currently document. Builds and checks only move to a new release when that file changes, so a release can ship before its docs without breaking anyone's PR.
+The [`fusionauth-version`](fusionauth-version) file names the FusionAuth release the docs document. Scripts and checks read that file, so the docs move to a new release only when the file changes.
 
-These scripts read the pin, and `FUSIONAUTH_VERSION` overrides it for a single run:
+When a release ships, run each command from the repository root:
 
-- `scripts/check-apis.sh` compares the API docs against the client builder for the pinned release. The Shakedown build runs it on every PR, and the weekly **Check API docs against client libraries** workflow runs it against production.
-- `scripts/fetch_external_content.sh` and `scripts/update-templates.sh` generate JSON and templates from the pinned release. The weekly **Check external content** workflow runs both.
-
-Four files need a literal version, so they hold copies of the pin: the Docker install compose file at `astro/public/docs/docker-compose.yml`, which readers download as-is and the `example-testing-lambdas` tests run, the screenshot tooling at `astro/screenshots/docker-compose.yml`, the production Docker examples in `astro/src/content/docs/deploy/production/install/fusionauth-app.mdx`, and the lambda conformance check at `astro/extractedcode/example-lambdas/docker-compose.yml`. Don't edit those versions by hand. The Shakedown build runs `bash scripts/update_fusionauth_version.sh --check` and fails when a copy differs from the pin, or when the pinned image isn't on Docker Hub yet. The download page doesn't use the pin, because it has to list a new release right away.
-
-The daily **Update FusionAuth version** workflow also runs `bash scripts/update_fusionauth_version.sh --check-latest`, and fails while the pin trails the latest release. It keeps one issue open that names both versions, and the first run after the pin catches up closes that issue. If the pin PR has to wait on something other than docs, say so in a comment on that issue.
-
-When a release ships:
-
-1. Merge the docs for the release into `main`. To find undocumented API fields before then, build the site from your branch with `npm run start` in `astro`, then run this from the repository root:
+1. Merge the release notes and reference docs for the release into `main`.
+1. Pin the release. The script writes `fusionauth-version` and copies the version into the Docker Compose files, the production Docker examples, and the FusionAuth plugin's manifests and bundled compose file. Don't edit those copies by hand:
 
    ```console
-   FUSIONAUTH_VERSION=<new version> bash scripts/check-apis.sh --pr
+   FUSIONAUTH_VERSION=<version> bash scripts/update_fusionauth_version.sh
    ```
 
-1. Bump the pin. Every day, the **Update FusionAuth version** workflow checks for a release whose Docker image is public, opens a "chore: pin FusionAuth <version>" PR that updates the pin and its copies, and starts the Shakedown build on it. To bump the pin by hand instead, run this from the repository root and commit the result:
+1. Check the API docs against the release. The script lists fields that the published docs don't cover. To check unpublished docs instead, run `npm run build` in `astro` first, then add `--pr`:
 
    ```console
-   bash scripts/update_fusionauth_version.sh
+   bash scripts/check-apis.sh
    ```
 
-   To queue up docs on a release branch before the release is public, pin the upcoming version with `--unreleased`. This skips the check that the Docker image is on Docker Hub:
-
-   ```console
-   FUSIONAUTH_VERSION=<upcoming version> bash scripts/update_fusionauth_version.sh --unreleased
-   ```
-
-   Merge the branch only after the image is published. Readers download `astro/public/docs/docker-compose.yml` as-is, and CI jobs that pull the pinned image fail until it exists.
-
-1. Wait for the Shakedown build on the pin PR to pass before you merge it. That build checks the API docs against the new release, so a failure lists the fields the docs still need. Merging the pin before the docs moves the weekly checks onto the new release and fails them until the docs land.
-
-1. After the pin merges, refresh the content generated from the release. Run each of these from the repository root, review the diff, and open a PR:
+1. Refresh the content generated from the release:
 
    ```console
    bash scripts/fetch_external_content.sh
@@ -142,9 +172,20 @@ When a release ships:
    bash scripts/update_openapi_spec.sh
    ```
 
-   When the lambda types in the release change, the `example-lambdas` tests fail until the harness and the lambda docs match. See the [release check](astro/extractedcode/example-lambdas/README.md#release-check).
+   When the release changes the lambda types, update the lambda docs to match. See the [release check](astro/extractedcode/example-lambdas/README.md#release-check).
 
-1. Retake the screenshots against the new release. The weekly **Update screenshots** workflow does this on its own, or you can start it by hand from the Actions tab. See [`astro/screenshots/README.md`](astro/screenshots/README.md) for details.
+1. Retake the screenshots. The script keeps only the images that changed:
+
+   ```console
+   scripts/refresh-screenshots.sh --shards 4
+   ```
+
+1. When the release renames a page, field, or button in the Admin UI, update the instructions, `Breadcrumb` paths, and alt text that name the old label. The release notes list most renames.
+1. Review the diff and open a PR.
+
+### Prepare docs before a release
+
+To pin a version whose Docker image isn't public yet, add `--unreleased` to the pin command. Merge the branch only after the image is on Docker Hub. To take screenshots from a prerelease image, see [Prerelease images](astro/screenshots/README.md#prerelease-images).
 
 ## Scheduled jobs
 
@@ -157,6 +198,14 @@ Every scheduled docs workflow follows the same rules:
 ## Sitemap
 
 We automatically generate a single `sitemap.xml` file that we use for the entire `fusionauth.io` domain. All of the docs, blog, dev-tools, articles, and isolated pages involved in the Astro build get automatically included during the build itself. For `fusionauth.io` content managed externally, we manually add entries to [`astro/public/sitemap-io.xml`](astro/public/sitemap-io.xml).
+
+The CRM publishes no list of its pages, so `scripts/check-sitemap-io.mjs` crawls the live site to keep `sitemap-io.xml` accurate. The crawl starts at the home page and at every URL in the file, and skips the paths the Astro build serves. The script reports entries that return an error, redirect, show a "not found" page, or are marked `noindex`, and live pages that the file leaves out. To run the check, run this from the repository root:
+
+```shell-session
+node scripts/check-sitemap-io.mjs
+```
+
+The weekly **Check external content** workflow runs the same check and lists the changes in the run summary. Edit `sitemap-io.xml` by hand to apply the changes.
 
 ## LLMs.txt
 

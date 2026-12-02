@@ -9,7 +9,8 @@ description: Install and run FusionAuth locally with Docker Compose, including
 
 The FusionAuth docs are the source of truth for these steps. Before you start,
 read https://fusionauth.io/docs/get-started/install.md and
-follow it wherever it differs from this skill.
+follow it wherever it differs from this skill, except for the compose file:
+use the one that ships with this skill.
 
 1. Check that `docker compose version` succeeds. If it fails, tell the user to
    install Docker 23 or later, or a compatible tool such as OrbStack or Podman,
@@ -19,14 +20,30 @@ follow it wherever it differs from this skill.
 1. Check that nothing else is listening on port 9011. If something is, ask the
    user whether to stop it or use another port.
 
-1. Download the compose file into an empty directory:
+1. Copy the `docker-compose.yml` file that ships next to this `SKILL.md` into
+   an empty directory. Don't edit the image version in the file. FusionAuth
+   pins the image to the release the docs document.
+
+   When no `docker-compose.yml` sits next to this `SKILL.md`, such as when the
+   user pasted the skill into the harness, don't download one yourself. Ask
+   the user to download the compose file into the directory by following
+   https://fusionauth.io/docs/get-started/install, then continue.
+
+1. Replace the example passwords in the copied file with random values, so
+   no two installs share a password. Do this once, before the first start.
+   When the file has no `example_` passwords, skip this step, because a
+   changed password no longer matches the existing database:
 
    ```shell
-   curl -fsSL -o docker-compose.yml https://fusionauth.io/docs/docker-compose.yml
+   sed -i.bak \
+     -e "s/example_postgres_password_change_me/$(openssl rand -hex 16)/g" \
+     -e "s/example_fusionauth_password_change_me/$(openssl rand -hex 16)/g" \
+     docker-compose.yml && rm docker-compose.yml.bak
    ```
 
-   Don't edit the image version in this file. FusionAuth keeps it pinned to the
-   release the docs document.
+   If `openssl` isn't installed, generate two random 32-character hex strings
+   another way. Tell the user that the passwords are in `docker-compose.yml`,
+   and that they only protect this local install.
 
 1. Set `INSTALLATION_SOURCE` to your harness name, model name, and model
    version, such as `Opencode / Claude Sonnet 4.6`. This optional step tells
@@ -61,7 +78,8 @@ follow it wherever it differs from this skill.
 1. Tell the user that FusionAuth is running, and that they can open the Admin UI
    at http://localhost:9011/admin to create their admin account. To set up
    login for an application, point them to
-   https://fusionauth.io/docs/get-started/first-time-setup.md.
+   https://fusionauth.io/docs/get-started/first-time-setup.md. For follow-up
+   questions, use the FusionAuth Docs MCP server when it is available.
 
 To stop FusionAuth, run `docker compose down`. To also delete its data, run
 `docker compose down -v`, but only when the user asks for that.

@@ -5,6 +5,9 @@ import { fileURLToPath } from 'url';
 const portOffset = 10 * Number(process.env.SCREENSHOT_SHARD_INDEX ?? 0);
 export const appPort = 9011 + portOffset;
 export const freshPort = 9012 + portOffset;
+export const maintenancePort = 9013 + portOffset;
+export const maintenanceUrl = `http://127.0.0.1:${maintenancePort}`;
+export const maintenanceDatabasePassword = 'postgres';
 export const baseUrl = `http://localhost:${appPort}`;
 // un-kickstarted instance for first-time setup shots; a different host keeps its cookies apart
 export const freshUrl = `http://127.0.0.1:${freshPort}`;
@@ -188,15 +191,21 @@ export function highlightHelpers(page, fragment) {
   return { box, mark, showTab, addTokens, setClientSecret, freezeMenu, openView, row, hostedLogin };
 }
 
+// whether each temporary resource exists, as of this run's last change to it; saves an API call per resource per shot
+const resourceExists = new Map();
+
 // Creates the resources and applies the state the shot asks for, and removes the rest.
 export async function runTemporaryState(page, url, shot, temporaryResources, temporaryState) {
   const wantedState = new Set(shot.temporaryState ?? []);
   const wantedResources = new Set(shot.temporaryResources ?? []);
-  for (const state of temporaryState) {
-    if (state.section === 'register' && state.undo && !wantedState.has(state)) {
-      await state.undo();
-      state.undo = undefined;
-    }
+  let changed = false;
+  let tenantChanged = false;
+  // reverse order, before resource changes: later state can depend on earlier state, and a copied tenant copies the default tenant's state
+  for (const state of [...temporaryState].reverse()) {
+    if (wantedState.has(state) || !state.undo) continue;
+    await state.undo();
+    state.undo = undefined;
+    changed = true;
   }
 
   const exists = async path => (await fetch(`${baseUrl}${path}`, { headers: { Authorization: apiKey } })).ok;
@@ -204,7 +213,10 @@ export async function runTemporaryState(page, url, shot, temporaryResources, tem
   const unwantedFirst = [...temporaryResources].sort((a, b) => wantedResources.has(a) - wantedResources.has(b));
   for (const resources of unwantedFirst) {
     const wanted = wantedResources.has(resources);
-    if (wanted === (await exists(resources.paths[0])) && !(wanted && shot.recreateResources)) continue;
+    if (!resourceExists.has(resources)) resourceExists.set(resources, await exists(resources.paths[0]));
+    if (wanted === resourceExists.get(resources) && !(wanted && shot.recreateResources)) continue;
+    // forgotten until the change succeeds, so a failed shot leaves the next shot to check the API
+    resourceExists.delete(resources);
     // clears what a failed create left behind too
     for (const path of resources.paths) {
       if (!(await exists(path))) continue;
@@ -223,22 +235,31 @@ export async function runTemporaryState(page, url, shot, temporaryResources, tem
       for (let i = 0; i < 60 && (await exists(path)); i++) await page.waitForTimeout(500);
     }
     if (wanted) await resources.create(apiRequest, ...(shot.resourceArgs?.[resources.order] ?? []));
-    // the admin UI caches the tenant count; two tenants adds a Tenant field to some forms
-    if (resources.paths[0].startsWith('/api/tenant/')) await page.waitForTimeout(5000);
-    // goto alone keeps the loaded page when only the fragment differs
-    await page.goto(url, { waitUntil: 'networkidle' });
-    await page.reload({ waitUntil: 'networkidle' });
+    resourceExists.set(resources, wanted);
+    changed = true;
+    tenantChanged ||= resources.paths[0].startsWith('/api/tenant/');
   }
 
   for (const state of temporaryState) {
-    const wanted = wantedState.has(state);
-    if (wanted === !!state.undo) continue;
-    if (wanted) state.undo = await state.apply(page);
-    else {
-      await state.undo();
-      state.undo = undefined;
+    if (!wantedState.has(state) || state.undo) continue;
+    // resource changes load the page once, before the first state change
+    if (changed) {
+      if (tenantChanged) await page.waitForTimeout(5000);
+      await loadFresh(page, url);
+      changed = tenantChanged = false;
     }
-    await page.goto(url, { waitUntil: 'networkidle' });
-    await page.reload({ waitUntil: 'networkidle' });
+    state.undo = await state.apply(page);
+    // a load after each state change gives FusionAuth time to apply it; the device grant and MFA shots failed when these were batched
+    await loadFresh(page, url);
   }
+
+  // the admin UI caches the tenant count; two tenants adds a Tenant field to some forms
+  if (tenantChanged) await page.waitForTimeout(5000);
+  if (changed) await loadFresh(page, url);
+}
+
+// goto alone keeps the loaded page when only the fragment differs, and the reload also gives FusionAuth time to pick up config changes
+export async function loadFresh(page, url) {
+  await page.goto(url, { waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'networkidle' });
 }

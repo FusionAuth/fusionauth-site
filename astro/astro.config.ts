@@ -1,5 +1,5 @@
 import {defineConfig, fontProviders} from 'astro/config';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import mdx from "@astrojs/mdx";
 import { satteri } from '@astrojs/markdown-satteri';
@@ -16,8 +16,28 @@ import astroToc from 'astro-better-toc';
 import { openapiSummary } from './src/plugins/openapi-summary.js';
 import { cssPreload } from './src/plugins/css-preload.mjs';
 import { headingLinks } from './src/plugins/satteri-heading-links.mjs';
-import { glossaryTerms } from './src/plugins/satteri-glossary-terms.mjs';
+import glossary from 'astro-better-glossary';
+import { glossaryTerms } from 'astro-better-glossary/satteri';
+import ogImages from 'astro-better-og-images';
 import { lazyConditionals, requiredProps } from './src/plugins/satteri-required-props.mjs';
+
+// same values as PlanBlurb
+const PLANS = ['licensed', 'starter', 'essentials', 'enterprise'];
+const glossaryOptions = {
+  file: 'src/data/glossary.json',
+  path: '/docs/concepts/glossary',
+  fields: ['plan'],
+  linkPattern: /^(\/docs\/|https:\/\/)/,
+  validateEntry: (id: string, entry: { plan?: string }) =>
+    entry.plan !== undefined && !PLANS.includes(entry.plan) ? `"plan" must be one of: ${PLANS.join(', ')}` : undefined,
+  help: 'See "Glossary Terms" in CONTRIBUTING.md.',
+};
+
+// the nav logo as plain SVG: no frontmatter, no class expression, white for the dark card
+const ogLogo = readFileSync(new URL('./src/components/FusionAuthLogo.astro', import.meta.url), 'utf-8')
+  .replace(/^---[\s\S]*?---\s*/, '')
+  .replace(/\s+class=\{[^}]*\}/, '')
+  .replaceAll('currentColor', '#ffffff');
 
 function buildSitemap() {
   let siteUrl: string;
@@ -27,17 +47,17 @@ function buildSitemap() {
       'astro:config:done': ({ config }: { config: { site?: string } }) => {
         siteUrl = (config.site ?? 'https://fusionauth.io').replace(/\/$/, '');
       },
+      // runs after indexPages(), so folder pages already sit at <folder>/index.html
       'astro:build:done': async ({ dir, pages }: { dir: URL; pages: { pathname: string }[] }) => {
         const ioXml = await readFile(new URL('sitemap-io.xml', dir), 'utf-8');
-        const ioUrls = [...ioXml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
+        const ioUrls = [...ioXml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1].trim());
 
         const docUrls: string[] = [];
         for (const { pathname } of pages) {
-          if (pathname.startsWith('/landing/') || pathname.endsWith('.md') || pathname === '/404') continue;
-          const p = pathname === '' ? '/' : (pathname.startsWith('/') ? pathname : '/' + pathname);
-          const rel = p === '/' ? 'index.html' : p.slice(1) + '/index.html';
-          const isIndex = existsSync(new URL(rel, dir));
-          docUrls.push(siteUrl + (isIndex ? (p === '/' ? '/' : p + '/') : p));
+          const p = '/' + pathname.replace(/^\/+|\/+$/g, '');
+          if (p === '/404' || p.startsWith('/landing/') || p.endsWith('.md')) continue;
+          const isIndex = p === '/' || existsSync(new URL(p.slice(1) + '/index.html', dir));
+          docUrls.push(siteUrl + (isIndex ? p.replace(/\/?$/, '/') : p));
         }
 
         const allUrls = [...new Set([...ioUrls, ...docUrls])].sort();
@@ -53,7 +73,6 @@ function buildSitemap() {
     },
   };
 }
-
 
 const mdxComponentImports =
   "import APIField from 'src/components/api/APIField.astro';\n" +
@@ -71,7 +90,6 @@ const mdxComponentImports =
   "import If from 'src/components/If.astro';\n" +
   "import Icon from 'src/components/icon/Icon.astro';\n" +
   "import IconButton from 'src/components/IconButton.astro';\n" +
-  "import GlossaryTerm from 'src/components/GlossaryTerm.astro';\n" +
   "import ChildCards from 'astro-better-cards/ChildCards.astro';\n" +
   "import Card from 'astro-better-cards/Card.astro';\n" +
   "import CardGrid from 'astro-better-cards/CardGrid.astro';\n" +
@@ -148,7 +166,7 @@ const lightboxProvider = () => ({
     // satteri appends the layout import; hoist it so layout CSS loads first, as with unified
     const layoutImport = code.match(/^import \{ jsx as __astro_layout_jsx__ \} from 'astro\/jsx-runtime';\nimport __astro_layout_component__ from .*;$/m);
     if (layoutImport) code = `${layoutImport[0]}\n${code.replace(layoutImport[0], '')}`;
-    code = `import _LightboxImage from "src/components/LightboxImage.astro";\n${code}`;
+    code = `import _LightboxImage from "astro-better-lightbox/LightboxImage.astro";\n${code}`;
     code = code.replace(
       "components: { Fragment: _Fragment, ...props.components, },",
       "components: { Fragment: _Fragment, img: _LightboxImage, ...props.components, },"
@@ -206,6 +224,15 @@ const config = defineConfig({
   },
   integrations: [
     contentChecks(),
+    glossary(glossaryOptions),
+    ogImages({
+      route: '/img/og/pages',
+      siteName: 'FusionAuth',
+      wordmark: [{ text: 'Fusion' }, { text: 'Auth', color: '#f58320' }],
+      logo: ogLogo,
+      footer: 'fusionauth.io',
+      colors: { background: '#0f172a', label: '#f58320', bar: '#f58320' },
+    }),
     extractedCodeSnippets({
       plugin: 'bluehawk-languages.js',
       // Step 7 displays snippets from a Playwright spec in tests/.
@@ -213,6 +240,7 @@ const config = defineConfig({
       ignore: [
         'node_modules', 'vendor', '.gitignore', '.DS_Store',
         'package*.json', '*.lock', 'repositoryUrl.txt',
+        'frontend_steps/**/.angular/',
         'tests/test.sh', 'LICENSE', 'SECURITY.md', 'publishGithubDirectory.txt',
       ],
       // same state export-extractedcode.sh publishes to the artifact repos
@@ -224,9 +252,9 @@ const config = defineConfig({
       processor: satteri({
         mdastPlugins: [
           mermaidTitle(),       // inserts title nodes before we transform code blocks
-          mermaidSSR(),         // replaces mermaid blocks with pre-rendered SVGs
+          mermaidSSR({ lightbox: true }), // replaces mermaid blocks with pre-rendered SVGs that open in a lightbox
           shellSession(),
-          glossaryTerms(),
+          glossaryTerms(glossaryOptions),
           requiredProps(),
         ],
         hastPlugins: [
@@ -246,8 +274,8 @@ const config = defineConfig({
         features: { smartPunctuation: false },
       })
     }),
-    buildSitemap(),
     indexPages(),
+    buildSitemap(),
     astroToc({ articleSelector: ['article.fusion-article section', 'article.fusion-article', 'article', 'main'] }),
     genMarkdownPages({
       pageFilter: (url) => !url.startsWith('/articles/') && url !== '/articles.md' && !url.startsWith('/blog/'),
@@ -302,7 +330,7 @@ const config = defineConfig({
       llmsTxtPath: 'articles/llms.txt',
       llmsTxtTitle: 'FusionAuth Articles',
       llmsTxtDescription: 'In-depth articles on CIAM, authentication, OAuth, and identity management from the FusionAuth team. For technical API and integration documentation, see the [FusionAuth Docs index](https://fusionauth.io/docs/llms.txt).',
-      trimTitleSuffix: ' | FusionAuth Docs',
+      trimTitleSuffix: ' | FusionAuth Articles',
       spokesDir: 'articles',
       inlineCategories: ['Overview'],
     }),
@@ -319,6 +347,7 @@ const config = defineConfig({
       llmsTxtPath: 'blog/llms.txt',
       llmsTxtTitle: 'FusionAuth Blog',
       llmsTxtDescription: 'News, tutorials, comparisons, and technical content from the FusionAuth team. For technical API and integration documentation, see the [FusionAuth Docs index](https://fusionauth.io/docs/llms.txt).',
+      trimTitleSuffix: ' | FusionAuth Blog',
     }),
     openapiSummary(),
     // only run link validators when not in a preview/deploy build
