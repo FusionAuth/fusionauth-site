@@ -13,6 +13,8 @@ import { chromium } from 'playwright';
 const here = dirname(fileURLToPath(import.meta.url));
 const MODES = { 'light-desktop': ['light', 1440, 900], 'dark-desktop': ['dark', 1440, 900], 'light-phone': ['light', 390, 844], 'dark-phone': ['dark', 390, 844] };
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+// third-party widgets the site can't fix; report their issues to the vendor (Kapa's AI chat)
+const EXCLUDE = [['#kapa-widget-container']];
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.json': 'application/json' };
 
 function parseArgs(argv) {
@@ -91,7 +93,7 @@ async function checkPage(context, base, path, axeSource) {
     const response = await page.goto(base + path, { waitUntil: 'networkidle' }).catch(() => null);
     if (!response?.ok()) return { error: `HTTP ${response?.status() ?? 'error'}` };
     await page.addScriptTag({ content: axeSource });
-    const { violations } = await page.evaluate(tags => window.axe.run(document, { runOnly: { type: 'tag', values: tags } }), TAGS);
+    const { violations } = await page.evaluate(([tags, exclude]) => window.axe.run({ exclude }, { runOnly: { type: 'tag', values: tags } }), [TAGS, EXCLUDE]);
     return { violations };
   } finally {
     await page.close();
