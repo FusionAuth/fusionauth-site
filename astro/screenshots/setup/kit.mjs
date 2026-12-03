@@ -81,9 +81,11 @@ export const totpCode = () => {
   return String((digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, '0');
 };
 
-// the account page generates a new secret each time, so swap in a fixed one
-export async function pinTotp(page) {
-  await page.route('**/account/two-factor/enable*', async route => {
+// enable pages generate a new secret each time, so swap in a fixed one
+export async function pinTotp(page, url = '**/account/two-factor/enable*') {
+  await page.route(url, async route => {
+    // pin only the page itself; a POST must reach the browser so its redirect navigates
+    if (route.request().method() !== 'GET') return route.continue();
     const response = await route.fetch();
     let body = await response.text();
     const value = name => body.match(new RegExp(`<input[^>]*name="${name}"[^>]*>`))?.[0].match(/value="([^"]+)"/)?.[1];

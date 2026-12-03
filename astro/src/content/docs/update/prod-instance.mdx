@@ -33,9 +33,9 @@ Test the update in a staging environment before you update production. Make stag
 
 While you test, check the other parts of your integration that a new version can affect:
 
-* **Configuration**: review new configuration options and defaults in the release notes. To promote configuration changes between environments, script them with a client library, Terraform, or Pulumi, or apply them in the Admin UI. See the [Configuration Management guide](/docs/deploy).
+* **Configuration**: review new configuration options and defaults in the release notes. To promote configuration changes between environments, script them with a client library, Terraform, or Pulumi, or apply them in the Admin UI. See the [Configuration Management guide](/docs/deploy/).
 * **Themes**: advanced themes may need template and message updates. See [Update an Advanced Theme](/docs/theme/advanced-themes/update). [Simple themes](/docs/theme/simple-theme-editor), available in version `1.51.0` and later, never need a theme update.
-* **Client libraries**: update your client libraries to match the new version. See [Update a Client Library](/docs/update#update-a-client-library).
+* **Client libraries**: update your client libraries to match the new version. See [Update a Client Library](/docs/update/#update-a-client-library).
 
 ### Back Up Your Database
 
@@ -43,7 +43,7 @@ Back up your database immediately before you update production. A backup is the 
 
 ## Choose an Update Strategy
 
-Every strategy below updates the FusionAuth nodes and applies any database migrations. They differ in how much downtime they cause, how much infrastructure they need, and how easily you can roll back.
+Every strategy below updates the FusionAuth nodes and applies any database migrations. They differ in how much downtime they cause, how much infrastructure they need, and how quickly you can roll back.
 
 | Strategy | Downtime | Requirements | Rollback |
 |----------|----------|--------------|----------|
@@ -70,12 +70,16 @@ You can update each node **in place**, or **replace** each node with a new one r
 
 An in-place rolling update of a three-node cluster looks like this:
 
+<Steps>
+
 1. Remove the first node from the load balancer and stop it.
 1. Update FusionAuth on the first node and start it. If silent mode is enabled, it applies any database migrations and locks the database while it does.
 1. Add the first node back to the load balancer.
 1. Remove the second and third nodes from the load balancer and stop them.
 1. Update the second and third nodes and start them.
 1. Add the second and third nodes back to the load balancer.
+
+</Steps>
 
 Until every node runs the new version, the older nodes serve requests against the migrated schema and may produce errors. See [Downtime and Locking](/docs/update/database-migrations#downtime-and-locking).
 
@@ -95,12 +99,16 @@ A blue-green deployment runs a second, identical set of nodes alongside your cur
 
 A blue-green update of a three-node cluster looks like this:
 
+<Steps>
+
 1. Create three new nodes running the new version of FusionAuth, configured for the same database.
 1. Start one of the new nodes. If silent mode is enabled, it applies any database migrations and locks the database while it does.
 1. Start the other new nodes.
 1. Add the new nodes to the load balancer.
 1. Remove the old nodes from the load balancer.
 1. After you [verify the update](#verify-the-update), shut down the old nodes.
+
+</Steps>
 
 The old nodes keep serving requests against the migrated schema until you remove them from the load balancer, so they may produce errors. See [Downtime and Locking](/docs/update/database-migrations#downtime-and-locking).
 
@@ -125,7 +133,7 @@ flowchart TD
 
 ## Apply Database Migrations
 
-Your production instance should always use the **production** runtime mode. In that mode, FusionAuth applies database migrations in one of two ways:
+Your production instance should always use the **production** runtime mode. In that mode, FusionAuth applies database migrations in one of the following ways:
 
 * **Automatically**, when silent mode is enabled. The first updated node to start applies the migrations. Every strategy above assumes this.
 * **Out of band**, when silent mode is disabled. You run the migration SQL scripts yourself before you start the updated nodes, which gives you control over when the migration runs and how long the database is locked.
@@ -136,9 +144,13 @@ For how each option works, which scripts to run, and how migrations affect downt
 
 After the update, confirm that your instance works before you consider it done:
 
+<Steps>
+
 1. Check that every node reports the new version with the [System Version API](/docs/apis/system/retrieve-system-version) and a healthy status with the [System Status API](/docs/apis/system/retrieve-system-status).
 1. Check the system logs on each node for errors.
 1. Log in through your applications and run your integration tests.
 1. If you used a blue-green deployment, shut down the old nodes.
+
+</Steps>
 
 If something goes wrong, see [Roll Back an Update](/docs/update/rollback).

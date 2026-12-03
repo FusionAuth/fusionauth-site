@@ -1,0 +1,239 @@
+---
+title: Rust Actix Web
+htmlTitle: FusionAuth QuickStart for Rust Actix Web
+description: Learn how to add FusionAuth login to a Rust Actix Web app.
+tags: rust quickstart, actix web authentication, rust web login, rust oauth, rust openid connect
+icon: /img/icons/rust.svg
+---
+
+This QuickStart explains how to add a login page and authentication to a website built with [Actix Web](https://actix.rs/). You'll begin with a simple Actix Web app that allows visitors to edit a file. Then, you'll add authentication to the app with a FusionAuth instance. Finally, you'll extend the app to handle multiple independent users with user data provided by FusionAuth.
+
+This tutorial should take between 5 and 15 minutes; less if you already have prerequisites like Docker installed.
+
+## Prerequisites
+
+This QuickStart requires:
+
+* [Rust](https://www.rust-lang.org/tools/install) 1.89 or later
+* [Docker](https://docs.docker.com/get-started/get-docker/) 23 or later
+
+If you use macOS or Windows, you need one of the following container management tools:
+  * [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+  * [OrbStack](https://docs.orbstack.dev/quick-start) (to use OrbStack for `docker compose` commands after installation, run `docker context use orbstack`)
+  * [Podman](https://podman.io/docs/installation) (in the commands below, replace `docker` with `podman`)
+
+## Create a Simple Actix Web App
+
+For this QuickStart, we'll use an Actix Web app that reads and writes data to a text file:
+
+<Steps>
+1. Create a Rust project for the app and navigate into it:
+
+   ```shell-session
+   cargo new rust-quickstart && cd rust-quickstart
+   ```
+
+   This creates a `Cargo.toml` file and a `src` folder with a `main.rs` file.
+
+1. Install dependencies:
+
+   ```shell-session
+   cargo add actix-web@4.20.0
+   ```
+
+   ```shell-session
+   cargo add serde@1.0.229 --features derive
+   ```
+
+   [Actix Web](https://actix.rs/) is the web framework, and [Serde](https://serde.rs/) reads the submitted form into a Rust struct.
+
+1. Replace the contents of `src/main.rs` with the following code:
+
+   <ExtractedCode src="quickstart-rust/0-start/src/main.rs" lang="rust"/>
+
+   The `index` handler reads the note when the page loads, and the `save` handler writes the note when the form is submitted. The `escape` function stops text in the note from being read as HTML.
+
+1. Run the app:
+
+   ```shell-session
+   cargo run
+   ```
+
+   The first build downloads and compiles the dependencies, which can take a few minutes.
+
+1. Open the app at [http://localhost:3000](http://localhost:3000).
+
+1. Type "Hello Rust" in the text area, then click <Breadcrumb>Save Changes</Breadcrumb>.
+
+1. In a file browser or terminal, look in the `rust-quickstart` folder. You should see a new file named `note.txt`, with text content "Hello Rust".
+
+1. Press **Ctrl+C** on your keyboard to stop the app.
+</Steps>
+
+## Install and Run FusionAuth
+
+Before we can add authentication to our Actix Web app, we need a local FusionAuth instance:
+
+<Steps>
+1. Open your container management tool (listed in the prerequisites above).
+
+1. From the `rust-quickstart` folder, clone the [GitHub repository for the FusionAuth instance you'll use with this QuickStart](https://github.com/FusionAuth/fusionauth-quickstart-app):
+
+   ```shell-session
+   git clone https://github.com/FusionAuth/fusionauth-quickstart-app.git
+   ```
+
+1. Navigate into the cloned directory:
+
+   ```shell-session
+   cd fusionauth-quickstart-app
+   ```
+
+1. To start a local instance of FusionAuth, run the following command (omit the `-d` flag to see all Docker logs):
+
+   ```shell-session
+   docker compose up -d
+   ```
+
+1. Wait until all networks, volumes, and containers show a green status of **Healthy**, **Started**, or **Created**. This may take a few minutes, depending on your network speed and cached dependencies.
+
+1. Open [http://localhost:9011/admin](http://localhost:9011/admin) to access the FusionAuth Admin UI.
+
+1. Log in with these credentials:
+
+   * **Login**: `admin@example.com`
+   * **Password**: `password`
+
+1. Navigate to <Breadcrumb>Applications</Breadcrumb>. In the QuickStart App row, click <Breadcrumb>Select -> Edit</Breadcrumb>, then click the <Breadcrumb>OAuth</Breadcrumb> tab. On this page, you can find your client Id and client secret, and set redirect and logout URLs. In the next part of this QuickStart, we'll use these values to connect our Actix Web app with FusionAuth.
+
+1. Click the logout icon in the top right to log out of the Admin UI. We'll use a different user account to access our Actix Web app, and because FusionAuth supports SSO, we need to log out of our admin account before we can log in as a normal user.
+</Steps>
+
+## Add FusionAuth to the Actix Web App
+
+Now that you have a working instance of FusionAuth and a working Actix Web app, let's use FusionAuth to add login to your Actix Web app:
+
+<Steps>
+1. Navigate out of the `fusionauth-quickstart-app` folder, back to the `rust-quickstart` folder that contains `Cargo.toml` and `note.txt`:
+
+   ```shell-session
+   cd ..
+   ```
+
+1. Install the dependencies we'll need to authenticate with FusionAuth:
+
+   ```shell-session
+   cargo add actix-session@0.12.0 --features cookie-session
+   ```
+
+   ```shell-session
+   cargo add openidconnect@4.1.0
+   ```
+
+   [actix-session](https://docs.rs/actix-session/) keeps the user logged in with an encrypted session cookie, and [openidconnect](https://docs.rs/openidconnect/) handles communication with our FusionAuth instance.
+
+1. Replace the contents of `src/main.rs` with the following code:
+
+   <ExtractedCode src="quickstart-rust/1-fusionauth-added/src/main.rs" lang="rust"/>
+
+   The new code connects the app to FusionAuth:
+
+   * The constants at the top of the file hold the client Id, client secret, and redirect URLs (we provided the same configuration for the local FusionAuth instance, and then viewed it in the Admin UI).
+   * In `main`, `discover_async` reads FusionAuth's OpenID Connect discovery document at `/.well-known/openid-configuration` to find the login and token endpoints and the keys that sign tokens. `from_provider_metadata` creates the client the app uses to talk to FusionAuth.
+   * `SessionMiddleware` stores the session in a cookie that a key encrypts. The app generates a new key each time it starts, so restarting the app logs everyone out.
+   * The `index` and `save` handlers send users who aren't logged in to `/login`, which shows a <Breadcrumb>Log in with FusionAuth</Breadcrumb> link.
+   * The `/login/start` route sends the user to the FusionAuth login page. The route creates a [[PKCE]] code challenge, a state value, and a nonce, and saves the matching secrets in the session.
+   * The `/oauth-callback` route checks the state value, then exchanges the authorization code from FusionAuth for tokens, sending the PKCE code verifier with the request. The route validates the [[Id Token::Id token]] signature and nonce, then stores the user's Id in the session.
+   * After login, the app saves a random CSRF token in the session and adds the token to each form as a hidden field. The `check_csrf` function rejects a form submission whose token doesn't match, which prevents [[CSRF]].
+   * The `/logout` route clears the session, then sends the user to FusionAuth's `/oauth2/logout` endpoint so the FusionAuth session ends too. FusionAuth then sends the user back to the login page.
+
+1. Run the app, which now uses FusionAuth login:
+
+   ```shell-session
+   cargo run
+   ```
+
+1. Open the app at [http://localhost:3000](http://localhost:3000) and click <Breadcrumb>Log in with FusionAuth</Breadcrumb>.
+
+1. Log in with the following credentials:
+
+   * **Login**: `richard@example.com`
+   * **Password**: `password`
+
+1. Edit and save the note in the authenticated Actix Web app.
+
+1. Click <Breadcrumb>Logout</Breadcrumb>. FusionAuth ends your session and sends you back to the login page.
+
+1. Press **Ctrl+C** on your keyboard to stop the app.
+</Steps>
+
+## Add Independent Notes for Each User
+
+To see a more realistic example of FusionAuth usage, we can improve the app even more, so every user gets a unique note to edit. To accomplish this, we'll use FusionAuth's user data:
+
+<Steps>
+1. Open the FusionAuth Admin UI at [http://localhost:9011/admin](http://localhost:9011/admin).
+
+1. Log in with the following credentials:
+
+   * **Login**: `admin@example.com`
+   * **Password**: `password`
+
+1. Navigate to <Breadcrumb>Applications</Breadcrumb>. In the QuickStart App row, click <Breadcrumb>Select -> Edit</Breadcrumb>, then click the <Breadcrumb>Registration</Breadcrumb> tab.
+
+   * Under **Self-service registration**, check that **Registration mode** is set to **Create registration**. The QuickStart configuration has already turned on self-service registration.
+   * In the **Registration field** list, turn on the **Enabled** and **Required** switches for the following rows:
+     * **Birthdate**
+     * **First name**
+     * **Last name**
+
+1. Click <Breadcrumb>Save</Breadcrumb> in the top right of the page to save your changes to self-service registration.
+
+1. Navigate to <Breadcrumb>Users</Breadcrumb>. In the Richard Hendricks row, click <Breadcrumb>Select -> Manage</Breadcrumb>.
+
+1. In the <Breadcrumb>Source</Breadcrumb> tab, look for the `firstName` and `lastName` fields. That's what we'll use to personalize the UI for each user. We'll use the user's `id` field to generate a unique name for each user's note.
+
+1. Click the logout icon in the top right to log out of the Admin UI. We'll use a different user account to access our Actix Web app.
+
+1. Replace the contents of `src/main.rs` with the following code:
+
+   <ExtractedCode src="quickstart-rust/2-multi-user/src/main.rs" lang="rust"/>
+
+   The app now requests the `profile` scope, so the Id token includes the user's first and last name. After validating the Id token, the `/oauth-callback` route stores the user's name and Id in the session. The `index` and `save` handlers use the Id to read and write a separate note file for each user in the `user_data` folder, and the page greets the user by name.
+
+1. Run the app:
+
+   ```shell-session
+   cargo run
+   ```
+
+1. Open the app at [http://localhost:3000](http://localhost:3000) and click <Breadcrumb>Log in with FusionAuth</Breadcrumb>.
+
+1. Log in with the following credentials:
+
+   * **Login**: `richard@example.com`
+   * **Password**: `password`
+
+1. In a separate private or incognito window, open the app at [http://localhost:3000](http://localhost:3000) and click <Breadcrumb>Log in with FusionAuth</Breadcrumb>.
+
+1. Click <Breadcrumb>Create an account</Breadcrumb> and create an account using your personal email address, a password, your name, and your birthdate.
+
+1. Edit and save your own note. Your name appears at the top of the page and in the default note text.
+</Steps>
+
+Your Actix Web app now provides unique notes for each user. Each user can independently edit and save their note. When a user saves a note, the app writes the note to a `note-<id>.txt` file in the `user_data` directory. To identify which note belongs to which user, compare the `id` in the file name with the `id` field in the user's <Breadcrumb>Source</Breadcrumb> tab in the Admin UI. Log out of the app before you open the Admin UI. Otherwise, FusionAuth single sign-on logs you in to the Admin UI as the app user, who doesn't have access to the Admin UI.
+
+## Summary
+
+In this QuickStart, FusionAuth handled login for your Actix Web app:
+
+* The openidconnect crate sent users to the FusionAuth login page and exchanged the authorization code for tokens, so the app never saw their passwords.
+* The session check in each handler kept logged-out users away from the notes page.
+* The Id token gave the app each user's unique Id and name. The app used the Id to keep each note separate and the name to greet the user.
+* FusionAuth's self-service registration let new users create their own accounts, with no sign-up code in the app.
+
+## Next Steps
+
+This was a quick introduction to using FusionAuth for user authentication. To learn more about integrating FusionAuth with your product, see [Get Started](/docs/get-started/).
+
+FusionAuth has many features (including [Social Login](/docs/authentication/identity-providers/#social-identity-providers), [Single Sign-On](/docs/authentication/sessions/enable-sso), [Passkeys](/docs/authentication/passkeys/configure), [Multi-factor Authentication](/docs/authentication/multi-factor-authentication/)), most of which are free. This example app is a great starting point for learning about FusionAuth features.

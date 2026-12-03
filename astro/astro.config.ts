@@ -80,34 +80,17 @@ function buildSitemap() {
   };
 }
 
-const mdxComponentImports =
-  "import APIField from 'src/components/api/APIField.astro';\n" +
-  "import APIBlock from 'src/components/api/APIBlock.astro';\n" +
-  "import API from 'src/components/api/API.astro';\n" +
-  "import AvailableSince from 'src/components/api/AvailableSince.astro';\n" +
-  "import DeprecatedSince from 'src/components/api/DeprecatedSince.astro';\n" +
-  "import RemovedSince from 'src/components/api/RemovedSince.astro';\n" +
-  "import JSON from 'src/components/JSON.astro';\n" +
-  "import Breadcrumb from 'src/components/Breadcrumb.astro';\n" +
-  "import Aside from 'src/components/Aside.astro';\n" +
-  "import LocalValue from 'src/components/LocalValue/LocalValue.astro';\n" +
-  "import PlanBlurb from 'src/components/plan/PlanBlurb.astro';\n" +
-  "import PlanBlurbApi from 'src/components/plan/PlanBlurbApi.astro';\n" +
-  "import If from 'src/components/If.astro';\n" +
-  "import Icon from 'src/components/icon/Icon.astro';\n" +
-  "import IconButton from 'src/components/IconButton.astro';\n" +
-  "import ChildCards from 'astro-better-cards/ChildCards.astro';\n" +
-  "import Card from 'astro-better-cards/Card.astro';\n" +
-  "import CardGrid from 'astro-better-cards/CardGrid.astro';\n" +
-  "import ExtractedCode from 'astro-better-code-snippet-extractor/ExtractedCode.astro';\n" +
-  "import Tabs from 'astro-better-tabs/Tabs.astro';\n" +
-  "import TabItem from 'astro-better-tabs/TabItem.astro';\n" +
-  "import Details from 'astro-better-details/Details.astro';\n" +
-  "import { Steps } from 'astro-better-steps';\n" +
-  "import Table from 'astro-better-tables/Table.astro';\n" +
-  "import Screenshot from 'astro-better-declarative-screenshots/Screenshot.astro';\n" +
-  "import Highlight from 'astro-better-declarative-screenshots/Highlight.astro';\n" +
-  "import MarkdownOnly from 'astro-better-gen-markdown-pages/MarkdownOnly.astro';\n\n";
+// build import lines from the `Name: typeof import('path').export;` entries in src/mdx-components.ts
+const mdxComponentsSrc = readFileSync(new URL('./src/mdx-components.ts', import.meta.url), 'utf8');
+const mdxComponentEntries = [...mdxComponentsSrc.matchAll(/^\s*(\w+): typeof import\('([^']+)'\)\.(\w+);$/gm)];
+const mdxComponentLines = mdxComponentsSrc.match(/type Components = \{\n([\s\S]*?)\n\};/)?.[1].split('\n').filter(line => line.trim()) ?? [];
+if (mdxComponentLines.length === 0 || mdxComponentEntries.length !== mdxComponentLines.length) {
+  throw new Error(`[mdx-component-importer] src/mdx-components.ts has ${mdxComponentLines.length} lines in Components but ${mdxComponentEntries.length} match \`Name: typeof import('path').export;\``);
+}
+const mdxComponentImports = mdxComponentEntries.map(([, name, path, exp]) => exp === 'default'
+  ? `import ${name} from '${path}';`
+  : `import { ${exp === name ? name : `${exp} as ${name}`} } from '${path}';`,
+).join('\n') + '\n\n';
 
 // inject imports into MDX source before the MDX compiler runs, so that component
 // references compile to direct variable lookups rather than _components map lookups
@@ -360,6 +343,8 @@ const config = defineConfig({
     process.env.PROD !== 'true' && markdownLinkSyntaxChecker(),
     process.env.PROD !== 'true' && linkChecker({
       failOnBrokenLinks: true,
+      // folder index pages deploy as <folder>/index.html, so links to them need the trailing slash
+      trailingSlash: 'directory',
       verbose: false,
       // Pages whose content we don't want to crawl (URL path, prefix string or RegExp)
       excludeSourcePages: [

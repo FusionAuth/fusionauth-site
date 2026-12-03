@@ -1,0 +1,119 @@
+---
+title: WebAuthn
+htmlTitle: Tenant WebAuthn Settings
+description: Reference for the fields on the WebAuthn tab of the Tenant form in the Admin UI, including the relying party and the passkey workflows.
+order: 8
+tags: tenant settings, webauthn, passkeys, relying party, passwordless, bootstrap workflow, re-authentication
+relatedPinFirst: concepts/types/tenants, authentication/passkeys
+---
+
+<PlanBlurb plan="licensed" version="1.52.0" />
+
+The <Breadcrumb>WebAuthn</Breadcrumb> tab configures WebAuthn [[passkeys]] for the Tenant. An Application can override the workflow settings on the [WebAuthn tab of the Application](/docs/concepts/types/applications#webauthn). To open the tab, navigate to <Breadcrumb>Tenants</Breadcrumb>, click <IconButton icon="edit" /> on a Tenant, and click <Breadcrumb>WebAuthn</Breadcrumb>. For how passkeys work in FusionAuth, see the [WebAuthn Admin Guide](/docs/authentication/passkeys/).
+
+<Screenshot id="tenant-webauthn" url="/admin/tenant/edit/30663132-6464-6665-3032-326466613934#webauthn" crop="#screenshot-band" cropPadding={0} alt="The WebAuthn settings on the WebAuthn tab of the Tenant form." />
+
+## WebAuthn Settings
+
+<APIBlock>
+  <APIField name="Enabled" optional>
+    When enabled, WebAuthn is available for the Tenant, and the rest of the fields on the tab appear.
+  </APIField>
+  <APIField name="Relying party Id" optional>
+    The Id that scopes WebAuthn passkeys to the site where the user registered the passkeys. WebAuthn requires the value to be one of the following:
+
+     * The effective domain of the browser request origin.
+     * A registrable domain suffix of the effective domain.
+
+    For example, when the login page is at `auth.piedpiper.com`, the following Relying Party Ids are valid:
+
+     * `auth.piedpiper.com` matches the effective domain.
+     * `piedpiper.com` is a registrable suffix of the effective domain.
+
+    The following values aren't valid:
+
+     * `m.auth.piedpiper.com` is a subdomain of the effective domain.
+     * `com` is a suffix of the effective domain, but `com` isn't registrable.
+
+    Set the value according to the URL a user sees in the browser on the FusionAuth login page. For how to choose the value, see the [WebAuthn Admin Guide](/docs/authentication/passkeys/).
+
+    When you leave the value empty, the [WebAuthn JavaScript API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Authentication_API) uses the current request origin of the browser.
+  </APIField>
+  <APIField name="Relying party name" optional>
+    The [[Relying Party]] name for WebAuthn ceremonies. The browser or the operating system can show the name to the user during WebAuthn registration and authentication.
+
+    When you leave the value empty, FusionAuth uses the **Issuer** value.
+  </APIField>
+  <APIField name="Allowed Android origins" optional since="1.71.0">
+    The origins of native Android apps that can perform WebAuthn ceremonies with the [Android Credential Manager API](https://developer.android.com/identity/sign-in/credential-manager). Native Android apps don't send a web origin. Android reports an origin derived from the signing certificate of the app, in the format `android:apk-key-hash:<hash>`.
+
+    When you add at least one Android origin, **Relying party Id** is required, because FusionAuth can't derive the Relying Party Id from an Android origin. Use the domain that [Digital Asset Links](https://developer.android.com/identity/sign-in/credential-manager#add-support-dal) associates with your app.
+  </APIField>
+  <APIField name="Enable debug logging" optional>
+    When enabled, FusionAuth writes event log entries to help debug WebAuthn integration errors. To read the entries, navigate to <Breadcrumb>System -> Event Log</Breadcrumb>.
+  </APIField>
+</APIBlock>
+
+## Bootstrap Passkey Authentication
+
+<Screenshot id="tenant-webauthn-bootstrap-settings" url="/admin/tenant/edit/30663132-6464-6665-3032-326466613934#webauthn" crop="#screenshot-band" cropPadding={0} alt="The passkey bootstrap settings on the WebAuthn tab of the Tenant form." />
+
+The fields in this section control the WebAuthn bootstrap workflow. In the bootstrap workflow, the user identifies themselves before the WebAuthn ceremony, such as with an email address, phone number, or username. The user can then authenticate with a passkey from a new device.
+
+<APIBlock>
+  <APIField name="Enable bootstrap passkey authentication" optional>
+    When enabled, users can authenticate with a passkey through the bootstrap workflow, from a new device or a device they used before.
+  </APIField>
+  <APIField name="Authenticator attachment" optional>
+    The authenticators that the bootstrap workflow accepts when the user registers a passkey. FusionAuth ignores authenticators that don't meet the requirement. The values are:
+
+     * `Any`: FusionAuth accepts any authenticator attachment.
+     * `Platform only`: FusionAuth accepts only authenticators built into the client device.
+     * `Cross-platform only`: FusionAuth accepts only authenticators that work across client devices.
+
+    Use `Any` for the bootstrap workflow when the value is available.
+
+    <PlanBlurbApi plan="enterprise" feature="WebAuthn cross-platform authenticators" />
+  </APIField>
+  <APIField name="User verification" optional>
+    Whether the bootstrap workflow requires user verification for registration and authentication. FusionAuth ignores authenticators that don't meet the requirement. The values are:
+
+     * `Required`: The WebAuthn ceremony requires user verification.
+     * `Preferred`: The Relying Party prefers user verification, but the WebAuthn ceremony succeeds without user verification.
+     * `Discouraged`: The Relying Party doesn't want user verification for the WebAuthn ceremony.
+
+    The bootstrap workflow authenticates a user, so set the value to `Required`.
+  </APIField>
+</APIBlock>
+
+## Passkey Re-Authentication
+
+<Screenshot id="tenant-webauthn-reauthentication-settings" url="/admin/tenant/edit/30663132-6464-6665-3032-326466613934#webauthn" crop="#screenshot-band" cropPadding={0} alt="The passkey re-authentication settings on the WebAuthn tab of the Tenant form." />
+
+The fields in this section control the WebAuthn re-authentication workflow. The re-authentication workflow speeds up login on a device where the user already registered a passkey.
+
+<APIBlock>
+  <APIField name="Enable passkey re-authentication" optional>
+    When enabled, users can log in with the re-authentication workflow on a device they used before.
+  </APIField>
+  <APIField name="Authenticator attachment" optional>
+    The authenticators that the re-authentication workflow accepts when the user registers a passkey. FusionAuth ignores authenticators that don't meet the requirement. The values are:
+
+     * `Any`: FusionAuth accepts any authenticator attachment.
+     * `Platform only`: FusionAuth accepts only authenticators built into the client device.
+     * `Cross-platform only`: FusionAuth accepts only authenticators that work across client devices.
+
+    Use `Platform only` for the re-authentication workflow, so the user has the authenticator on the device at the next login.
+
+    <PlanBlurbApi plan="enterprise" feature="WebAuthn cross-platform authenticators" />
+  </APIField>
+  <APIField name="User verification" optional>
+    Whether the re-authentication workflow requires user verification for registration and authentication. FusionAuth ignores authenticators that don't meet the requirement. The values are:
+
+     * `Required`: The WebAuthn ceremony requires user verification.
+     * `Preferred`: The Relying Party prefers user verification, but the WebAuthn ceremony succeeds without user verification.
+     * `Discouraged`: The Relying Party doesn't want user verification for the WebAuthn ceremony.
+
+    The re-authentication workflow authenticates a user, so set the value to `Required`.
+  </APIField>
+</APIBlock>

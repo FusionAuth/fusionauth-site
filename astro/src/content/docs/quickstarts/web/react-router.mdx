@@ -1,0 +1,272 @@
+---
+title: React Router
+htmlTitle: FusionAuth QuickStart for React Router
+description: Learn how to add FusionAuth login to a React Router app.
+tags: react router quickstart, react router authentication, react router login, remix 2, react oauth, node.js authentication
+icon: /img/icons/react.svg
+---
+
+This QuickStart explains how to add a login page and authentication to a website built with [React Router](https://reactrouter.com/) in framework mode. You'll begin with a simple React Router app that allows visitors to edit a file. Then, you'll add authentication to the app with a FusionAuth instance. Finally, you'll extend the app to handle multiple independent users with user data provided by FusionAuth.
+
+If you have a Remix 2 app, use this QuickStart. Remix 2 is now part of React Router.
+
+This tutorial should take between 5 and 15 minutes; less if you already have prerequisites like Docker installed.
+
+## Prerequisites
+
+This QuickStart requires:
+
+* [Node.js](https://nodejs.org/en/download) 22.22 or later
+* [Docker](https://docs.docker.com/get-started/get-docker/) 23 or later
+
+If you use macOS or Windows, you need one of the following container management tools:
+  * [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+  * [OrbStack](https://docs.orbstack.dev/quick-start) (to use OrbStack for `docker compose` commands after installation, run `docker context use orbstack`)
+  * [Podman](https://podman.io/docs/installation) (in the commands below, replace `docker` with `podman`)
+
+## Create a Simple React Router App
+
+For this QuickStart, we'll use a React Router app that reads and writes data to a text file:
+
+<Steps>
+1. Create a React Router app named `react-router-quickstart`:
+
+   ```shell-session
+   npx create-react-router@8.5.3 react-router-quickstart --yes
+   ```
+
+   If `npx` asks to install the `create-react-router` package, enter `y`. The `--yes` flag accepts the default answers, so the command installs the app's dependencies without asking.
+
+   This creates a `react-router-quickstart` folder with an `app` folder that contains the app's routes and pages.
+
+1. Navigate into the app folder:
+
+   ```shell-session
+   cd react-router-quickstart
+   ```
+
+1. Delete the starter welcome page, which we'll replace with our own page:
+
+   ```shell-session
+   rm -r app/welcome
+   ```
+
+1. Replace the contents of `app/routes/home.tsx` with the following code:
+
+   <ExtractedCode src="quickstart-react-router/0-start/app/routes/home.tsx" lang="tsx"/>
+
+   React Router runs the `loader` function on the server before it shows the page. The loader reads the note from `note.txt`. When you submit the form, React Router runs the `action` function on the server, which writes the submitted text to `note.txt`, then loads the page data again. The `className` values use [Tailwind CSS](https://tailwindcss.com/), which the template includes.
+
+1. Run the app:
+
+   ```shell-session
+   npm run dev -- --port 3000
+   ```
+
+1. Open the app at [http://localhost:3000](http://localhost:3000).
+
+1. Type "Hello React Router" in the text area, then click <Breadcrumb>Save Changes</Breadcrumb>.
+
+1. In a file browser or terminal, look in the `react-router-quickstart` folder. You should see a new file named `note.txt`, with text content "Hello React Router".
+
+1. Press **Ctrl+C** on your keyboard to stop the app.
+</Steps>
+
+## Install and Run FusionAuth
+
+Before we can add authentication to our React Router app, we need a local FusionAuth instance:
+
+<Steps>
+1. Open your container management tool (listed in the prerequisites above).
+
+1. From the `react-router-quickstart` folder, clone the [GitHub repository for the FusionAuth instance you'll use with this QuickStart](https://github.com/FusionAuth/fusionauth-quickstart-app):
+
+   ```shell-session
+   git clone https://github.com/FusionAuth/fusionauth-quickstart-app.git
+   ```
+
+1. Navigate into the cloned directory:
+
+   ```shell-session
+   cd fusionauth-quickstart-app
+   ```
+
+1. To start a local instance of FusionAuth, run the following command (omit the `-d` flag to see all Docker logs):
+
+   ```shell-session
+   docker compose up -d
+   ```
+
+1. Wait until all networks, volumes, and containers show a green status of **Healthy**, **Started**, or **Created**. This may take a few minutes, depending on your network speed and cached dependencies.
+
+1. Open [http://localhost:9011/admin](http://localhost:9011/admin) to access the FusionAuth Admin UI.
+
+1. Log in with these credentials:
+
+   * **Login**: `admin@example.com`
+   * **Password**: `password`
+
+1. Navigate to <Breadcrumb>Applications</Breadcrumb>. In the QuickStart App row, click <Breadcrumb>Select -> Edit</Breadcrumb>, then click the <Breadcrumb>OAuth</Breadcrumb> tab. On this page, you can find your client Id and client secret, and set redirect and logout URLs. In the next part of this QuickStart, we'll use these values to connect our React Router app with FusionAuth.
+
+1. Click the logout icon in the top right to log out of the Admin UI. We'll use a different user account to access our React Router app, and because FusionAuth supports SSO, we need to log out of our admin account before we can log in as a normal user.
+</Steps>
+
+## Add FusionAuth to the React Router App
+
+Now that you have a working instance of FusionAuth and a working React Router app, let's use FusionAuth to add login to your React Router app:
+
+<Steps>
+1. Navigate out of the `fusionauth-quickstart-app` folder, back to the `react-router-quickstart` folder that contains `package.json` and `note.txt`:
+
+   ```shell-session
+   cd ..
+   ```
+
+1. Install [openid-client](https://github.com/panva/openid-client), which handles the OpenID Connect login with FusionAuth:
+
+   ```shell-session
+   npm install openid-client@6.9.1 --save-exact
+   ```
+
+1. Create a file named `.env` with the following contents (we provided the same configuration for the local FusionAuth instance, and then viewed it in the Admin UI):
+
+   <ExtractedCode src="quickstart-react-router/1-fusionauth-added/.env" lang="plaintext"/>
+
+1. In the `app` folder, create a file named `auth.server.ts` with the following contents:
+
+   <ExtractedCode src="quickstart-react-router/1-fusionauth-added/app/auth.server.ts" lang="ts"/>
+
+   The `.server` in the file name tells React Router to keep this file out of the code it sends to the browser, so the client secret stays on the server.
+
+   * `process.loadEnvFile()` loads the values from the `.env` file.
+   * `createCookieSessionStorage` keeps the session in a cookie, signed with the `SESSION_SECRET` from the `.env` file. The cookie uses `sameSite: "lax"`, so browsers don't send it with form submissions from other sites.
+   * `getConfig` uses `client.discovery` to find the login, token, and logout endpoints in FusionAuth's OpenID Connect discovery document at `/.well-known/openid-configuration`. The local FusionAuth instance uses HTTP, so `allowInsecureRequests` lets openid-client connect to it. Remove that option when FusionAuth uses HTTPS.
+   * `requireUserId` sends users who aren't logged in to `/login`.
+   * `startLogin` saves a [[PKCE]] code verifier and a random state value in the session, then sends the user to the FusionAuth login page.
+   * `finishLogin` checks the state value, exchanges the authorization code from FusionAuth for tokens, and stores the user's Id from the [[Id Token::Id token]] in the session.
+   * `logout` clears the session, then sends the user to FusionAuth's `/oauth2/logout` endpoint so the FusionAuth session ends too. FusionAuth then sends the user back to the login page.
+
+1. Replace the contents of `app/routes.ts` with the following code, which adds the login, callback, and logout routes:
+
+   <ExtractedCode src="quickstart-react-router/1-fusionauth-added/app/routes.ts" lang="ts"/>
+
+   The `/oauth-callback` path matches the redirect URL that the QuickStart configuration set for the application in FusionAuth.
+
+1. In the `app/routes` folder, create a file named `login.tsx` with the following contents:
+
+   <ExtractedCode src="quickstart-react-router/1-fusionauth-added/app/routes/login.tsx" lang="tsx"/>
+
+   React Router submits forms without a full page load. The `reloadDocument` prop turns that off for this form, because the `action` redirects the browser to FusionAuth.
+
+1. In the `app/routes` folder, create a file named `oauth-callback.ts` with the following contents:
+
+   <ExtractedCode src="quickstart-react-router/1-fusionauth-added/app/routes/oauth-callback.ts" lang="ts"/>
+
+1. In the `app/routes` folder, create a file named `logout.ts` with the following contents:
+
+   <ExtractedCode src="quickstart-react-router/1-fusionauth-added/app/routes/logout.ts" lang="ts"/>
+
+   The callback and logout routes have no page of their own. They only run their `loader` or `action` and redirect.
+
+1. Replace the contents of `app/routes/home.tsx` with the following code:
+
+   <ExtractedCode src="quickstart-react-router/1-fusionauth-added/app/routes/home.tsx" lang="tsx"/>
+
+   The `loader` and `action` both call `requireUserId`, so only logged-in users can read or save the note. The new <Breadcrumb>Logout</Breadcrumb> form posts to the `/logout` route.
+
+1. Run the app, which now uses FusionAuth login:
+
+   ```shell-session
+   npm run dev -- --port 3000
+   ```
+
+1. Open the app at [http://localhost:3000](http://localhost:3000) and click <Breadcrumb>Log in with FusionAuth</Breadcrumb>.
+
+1. Log in with the following credentials:
+
+   * **Login**: `richard@example.com`
+   * **Password**: `password`
+
+1. Edit and save the note in the authenticated React Router app.
+
+1. Click <Breadcrumb>Logout</Breadcrumb>. FusionAuth ends your session and sends you back to the login page.
+
+1. Press **Ctrl+C** on your keyboard to stop the app.
+</Steps>
+
+## Add Independent Notes for Each User
+
+To see a more realistic example of FusionAuth usage, we can improve the app even more, so every user gets a unique note to edit. To accomplish this, we'll use FusionAuth's user data:
+
+<Steps>
+1. Open the FusionAuth Admin UI at [http://localhost:9011/admin](http://localhost:9011/admin).
+
+1. Log in with the following credentials:
+
+   * **Login**: `admin@example.com`
+   * **Password**: `password`
+
+1. Navigate to <Breadcrumb>Applications</Breadcrumb>. In the QuickStart App row, click <Breadcrumb>Select -> Edit</Breadcrumb>, then click the <Breadcrumb>Registration</Breadcrumb> tab.
+
+   * Under **Self-service registration**, check that **Registration mode** is set to **Create registration**. The QuickStart configuration has already turned on self-service registration.
+   * In the **Registration field** list, turn on the **Enabled** and **Required** switches for the following rows:
+     * **Birthdate**
+     * **First name**
+     * **Last name**
+
+1. Click <Breadcrumb>Save</Breadcrumb> in the top right of the page to save your changes to self-service registration.
+
+1. Navigate to <Breadcrumb>Users</Breadcrumb>. In the Richard Hendricks row, click <Breadcrumb>Select -> Manage</Breadcrumb>.
+
+1. In the <Breadcrumb>Source</Breadcrumb> tab, look for the `firstName` and `lastName` fields. That's what we'll use to personalize the UI for each user. We'll use the user's `id` field to generate a unique name for each user's note.
+
+1. Click the logout icon in the top right to log out of the Admin UI. We'll use a different user account to access our React Router app.
+
+1. Replace the contents of `app/auth.server.ts` with the following code:
+
+   <ExtractedCode src="quickstart-react-router/2-multi-user/app/auth.server.ts" lang="ts"/>
+
+   * `startLogin` adds the `profile` scope, so the Id token from FusionAuth includes the user's first and last name in the `given_name` and `family_name` claims.
+   * `finishLogin` stores the user's Id and name in the session.
+   * `requireUserId` is now `requireUser`, which returns the user's Id and name.
+
+1. Replace the contents of `app/routes/home.tsx` with the following code, which greets the user and stores each user's note in a separate file:
+
+   <ExtractedCode src="quickstart-react-router/2-multi-user/app/routes/home.tsx" lang="tsx"/>
+
+1. Run the app:
+
+   ```shell-session
+   npm run dev -- --port 3000
+   ```
+
+1. Open the app at [http://localhost:3000](http://localhost:3000) and click <Breadcrumb>Log in with FusionAuth</Breadcrumb>.
+
+1. Log in with the following credentials:
+
+   * **Login**: `richard@example.com`
+   * **Password**: `password`
+
+1. In a separate private or incognito window, open the app at [http://localhost:3000](http://localhost:3000) and click <Breadcrumb>Log in with FusionAuth</Breadcrumb>.
+
+1. Click <Breadcrumb>Create an account</Breadcrumb> and create an account using your personal email address, a password, your name, and your birthdate.
+
+1. Edit and save your own note. Your name appears at the top of the page and in the default note text.
+</Steps>
+
+Your React Router app now provides unique notes for each user. Each user can independently edit and save their note. When a user saves a note, the app writes the note to a `note-<id>.txt` file in the `user_data` directory. To identify which note belongs to which user, compare the `id` in the file name with the `id` field in the user's <Breadcrumb>Source</Breadcrumb> tab in the Admin UI. Log out of the app before you open the Admin UI. Otherwise, FusionAuth single sign-on logs you in to the Admin UI as the app user, who doesn't have access to the Admin UI.
+
+## Summary
+
+In this QuickStart, FusionAuth handled login for your React Router app:
+
+* openid-client sent users to the FusionAuth login page and exchanged the authorization code for tokens, so the app never saw their passwords.
+* The `requireUser` function kept logged-out users away from the notes page and the `action` that saves notes.
+* FusionAuth gave the app each user's unique Id and name. The app used the Id to keep each note separate and the name to greet the user.
+* FusionAuth's self-service registration let new users create their own accounts, with no sign-up code in the app.
+
+## Next Steps
+
+This was a quick introduction to using FusionAuth for user authentication. To learn more about integrating FusionAuth with your product, see [Get Started](/docs/get-started/).
+
+FusionAuth has many features (including [Social Login](/docs/authentication/identity-providers/#social-identity-providers), [Single Sign-On](/docs/authentication/sessions/enable-sso), [Passkeys](/docs/authentication/passkeys/configure), [Multi-factor Authentication](/docs/authentication/multi-factor-authentication/)), most of which are free. This example app is a great starting point for learning about FusionAuth features.
