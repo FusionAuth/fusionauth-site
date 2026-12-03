@@ -185,6 +185,9 @@ javac -cp "$cp" -d "$java_classes" "$repo_root/scripts/java/GenerateLambdaTypesJ
 java -cp "$cp:$java_classes" GenerateLambdaTypesJSON \
   "$staging_dir/json/lambda-types.json"
 
+# links to folder index pages need the trailing slash the generated descriptions leave out
+node "$repo_root/scripts/add-index-page-slashes.mjs" "$staging_dir"/json/*.json
+
 # Diff checking for JSON
 for json_file in "${json_files[@]}"; do
   dest="$staging_dir/json/$json_file"

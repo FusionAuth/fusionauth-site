@@ -125,6 +125,8 @@ class RefreshTests(unittest.TestCase):
         self.script.parent.mkdir(parents=True)
         shutil.copy2(ROOT / "scripts/fetch_external_content.sh", self.script)
         shutil.copytree(ROOT / "scripts/lib", self.root / "scripts/lib")
+        shutil.copy2(ROOT / "scripts/add-index-page-slashes.mjs", self.root / "scripts/add-index-page-slashes.mjs")
+        shutil.copy2(ROOT / "redirects.json", self.root / "redirects.json")
         (self.root / "fusionauth-version").write_text("1.99.0\n")
         
         self.fixture = {"heads": {}, "files": {}, "json": {}}
