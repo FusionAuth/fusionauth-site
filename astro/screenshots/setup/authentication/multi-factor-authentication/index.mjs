@@ -1,5 +1,5 @@
 import { authShot, auth } from '../_shared.mjs';
-import { apiRequest, defaultTenantId, removeTwoFactor, richardId, totpSecret, selectTab, baseUrl, runtime, totpCode } from '../../kit.mjs';
+import { apiRequest, defaultTenantId, removeTwoFactor, richardId, totpSecret, selectTab, baseUrl, runtime, totpCode, pinTotp } from '../../kit.mjs';
 
 const mfaTenant = {
   order: 9,
@@ -50,6 +50,51 @@ const richardMethods = (order, methods) => ({
 const emailMethod = richardMethods(10, ['email']);
 const smsMethod = richardMethods(11, ['sms']);
 const emailAndAuthenticator = richardMethods(12, ['email', 'authenticator']);
+
+// Richard with no methods, on a Tenant that requires MFA
+const requiredPolicy = {
+  order: 13,
+  apply: async () => {
+    await removeTwoFactor();
+    await apiRequest(`/api/tenant/${defaultTenantId}`, 'PATCH', { tenant: { multiFactorConfiguration: { loginPolicy: 'Required' } } });
+    return async () => {
+      await removeTwoFactor();
+      await apiRequest(`/api/tenant/${defaultTenantId}`, 'PATCH', { tenant: { multiFactorConfiguration: { loginPolicy: 'Enabled' } } });
+    };
+  },
+};
+
+// the enable page that the Required policy shows, with the authenticator method selected
+async function requiredEnable(page, ctx, { hostedLogin, oauthLoginUrl }) {
+  await pinTotp(page, /\/oauth2\/two-factor-enable(\?|$)/);
+  await hostedLogin('richard@piedpiper.com');
+  // the tenant cache can lag the policy change, so log in again until the enable page shows
+  for (let i = 0; i < 10 && !new URL(page.url()).pathname.startsWith('/oauth2/two-factor-enable'); i++) {
+    await page.waitForTimeout(1000);
+    await page.goto(oauthLoginUrl + '&prompt=login', { waitUntil: 'networkidle' });
+    await hostedLogin('richard@piedpiper.com');
+  }
+  await page.waitForURL(/\/oauth2\/two-factor-enable/);
+  // the route misses the page reached by the login redirect, so load the page again to pin the secret
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator('#select-method').selectOption('authenticator');
+}
+
+// the recovery codes page after Richard adds the authenticator method, with fixed codes
+async function requiredRecoveryCodes(page, ctx, info) {
+  await requiredEnable(page, ctx, info);
+  await page.locator('#verification-code').fill(totpCode());
+  await page.getByRole('button', { name: 'Enable', exact: true }).click();
+  await page.waitForURL(/\/oauth2\/two-factor-enable-complete/);
+  await page.evaluate(() => {
+    const codes = ['3N92K-R97LP', 'H7Q4M-2XW8D', 'P9C6V-T3K5R', 'B4N8J-W6Z2F', 'Y2M7H-Q9D4C', 'K5T3X-L8V6N', 'R6W9P-C2J7M', 'D8F4Z-N5Q3T', 'V3L7C-H9K2W', 'M9R2D-F6P4X'];
+    let n = 0;
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      node.textContent = node.textContent.replace(/\b[A-Z0-9]{5}-[A-Z0-9]{5}\b/g, () => codes[n++ % codes.length]);
+    }
+  });
+}
 
 // the Multi-Factor tab, with the ids FusionAuth gives the methods on each run
 async function showMethods(page) {
@@ -113,4 +158,6 @@ export const shots = {
     await box('disable-authenticator', ["#multi-factor tr[data-row='authenticator'] td:last-child a, #multi-factor tr[data-row='authenticator'] td:last-child button"], 4);
   }),
   'authenticate-mfa-self-service-methods': authShot({ signedOut: true, temporaryState: [mfaTenant, emailAndAuthenticator] }, selfServiceMethods),
+  'authenticate-mfa-required-enable': authShot({ signedOut: true, temporaryState: [mfaTenant, requiredPolicy] }, requiredEnable),
+  'authenticate-mfa-required-recovery-codes': authShot({ signedOut: true, temporaryState: [mfaTenant, requiredPolicy] }, requiredRecoveryCodes),
 };
