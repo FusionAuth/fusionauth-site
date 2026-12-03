@@ -1,0 +1,115 @@
+---
+title: User Form
+htmlTitle: User List and User Form in the Admin UI
+description: Reference for the user list and the fields on the add user and edit user forms in the Admin UI.
+order: 2
+tags: fusionauth users, user management, admin ui, add user, edit user, form fields, user profile, set up password, lock user
+relatedPinFirst: concepts/types/users, concepts/types/users/manage-user
+---
+
+The Admin UI lists, adds, and edits Users on <Breadcrumb>Users</Breadcrumb>. For how Users work, see [Users](/docs/concepts/types/users). For the tabs on a User's profile, see [Manage User Page](/docs/concepts/types/users/manage-user). To manage Users with the API, see the [User API](/docs/apis/users).
+
+## List of Users
+
+<Screenshot id="user-list" url="/admin/user/" width={1600} fullPage={true} alt="The list of Users in the Admin UI." />
+
+Each row has an action menu with the following items:
+
+* <Breadcrumb>Manage</Breadcrumb> opens the [Manage User page](/docs/concepts/types/users/manage-user).
+* <Breadcrumb>Lock</Breadcrumb> locks the account. The item doesn't appear on your own account.
+* <Breadcrumb>Unlock</Breadcrumb> unlocks a locked account.
+
+When you select one or more Users, the following buttons become available:
+
+* <Icon name="plus-circle" /> <Breadcrumb>Add to Group</Breadcrumb> adds the selected Users to a Group.
+* <Icon name="minus-circle" /> <Breadcrumb>Remove from Group</Breadcrumb> removes the selected Users from a Group.
+
+To find Users, enter a name, email address, or username in the search field. When FusionAuth uses the Elasticsearch search engine, the search form also filters by Tenant, Group, Application, and Role, and accepts a raw Elasticsearch query. For more information, see [User Search](/docs/concepts/types/users#user-search).
+
+## Add a User
+
+To add a User, click <Breadcrumb>Add</Breadcrumb> on <Breadcrumb>Users</Breadcrumb>.
+
+### Form Fields
+
+The following fields come from the default admin user form. To add fields, create a custom admin form. For more information, see [Custom Admin Forms](/docs/users/admin-forms).
+
+<APIBlock>
+  <APIField name="Tenant" required>
+    The Tenant of the User. The form shows the field only when more than one Tenant exists. With a single Tenant, FusionAuth creates the User in the default Tenant.
+  </APIField>
+  <APIField name="Email" optional>
+    The email address of the User. The email address must be unique across all Users in the Tenant. This field is required when **Send password setup to** is set to `Email`.
+  </APIField>
+  <APIField name="Phone number" optional>
+    The phone number of the User. This field is required when **Send password setup to** is set to `Phone`.
+  </APIField>
+  <APIField name="Username" optional>
+    The username of the User. FusionAuth stores and returns the username with the case you enter. FusionAuth checks uniqueness without regard to case. This field is required when you leave out **Email** and **Phone number**.
+  </APIField>
+  <APIField name="Send password setup to" optional>
+    How the User sets a password. The options are `Email`, `Phone`, and `Do not send`. When you select `Email` or `Phone`, FusionAuth sends an email or SMS message that asks the User to set a password, and the form hides **Password** and **Confirm**. When you select `Do not send`, enter the password in **Password**.
+
+    The setup message can also verify the User's identity. FusionAuth sends only the setup password message when all of the following are true:
+    * The Tenant has email or phone number verification enabled.
+    * **Skip email and phone number verification** isn't checked.
+    * The Tenant has implicit verification enabled.
+
+    The form shows the field only when the form includes **Email** or **Phone number**. An administrator without the `admin` or `user_manager` role must send a setup message and can't select `Do not send`.
+  </APIField>
+  <APIField name="Password" required>
+    The password of the User.
+  </APIField>
+  <APIField name="Confirm" required>
+    The password again. **Password** and **Confirm** must match.
+  </APIField>
+  <APIField name="Skip email and phone number verification" optional>
+    When checked, FusionAuth doesn't require verification of the User's email address or phone number, and doesn't send a verification request. When you supply both an email address and a phone number, FusionAuth skips verification for both.
+
+    The form shows the checkbox only when the Tenant verifies email addresses or phone numbers. For more information, see [Identity Verification Settings](/docs/concepts/types/tenants/identities#identity-verification-settings). The checkbox also requires the `admin` or `user_manager` role.
+  </APIField>
+  <APIField name="Legacy identifier" optional since="1.67.0">
+    A value that overrides the `sub` claim in JWTs that FusionAuth issues for the User. The form shows the field only when the `allow-sub-claim-override` configuration option is enabled and your license includes the Legacy Identity Provider Adapter. You can't change the value after you create the User. For more information, see **`user.legacyIdentifier`** in the [Create a User API](/docs/apis/users/create).
+  </APIField>
+</APIBlock>
+
+### Options
+
+<APIBlock>
+  <APIField name="Birthdate" optional>
+    The birthdate of the User.
+  </APIField>
+  <APIField name="First name" optional>
+    The first name of the User.
+  </APIField>
+  <APIField name="Middle name" optional>
+    The middle name of the User.
+  </APIField>
+  <APIField name="Last name" optional>
+    The last name of the User.
+  </APIField>
+  <APIField name="Full name" optional>
+    The full name of the User. FusionAuth stores the full name as a separate field and doesn't calculate the value from **First name** and **Last name**.
+  </APIField>
+  <APIField name="Languages" optional>
+    The preferred languages of the User. Email templates and other localized text use the preferred languages. For the list of locales, see [Locales](/docs/apis/data-types#locales). For more information, see [Localization and Internationalization](/docs/concepts/localization-and-internationalization).
+  </APIField>
+  <APIField name="Timezone" optional>
+    The preferred timezone of the User.
+  </APIField>
+  <APIField name="Image URL" optional>
+    The URL of the User's profile image.
+  </APIField>
+</APIBlock>
+
+## Edit a User
+
+To edit a User, click <Breadcrumb>Manage</Breadcrumb> in the User's row on <Breadcrumb>Users</Breadcrumb>, then click <Breadcrumb>Edit user</Breadcrumb>.
+
+The edit form has the same fields as the add form, with the following differences:
+
+* **Tenant** is read-only. The form shows **Tenant** only when more than one Tenant exists.
+* **Send password setup to** doesn't appear.
+* **Change password** replaces the password setup choice when you edit another User. The options are `Do not change password`, `Require user to change password on next login`, and `Change password`. The require option appears only when the User has a password. The change option requires the `admin` or `user_manager` role. When you edit your own account, **Change password** is a checkbox.
+* **Legacy identifier** is read-only, and appears only when the User has a legacy identifier.
+* **Skip email and phone number verification** appears when the Tenant verifies email addresses on change, or when the Tenant verifies phone numbers.

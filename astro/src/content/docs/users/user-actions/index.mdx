@@ -1,0 +1,115 @@
+---
+title: User Actions
+description: Learn how User Actions record an event or a state on a user, such as a subscription, a survey response, or a login ban.
+tags: user actions, account actions, user moderation, disable login, lock user, user management, temporal actions, webhooks
+relatedPinFirst: users/user-actions/tutorial
+sectionIndex: true
+---
+
+A User Action records an event or a state on a user. One user applies the Action to another user, and FusionAuth can email the user and call webhooks when the Action starts or ends. Use User Actions to give a user a subscription, record a survey response, or stop a user from logging in for a while.
+
+To build a working example with subscriptions, a survey, emails, and webhooks, see the [User Actions Tutorial](/docs/users/user-actions/tutorial). For every field on the User Action and Reason forms, see [User Action Settings](/docs/users/user-actions/settings).
+
+## Terms
+
+User Actions use the following terms:
+
+| Term | Meaning |
+|---|---|
+| Action | A reusable definition of an event or a state, such as `Subscribe` or `Survey`. You create Actions once and apply them to many users in many Applications. |
+| Action instance | One application of an Action to one user. An instance records the Action, the two users, and the time. |
+| Actionee | The user that the Action applies to. |
+| Actioner | The user that applies the Action. Every instance has an Actioner. When your code applies an Action, set the Actioner to an administrator of the Application. |
+| Reason | An optional description of why someone applied the Action, with a short code for software. Reasons help with audits and with filtering webhooks. |
+| Option | A choice on an instantaneous Action, such as `Good` or `Bad` on a survey. An Action can have many Options, and each instance has one. |
+| Localization | A translation of an Action name, a Reason, or an Option. |
+| Active | Whether you can apply the Action. You can deactivate an Action and reactivate the Action later. An expired instance doesn't make the Action inactive. |
+
+Other pages say "apply an Action" or "take an Action" for creating an Action instance. FusionAuth stores Actions and Action instances as separate objects, with separate APIs.
+
+You can make an Action available to every Tenant or to some Tenants. For how Tenants, users, and Applications relate, see [Core Types](/docs/concepts/types).
+
+## Temporal and Instantaneous Actions
+
+An Action is either temporal or instantaneous:
+
+| Type | Use | Examples |
+|---|---|---|
+| Temporal | A state that lasts for a period of time. | A subscription, a software trial, a forum ban. |
+| Instantaneous | An event at one point in time, with an optional Option and comment. | A survey response, an award for trusted forum members. |
+
+A temporal Action can't have Options. An Action that prevents login must be temporal.
+
+### Temporal Actions
+
+A temporal Action instance has an expiry. After the instance expires or someone cancels the instance, the Action no longer affects the user. To apply a temporal Action with no practical end, set an expiry far in the future. You can modify or cancel a temporal Action instance while the instance runs.
+
+Each state of the instance can send an email to the user and call webhooks:
+
+```mermaid title="A temporal Action instance starts, can be modified any number of times, and then ends or is cancelled."
+stateDiagram-v2
+    direction LR
+    Started --> Modified
+    Modified --> Modified
+    Started --> Ended
+    Modified --> Ended
+    Started --> Cancelled
+    Modified --> Cancelled
+    Ended: Ended (expired)
+```
+
+For example, a user buys a one-month subscription to a newspaper site. Your code calls the [Actioning Users API](/docs/apis/actioning-users#take-an-action-on-a-user) to apply a `Subscription` Action that expires in one month. At the start, FusionAuth sends a welcome email and calls a webhook. At the end, FusionAuth sends a goodbye email and calls the webhooks again.
+
+To stop the user from reading after the subscription ends, use one of the following approaches:
+
+* Check the user's Action instances from your site when the user logs in.
+* Change the user's Role from a webhook at the end of the Action, and deny the Role in your site.
+* Apply a second temporal Action with **`preventLogin`** set to `true` from a webhook at the end of the Action.
+
+The last approach is the most common use of User Actions.
+
+### Instantaneous Actions
+
+An instantaneous Action instance has no expiry. FusionAuth adds the instance to the user, and someone can remove the instance later:
+
+```mermaid title="An instantaneous Action is added to a User and can later be removed."
+stateDiagram-v2
+    direction LR
+    Added --> Removed
+```
+
+For example, a customer rates a support conversation. Your app has a `Feedback` Action with the Options `Bad`, `Neutral`, and `Good`. When the customer submits the form, your code applies the Action with the chosen Option and the customer's comment, and sets the support agent as the Actionee. Later, your code retrieves the instances with the [Actioning Users API](/docs/apis/actioning-users#retrieve-a-previously-taken-action) to report on the agent's ratings.
+
+<Aside type="note">
+User Actions don't handle payments or renew subscriptions. To charge customers, use your own code or a billing service, and apply User Actions from that code.
+</Aside>
+
+## Apply an Action
+
+You manage User Actions in the following ways:
+
+* The [User Actions API](/docs/apis/user-actions) creates, updates, and deletes Actions, at `/api/user-action`.
+* The [User Action Reasons API](/docs/apis/user-action-reasons) manages Reasons, at `/api/user-action-reason`.
+* The [Actioning Users API](/docs/apis/actioning-users) applies an Action to a user, and updates, cancels, and retrieves Action instances, at `/api/user/action`.
+
+The Admin UI manages Actions and Reasons on <Breadcrumb>Settings -> User Actions</Breadcrumb>. To apply an Action to one user, open the user and choose <Breadcrumb>Action user</Breadcrumb>:
+
+<Screenshot id="manage-user-actions-action-user" url="/admin/user/manage/00000000-0000-0000-0000-100000000005" width={1600} alt="The Manage User menu with Action user highlighted.">
+  <Highlight selector="[data-hl='action-user']" />
+</Screenshot>
+
+To edit an Action instance or list a user's instances, use the API. The Admin UI doesn't show instances.
+
+FusionAuth also applies a temporary prevent login Action by itself when a user fails to log in too many times. For more information, see [Account Lockout](/docs/security/account-protection/account-lockout).
+
+## Emails and Webhooks
+
+An Action can email the Actionee at each state, with a different email template for each state. A temporal Action has templates for start, modify, cancel, and end. An instantaneous Action has only a start template. When you turn on email for a temporal Action, the Admin UI requires all four templates.
+
+To send webhooks, turn on the `user.action` event on the webhook and on the Tenant, and set **`broadcast`** to `true` when you apply the Action. Every Action instance calls every webhook that listens for `user.action`, so filter the requests in your webhook target by **`action`**, **`reasonCode`**, and **`phase`**. For the event fields, see the [User Action event](/docs/events/reference/user/user-actions).
+
+The event shows localized values, such as **`localizedOption`**, in the preferred language of the Actionee.
+
+## Name Options for Code
+
+The **`option`** field of an Action instance holds the Option name as a string, such as `Bad`. When you rename an Option, every piece of code that sends the old name breaks. To avoid that, give each Option a stable name, such as `Bad-269edb4a-aef0-461a-917d-a7f76a254841`, and add a localization with the text that people read. You can then change the text without changing your code.
