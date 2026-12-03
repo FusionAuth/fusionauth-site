@@ -26,7 +26,7 @@ While not officially open source, the Elastic License 2.0 still allows free and 
 
 This guide assumes you are using the paid Elastic Cloud for monitoring. If you are self-hosting Elastic, you should still be able to follow the guide, but you will need to change connections that point to Elastic Cloud to point to your own server. To install Elastic yourself in Docker, follow the first half of this [guide](https://www.elastic.co/blog/getting-started-with-the-elastic-stack-and-docker-compose) until you reach the <Breadcrumb>MetricBeat</Breadcrumb> section.
 
-In the Elastic documentation (for example, the [getting started guide](https://www.elastic.co/guide/en/observability/current/logs-metrics-get-started.html)), you may read that "you need an Elastic Stack deployment". Note that this does not mean you need to deploy the entire ELK stack locally alongside your application or FusionAuth instance. It simply means that you need to have the Elastic Stack installed somewhere, which will likely be on their Elastic Cloud.
+In the Elastic documentation (for example, the [getting started guide](https://www.elastic.co/guide/en/observability/current/logs-metrics-get-started.html)), you may read that "you need an Elastic Stack deployment". This phrase does not mean you need to deploy the entire ELK stack locally alongside your application or FusionAuth instance. The phrase means that you need to have the Elastic Stack installed somewhere, which will likely be on their Elastic Cloud.
 
 ## Create An Elastic Account
 
@@ -34,7 +34,7 @@ First, register for an Elastic account:
 
 - Register for a trial at https://cloud.elastic.co/registration.
 - Verify your email address using the link in the email Elastic sends you.
-- Enter your details on the registration page and create a new deployment called `fa`. Note that your two-week free trial starts when you create the deployment.
+- Enter your details on the registration page and create a new deployment called `fa`. Your two-week free trial starts when you create the deployment.
 
 ## How To Send Data To Elastic Cloud
 
@@ -90,7 +90,7 @@ flowchart LR
 
 FusionAuth and PostgreSQL are unchanged. Elastic Agent in the FusionAuth container monitors the container (not the FusionAuth app) and uploads the data to Elasticsearch, where it is indexed and saved.
 
-Kibana is a web interface that provides dashboards of the health of the Elastic Agent's container. Note that Elastic Agent is not yet monitoring FusionAuth in this design, but if the container dies or suffers CPU or RAM overuse, that will show in the Kibana dashboard.
+Kibana is a web interface that provides dashboards of the health of the Elastic Agent's container. Elastic Agent is not yet monitoring FusionAuth in this design, but if the container dies or suffers CPU or RAM overuse, that will show in the Kibana dashboard.
 
 Fleet is the web app that tracks all Elastic Agents on all servers. It allows you to set Agent Policies that tell the agents remotely what data they should and shouldn't upload. You can also use Fleet to delete or edit existing agents.
 
@@ -159,7 +159,7 @@ Now leave the Elastic site and complete the following steps in a terminal on you
   ```shell-session
   docker build --platform linux/amd64 -t efaimage -f elastic.dockerfile .
   ```
-- Use the modified `docker-compose.yml` file from [Install FusionAuth](/docs/get-started/install) to have the content below. It uses the `efaimage` image you just built for FusionAuth.
+- Use the modified `docker-compose.yml` file from [Install FusionAuth](/docs/get-started/install) to have the content below. It uses the `efaimage` image you built for FusionAuth.
   ```yaml
   services:
     db:
@@ -261,7 +261,7 @@ Run the container and enter it as root.
 docker run -it --user root --name efa efaimage bash
 ```
 
-Start the agent with `/opt/Elastic/Agent/elastic-agent run` and use `cat /var/log/elastic-agent.err` to look for errors. If you see the agent trying to connect to `127.0.0.1:9200`, it is not because the URL is configured incorrectly. The 127 address is just a fallback when the agent cannot connect to the server, usually due to it not running as root.
+Start the agent with `/opt/Elastic/Agent/elastic-agent run` and use `cat /var/log/elastic-agent.err` to look for errors. If you see the agent trying to connect to `127.0.0.1:9200`, it is not because the URL is configured incorrectly. The 127 address is a fallback when the agent cannot connect to the server, usually due to it not running as root.
 
 ## Monitor FusionAuth With Elastic In Another Container
 
@@ -306,7 +306,7 @@ Below are the instructions to implement this design. They follow from the work y
   fa:
     image: fusionauth/fusionauth-app:latest
   ```
-    Note that you could continue using the `efaimage` image if you wanted to. Elastic allows you to run as many agents as you want, and will collect data from all of them.
+    You could continue using the `efaimage` image if you wanted to. Elastic allows you to run as many agents as you want, and will collect data from all of them.
 - Add a new service to the compose file for the Elastic Agent image. Replace your URL and enrollment token in the markup below with the values from the Elastic web page.
   ```yaml
   faelastic:
@@ -338,14 +338,14 @@ Below are the instructions to implement this design. They follow from the work y
 
 You've learned how to monitor the FusionAuth container in two different ways. Since a Docker container will exit if the process it runs exits, this monitoring will tell you if FusionAuth dies, which might be enough for you to know. But if you want to monitor details about the FusionAuth app itself, there are various approaches:
 
-- Use an [Elastic APM (application performance monitoring) app for Java](https://www.elastic.co/docs/solutions/observability/apm/apm-agents) inside the FusionAuth container to monitor the Java Virtual Machine. Since monitoring Java won't give you any useful information that monitoring the container doesn't already, you can ignore this idea. There is a guide to running FusionAuth with a Java monitoring app by altering the Dockerfile in the [FusionAuth Splunk guide](./splunk) if you would like to try.
-- Use an [OpenTelemetry Java monitoring agent](https://github.com/open-telemetry/opentelemetry-java-instrumentation) to send information about FusionAuth to Elastic. This is similar to the previous point - OpenTelemetry won't provide any useful information that container monitoring doesn't already. Using OpenTelemetry is also shown in the [FusionAuth Splunk guide](./splunk). Elastic has a guide to Java [here](https://www.elastic.co/guide/en/observability/8.14/apm-open-telemetry.html) that you can use with the Splunk guide.
-- Use a specialized Elastic service like Heartbeat to connect to the FusionAuth HTTP server and see if it returns correctly. You can install Heartbeat in a container like we did for Elastic Agent in the previous section, and point it to the FusionAuth URL. A guide on Heartbeat is [here](https://www.elastic.co/guide/en/beats/heartbeat/current/heartbeat-overview.html).
+- Use an [Elastic APM (application performance monitoring) app for Java](https://www.elastic.co/docs/solutions/observability/apm/apm-agents) inside the FusionAuth container to monitor the Java Virtual Machine. Since monitoring Java won't give you any useful information that monitoring the container doesn't already, you can ignore this idea. There is a guide to running FusionAuth with a Java monitoring app by altering the Dockerfile in the [FusionAuth Splunk guide](/docs/deploy/monitor/splunk) if you would like to try.
+- Use an [OpenTelemetry Java monitoring agent](https://github.com/open-telemetry/opentelemetry-java-instrumentation) to send information about FusionAuth to Elastic. As with the previous point, OpenTelemetry won't provide any useful information that container monitoring doesn't already. The [FusionAuth Splunk guide](/docs/deploy/monitor/splunk) also shows how to use OpenTelemetry. You can use the Splunk guide together with the [Elastic OpenTelemetry guide for Java](https://www.elastic.co/guide/en/observability/8.14/apm-open-telemetry.html).
+- Use a specialized Elastic service like Heartbeat to connect to the FusionAuth HTTP server and see if it returns correctly. You can install Heartbeat in a container like we did for Elastic Agent in the previous section, and point it to the FusionAuth URL. For more information, see the [Heartbeat overview](https://www.elastic.co/guide/en/beats/heartbeat/current/heartbeat-overview.html).
 - Send custom metrics from FusionAuth to Elastic. This is the most complex option, as you need to write a custom service to request FusionAuth metrics, extract them from the given zip file, and upload them to Elastic using the Elastic API. However, this is the only way to get precise information about FusionAuth if you want that level of detail. This option will be discussed in the next section.
 
 ## Send Custom FusionAuth Metrics To The Elasticsearch API
 
-There are three possible ways to send custom data to Elastic:
+For the API reference, see the [Elasticsearch REST API documentation](https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-index_.html). You can send custom data to Elastic in the following ways:
 
 - Write your own service to run continuously, get data, and send it by calling the Elasticsearch API.
 - Build a custom private module in Go for [MetricBeat](https://www.elastic.co/beats/metricbeat), compile the module with MetricBeat, and deploy the output to a container. MetricBeat is similar to Elastic Agent. It is an Elastic service that runs continuously, calling whatever integration it's configured with. To write a custom module (integration), follow the [Elastic developer documentation](https://www.elastic.co/guide/en/beats/devguide/current/metricbeat-dev-overview.html).
@@ -446,9 +446,9 @@ You can now see the type of data that the index will accept. You can create inde
 
 ### Write A Custom Service To Send Data To The API
 
-Let's get the login records every ten seconds and send them to Elastic. All the FusionAuth APIs that give you event data are documented [here](/docs/apis). The login records API is documented [here](/docs/apis/login/export#request). Note that, while the documentation says the date format is the standard Java type, some constants like `ISO_LOCAL_DATE_TIME` are not supported. You need to enter the format string you want manually.
+Let's get the login records every ten seconds and send them to Elastic. The [APIs overview](/docs/apis) lists all the FusionAuth APIs that give you event data. For the login records API, see [Export Login Records](/docs/apis/login/export#request). While the documentation says the date format is the standard Java type, some constants like `ISO_LOCAL_DATE_TIME` are not supported. You need to enter the format string you want manually.
 
-Unfortunately, all the APIs export events as zip files — you will not get JSON or YAML data in memory. You will need to create a script that gets the zip file, extracts it, reads it, formats the entries for Elastic, and uploads them.
+Unfortunately, all the APIs export events as zip files. You will not get JSON or YAML data in memory. You will need to create a script that gets the zip file, extracts it, reads it, formats the entries for Elastic, and uploads them.
 
 Browse to FusionAuth, which is at http://localhost:9011 if you are running through the default Docker setup. Log in and look for your application Id in <Breadcrumb>System -> Login Records</Breadcrumb>.
 
@@ -501,7 +501,7 @@ EOF
 done
 ```
 
-This script gets all login records in the last hour to be sure the zip file has some data. In reality, replace 3600000 with 10000 so that when the script runs every ten seconds, it gets only the latest records. Note that FusionAuth uses milliseconds instead of the epoch standard of seconds, so the script has to append `000` to the normal Unix time.
+This script gets all login records in the last hour to be sure the zip file has some data. In reality, replace 3600000 with 10000 so that when the script runs every ten seconds, it gets only the latest records. FusionAuth uses milliseconds instead of the epoch standard of seconds, so the script has to append `000` to the normal Unix time.
 
 The file returned from FusionAuth unzips to `login_records.csv`, which looks like the data below.
 
@@ -544,7 +544,7 @@ Now run all the containers with `docker compose up`.
 
 The output should be as below. Since you logged in within the last hour, there will be one row in the exported file and one value will be sent to Elastic. If you don't see any rows displayed on the screen, log in to FusionAuth again.
 
-```shell-session
+```plaintext
 $ curl -H "Authorization: 33052c8a-c283-4e96-9d2a-eb1215c69f8f-not-for-prod" -o record.zip "http://fa:9011/api/system/login-record/export?applicationId=3c219e58-ed0e-4b18-ad48-f4f92793ae32&dateTimeSecondsFormat=yyyy-MM-dd%27T%27HH%3Amm%3Ass.SSS&start=1721215014000&end=1721218614000"
 fametric  |   % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
 fametric  |                                  Dload  Upload   Total   Spent    Left  Speed
@@ -559,7 +559,7 @@ fametric  | 00000000-0000-0000-0000-000000000001,2024-07-17T05:25:59.800,3c219e5
 
 If the metric has not uploaded correctly, you can debug the container by running `docker exec -it fametric sh` in a new terminal. Once in the container, you can alter the script with `nano /app.sh`. Add `-v` to the `curl` command to see verbose output. Run the script with `/app.sh`.
 
-If you have trouble calling the FusionAuth API, review the [troubleshooting tips](/docs/apis/#troubleshooting).
+If you have trouble calling the FusionAuth API, review the [troubleshooting tips](/docs/apis#troubleshooting).
 
 If you alter `app.sh` in your host machine and want to rerun the containers, use the command below.
 
@@ -622,9 +622,3 @@ In this design, Elastic Agent monitors all Docker infrastructure and the FusionA
 ## Next Steps
 
 Now that you can monitor FusionAuth in Elastic, you should enable Elastic [alerts](https://www.elastic.co/kibana/alerting) to notify you by email or in Slack if something goes wrong, like a massive decrease in login rates, a Docker container restarting, or a log output containing `error`.
-
-## Further Reading
-
-- [FusionAuth metrics](/docs/deploy/monitor#metrics)
-- [Getting started with Docker and Elastic](https://www.elastic.co/blog/getting-started-with-the-elastic-stack-and-docker-compose)
-- [Elasticsearch REST API](https://www.elastic.co/guide/en/elasticsearch/reference/current/docs-index_.html)
