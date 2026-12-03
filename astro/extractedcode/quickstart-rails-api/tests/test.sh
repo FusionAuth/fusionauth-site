@@ -3,89 +3,68 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
-
-LOGS_PID=""
-
-# Seconds to wait for a service to come up before giving up. Without this the
-# readiness loops below can hang until the CI job's own time limit.
-READINESS_TIMEOUT=300
+WORK_DIR="$(mktemp -d)"
+FA_DIR="$WORK_DIR/fusionauth"
+RUBY_IMAGE=ruby:4.0
+RUBY_CONTAINER=""
+BROWSER_CONTAINER=""
 
 cleanup() {
-  echo "Cleaning up..."
-  [ -n "$LOGS_PID" ] && kill "$LOGS_PID" 2>/dev/null || true
-  docker stop rails-api 2>/dev/null || true
-  cd "$PROJECT_DIR" && docker compose down -v 2>/dev/null || true
+  local status=$?
+  if [ -n "$RUBY_CONTAINER" ]; then
+    if [ "$status" -ne 0 ]; then
+      docker exec "$RUBY_CONTAINER" tail -n 50 /work/api/log/development.log || true
+    fi
+    docker rm -f "$RUBY_CONTAINER" >/dev/null || true
+  fi
+  if [ -n "$BROWSER_CONTAINER" ]; then
+    docker rm -f "$BROWSER_CONTAINER" >/dev/null || true
+  fi
+  if [ -d "$FA_DIR" ]; then
+    (cd "$FA_DIR" && docker compose down -v) || true
+  fi
+  # The containers write files as root, so delete them from a container first.
+  docker run --rm -v "$WORK_DIR:/work" alpine find /work -mindepth 1 -delete || true
+  rm -rf "$WORK_DIR"
 }
 trap cleanup EXIT
 
-# wait_for <description> <command...> - poll until the command succeeds or the
-# timeout expires, failing loudly rather than hanging.
-wait_for() {
-  local description="$1"; shift
-  local deadline=$(( SECONDS + READINESS_TIMEOUT ))
-  until "$@" > /dev/null 2>&1; do
-    if [ "$SECONDS" -ge "$deadline" ]; then
-      echo "Timed out after ${READINESS_TIMEOUT}s waiting for ${description}." >&2
-      return 1
-    fi
-    echo "  Waiting for ${description}..."
-    sleep 5
-  done
-  echo "${description} is ready."
-}
+cp -R "$PROJECT_DIR/fusionauth" "$FA_DIR"
+# Give each run its own Compose resources and expose the services only
+# inside their shared container network namespace.
+export COMPOSE_PROJECT_NAME="rails-api-test-$(basename "$WORK_DIR" | tr '[:upper:].' '[:lower:]-')"
+cat > "$FA_DIR/docker-compose.override.yml" <<'YAML'
+services:
+  db:
+    container_name: !reset null
+    ports: !reset []
+  fusionauth:
+    container_name: !reset null
+    ports: !reset []
+YAML
+(cd "$FA_DIR" && docker compose pull && docker compose up -d)
+FA_CONTAINER="$(cd "$FA_DIR" && docker compose ps -q fusionauth)"
 
-echo "Validating docker compose config..."
-cd "$PROJECT_DIR"
-docker compose -f docker-compose.yml config > /dev/null
+BROWSER_CONTAINER="$(docker run -d --network "container:$FA_CONTAINER" \
+  -v "$SCRIPT_DIR:/tests:ro" -w /tests -e NODE_PATH=/opt/quickstart-test/lib/node_modules \
+  mcr.microsoft.com/playwright:v1.63.0-noble sleep infinity)"
+docker exec "$BROWSER_CONTAINER" npm install -g --prefix /opt/quickstart-test @playwright/test@1.63.0
 
-echo "Installing gems for complete-application..."
-docker run --rm -v "$PROJECT_DIR/complete-application:/app" -w /app ruby:3.4.10 sh -c "bundle install --quiet"
-
-echo "Syntax-checking complete-application Ruby files..."
-docker run --rm -v "$PROJECT_DIR/complete-application:/app" -w /app ruby:3.4.10 sh -c \
-  "find app config -name '*.rb' -print0 | xargs -0 -n1 ruby -c"
-
-echo "Pulling latest FusionAuth image..."
-docker compose pull
-
-echo "Starting FusionAuth..."
-docker compose up -d
-
-echo "Starting Rails API app..."
-rm -f "$PROJECT_DIR/complete-application/tmp/pids/server.pid"
-docker run --network host --name rails-api --rm \
-  -e FUSIONAUTH_LOCATION=http://localhost:9011 \
-  -e CLIENT_ID=e9fdb985-9173-4e01-9d73-ac2d60d1dc8e \
-  -v "$PROJECT_DIR/complete-application":/app -w /app ruby:3.4.10 sh -c \
-  "bundle install --quiet && bundle exec rails s -p 4001 -b 0.0.0.0" &
-until docker inspect rails-api > /dev/null 2>&1; do
-  sleep 1
+# Build the API with the guide's commands, in a container that shares FusionAuth's network.
+RUBY_CONTAINER="$(docker run -d --network "container:$FA_CONTAINER" \
+  -v "$WORK_DIR:/work" -v "$PROJECT_DIR/complete-application:/src:ro" -w /work "$RUBY_IMAGE" sleep infinity)"
+docker exec "$RUBY_CONTAINER" gem install rails -v 8.1.4.1
+docker exec "$RUBY_CONTAINER" rails new api --api --minimal --skip-active-record
+docker exec -w /work/api "$RUBY_CONTAINER" bundle add jwt --version 3.3.2
+for file in app/controllers/concerns/security.rb app/controllers/posts_controller.rb config/routes.rb; do
+  docker exec "$RUBY_CONTAINER" cp "/src/$file" "/work/api/$file"
 done
-docker logs -f rails-api &
-LOGS_PID=$!
+docker exec -d -w /work/api "$RUBY_CONTAINER" bin/rails server
 
-# Checks for the rendered login page rather than just an open port, so the test
-# does not start before Kickstart has finished configuring FusionAuth.
-fusionauth_ready() {
-  curl -sfL http://localhost:9011/admin/ 2>/dev/null | grep "<title>Login" > /dev/null
-}
+# The admin login page only appears once Kickstart has finished.
+docker exec "$BROWSER_CONTAINER" timeout 480 bash -c \
+  'until curl -fsSL http://localhost:9011/admin/ 2>/dev/null | grep -q "<title>Login"; do sleep 3; done'
+docker exec "$BROWSER_CONTAINER" timeout 180 bash -c \
+  'until [ "$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/read)" = 401 ]; do sleep 2; done'
 
-# The API is protected, so an unauthenticated request returning 401 is what
-# tells us it is up and enforcing authentication.
-rails_ready() {
-  [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:4001/panic 2>/dev/null)" = "401" ]
-}
-
-echo "Waiting for FusionAuth to be ready..."
-wait_for "FusionAuth" fusionauth_ready
-
-echo "Waiting for Rails API app to be ready..."
-wait_for "Rails API app" rails_ready
-
-echo "Running login/authorization tests..."
-"$SCRIPT_DIR/login-test.sh"
-TEST_EXIT_CODE=$?
-
-kill $LOGS_PID 2>/dev/null || true
-
-exit $TEST_EXIT_CODE
+docker exec "$BROWSER_CONTAINER" /opt/quickstart-test/bin/playwright test integration.spec.js --output=/tmp/test-results
