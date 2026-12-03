@@ -1,0 +1,149 @@
+---
+title: Users
+description: Learn about users, the people who log into your applications.
+tags: fusionauth users, user management, user data, user profile, user attributes, identity, user segmentation, monthly active users
+order: 3
+sectionIndex: true
+relatedPinFirst: concepts/types/users/user-form, concepts/types/users/manage-user
+---
+import LoginEvents from 'src/content/docs/_shared/_login_events.mdx';
+import DataFieldDataTypeChanges from 'src/content/docs/_shared/_data-field-data-type-changes.mdx';
+import CrossTenantUserAccess from 'src/content/docs/concepts/_cross-tenant-access.mdx';
+import UserSegmentTable from 'src/content/docs/concepts/_user-segment-table.mdx';
+import { YouTube } from '@astro-community/astro-embed-youtube';
+
+A User in FusionAuth represents a person who logs into your applications, such as a customer or an employee. Most FusionAuth features act on Users, so the way FusionAuth models a User shapes how you build your integration.
+
+For the fields on the Admin UI form that adds and edits a User, see [User Form](/docs/concepts/types/users/user-form). For the tabs that show a User's registrations, sessions, and other details, see [Manage User Page](/docs/concepts/types/users/manage-user).
+
+The following video covers some aspects of Users:
+
+<YouTube id="Dcdp-dGFwpI" />
+
+## Core Concepts Relationships
+
+A User belongs to one Tenant. A Registration links the User to an Application and holds the User's Roles in that Application. A User can also be a member of Groups. For the full model, see [Core Types](/docs/concepts/types).
+
+```mermaid title="A User belongs to a Tenant, registers with Applications, and joins Groups."
+flowchart LR
+    User -->|Belongs to| Tenant
+    User -->|"Registration (holds Roles)"| Application
+    User -->|Member of| Group
+```
+
+## User Scope
+
+A User belongs to one Tenant. A User with the same email address or username in two Tenants is two separate Users. The two Users can have different passwords, Identity Provider links, and profile attributes. To find Users across Tenants, use the [User Search API](/docs/apis/users/search).
+
+For an example of separate Users in separate Tenants, and for ways to give administrators access across Tenants, see [Tenants](#tenants).
+
+## What Makes a User Active
+
+FusionAuth reports the number of daily and [[monthly active users]]. Any of the following events makes a User active during a time period:
+
+* FusionAuth creates the User.
+* The User logs in.
+* Your code calls the [Login Ping API](/docs/apis/login/update-instant).
+* The User refreshes a JWT with a refresh token.
+* FusionAuth registers the User for an Application.
+* FusionAuth provisions the User with [[SCIM]].
+* The User logs in with SSO. SSO calls the Login Ping API.
+
+<Aside type="note">
+The following scenarios don't count toward monthly active users (MAU):
+* Users imported with the [User Import API](/docs/apis/users/import).
+* Users whose profile data changes through the [User Update API](/docs/apis/users/update).
+* Identities created with the [Start Identity Verification API](/docs/apis/identity-verify#start-identity-verification) and an **existingUserStrategy** of `mustNotExist`, until the identity is verified and used to create a User.
+</Aside>
+
+FusionAuth supports many ways to log in. Each of the following triggers a login event:
+
+<LoginEvents />
+
+## User Search
+
+You can search for Users with the [User Search API](/docs/apis/users/search), or in the Admin UI under <Breadcrumb>Users</Breadcrumb>. FusionAuth searches with the [[Search Engine::search engine]] that you configure. The database search engine matches simple terms in a few fields. The Elasticsearch search engine, with OpenSearch or Elasticsearch, supports full queries on any indexed field, including custom **`user.data`** fields. For a comparison of the engines, see [Search Engines](/docs/users/search).
+
+## Segmenting Users
+
+FusionAuth offers several ways to segment or separate your Users. Each option has tradeoffs. The following table lists the strengths and challenges of each option:
+
+<UserSegmentTable showLinks="true" />
+
+### Tenants
+
+Each FusionAuth Tenant is a logical grouping of Users, configuration, and Applications. Users belong to one Tenant. A User with the same email address or username in two Tenants is two separate accounts. The two accounts can have different passwords, Identity Provider links, and profile attributes. You can search for Users across Tenants with the [User Search API](/docs/apis/users/search).
+
+For example, a private-labeled SaaS application for todos and tasks can run one instance per customer. A user can sign up for two or more instances and never learn that the instances share an identity store. The address `richard@piedpiper.com` can sign up for the Pied Piper Todo application and the Hooli Todo application with different passwords and different MFA methods.
+
+<CrossTenantUserAccess />
+
+For more information, see [Tenants](/docs/concepts/types/tenants).
+
+### Applications and Registrations
+
+An Application in FusionAuth is anything a user can log in to, such as a mobile app, a web app, or an API. Applications belong to a Tenant. A Registration associates a User with an Application. Each Registration can also hold one or more Roles.
+
+For example, a company runs a forum, a todo application, and an accounting application. The company has the users Richard, Monica, and Jared. You can give Richard access to all three Applications, Monica access to the forum and the todo application, and Jared access to the accounting application.
+
+To stop an unregistered User from using an Application, [check the claims in the token](/docs/concepts/authentication-authorization). For logins through OAuth, you can also enable **Require registration to complete OAuth authorization** on the Application. That setting doesn't apply to the device grant or the password grant.
+
+An Application can also have Identity Providers, such as Google or an OIDC provider. When you enable an Identity Provider for an Application, Users can log in to the Application with the Identity Provider.
+
+Every User object contains an array of Registrations. You can search for all Users with a given Registration.
+
+For more information, see [Applications](/docs/concepts/types/applications).
+
+### Groups
+
+A Group collects Users in one Tenant. A Group can hold Application Roles. When a User has a Registration for an Application and a membership in a Group, the User receives the Group's Roles for that Application at login.
+
+Group membership is boolean. A User is either in a Group or out of the Group.
+
+For example, a forum can have a moderators Group. The forum application can read the Group memberships of any User. When the User belongs to the moderators Group, the forum shows a flag button.
+
+Every User object contains an array of Group memberships. You can search for all Users with a given Group membership. The User object doesn't include Group names, so you must call the FusionAuth APIs to get the names of a User's Groups.
+
+For more information, see [Groups](/docs/concepts/types/groups).
+
+### Entities and Grants
+
+Entities and Grants model fine-grained permissions. An Entity represents a thing. A Grant gives a User or an Entity permissions on another Entity. Each Entity Type defines the permissions available on the Entity. Entities fit well when Users need access to assets that you can't model as Applications.
+
+For example, GitHub organizations fit the Entity model. A user can belong to zero or more GitHub organizations, with a different access level in each organization. The user logs in to GitHub, not to a GitHub organization. A user can be an admin in one organization and have read-only access in another. To model GitHub organizations, represent each organization as an Entity in FusionAuth. Then grant each user permissions on the organizations the user belongs to.
+
+Applications that use Entities often show an interstitial page after login. FusionAuth doesn't provide the page, so you build the page yourself. The page lists the Entities the User has Grants for. The User selects an Entity and then works within the permissions granted on that Entity.
+
+You can search for all Users with a Grant on a given Entity. You can also search for all Entities on which a User has a Grant. To search for the Grants of a User, you must use the FusionAuth APIs. Users can't log in to an Entity, so Entities have no relationship with external Identity Providers.
+
+For more information, see [Entities and Grants](/docs/concepts/types/entity-management).
+
+#### Entities Compared to Applications
+
+Entities, Grants, and permissions work like Applications, Registrations, and Roles, but you can't log in to an Entity.
+
+Entities also help when you have two or more Applications and want to control access along a different axis, while Users still hold different Roles.
+
+For example, a retail chain has a point of sale application and a scheduling application. The chain has ten stores. Employees log in to both applications, but each employee should only access the stores where the employee works. Employees also move between stores to cover a shift or after a transfer, so Tenants can't model the stores.
+
+To solve the problem, model the point of sale and scheduling applications as Applications. Model each store as an Entity. After a User logs in to an Application, show the User the stores the User can access.
+
+Entities also give Users different access levels in different stores. The scheduling software can query the FusionAuth API or read the token. The software can then let Richard use the scheduling application as a manager for store A and as an employee for store B.
+
+With Applications alone, you'd need twenty Applications in FusionAuth, two for each store. Keeping twenty configurations in sync is hard. Each new application or store multiplies the number of Applications.
+
+### The user.data Field
+
+You can store arbitrary JSON in the **`user.data`** field. Write to **`user.data`** with the [User API](/docs/apis/users), in the Admin UI with [custom admin forms](/docs/users/admin-forms), or let users write to the field with [self-service account management](/docs/users/account-management). A [JWT Populate Lambda](/docs/lambdas/tokens/jwt-populate) can read **`user.data`** and add the values to the tokens that FusionAuth issues during authentication. The downstream application can then read the tokens and decide access.
+
+As a variant, [Lambda HTTP Connect](/docs/lambdas/lambda-remote-api-calls) can pass a User Id to an external service during authentication and retrieve user attributes. Lambda HTTP Connect avoids syncing data, but adds latency to each authentication. The latency depends on the response time of the external API.
+
+The **`user.data`** approach works well when FusionAuth handles authentication and your application keeps all segmentation logic.
+
+For example, your application makes authorization decisions based on the profile attributes `org_id` and `org_type`. Store the attributes in **`user.data`**. At authentication time, a JWT Populate Lambda adds the attributes to the token. Your client presents the token to your application. Your application reads `org_id` and `org_type` from the token and makes the authorization decision.
+
+For more information, see [Searching User Data](/docs/users/search/user-search-with-elasticsearch) and the [JWT Populate Lambda](/docs/lambdas/tokens/jwt-populate).
+
+#### The user.data Schema
+
+<DataFieldDataTypeChanges />

@@ -1,0 +1,277 @@
+---
+title: Multi-tenancy
+description: Learn how to run multiple tenants in a single FusionAuth instance.
+tags: multi-tenancy, tenant configuration, fusionauth tenants, logical separation, saas, multi-tenant setup
+relatedPinFirst: concepts/patterns/multi-tenant/tutorial, concepts/types/tenants
+sectionIndex: true
+---
+import MultiTenantLimitations from 'src/content/docs/concepts/_multi-tenant-limitations.mdx';
+
+Tenants separate users, Applications, and other objects logically inside one FusionAuth instance. This page explains when to use more than one Tenant and how the parts of a multi-tenant application fit together. To build a working multi-tenant application, see the [Multi-Tenant Tutorial](/docs/concepts/patterns/multi-tenant/tutorial).
+
+## Why Use Multi-Tenancy
+
+The following situations call for a multi-tenant FusionAuth instance:
+
+* You want logical separation of configuration. You manage one FusionAuth instance, and FusionAuth keeps users, Applications, API keys, and other configurable objects apart.
+* You build an application that you offer as a service, often called SaaS (Software as a Service). Model each customer as a Tenant in FusionAuth.
+* You manage several deployment environments. For example, one FusionAuth instance can run integration, user acceptance, and developer environments. Don't run production in the same instance as other environments.
+* You manage developer environments. Give each developer a Tenant on a shared development server. Each developer can then add, remove, and modify configuration with little effect on other developers.
+* Each client needs custom Tenant-level settings, such as password rules, the JWT issuer, or webhook transaction levels.
+
+For how Tenants work and what each Tenant setting does, see [Tenants](/docs/concepts/types/tenants).
+
+## Levels of Isolation
+
+Tenants in FusionAuth can have physical or logical isolation.
+
+With physical isolation, each tenant gets a separate web server, database, and other components, including FusionAuth. Every tenant runs the same codebase, or different versions of the codebase. The codebase doesn't have to support multiple tenants.
+
+Physical isolation has the following strengths:
+
+* Each tenant can live in a different geography, which compliance or data sovereignty rules might require.
+* Downtime for one tenant doesn't affect other tenants.
+* User data from different tenants can't mix.
+* Clients can run different versions of your software and manage their own updates.
+
+Physical isolation has the following downsides:
+
+* Deployment is harder, because you ship artifacts to N different servers.
+* Cost is higher, because servers scale linearly with tenants.
+* Rollup reporting and other cross-tenant operations become a series of network calls.
+
+Logical isolation is far more common. With logical isolation, one web server sends traffic to different tenants based on the hostname or another attribute, and every tenant shares one database. You typically have a `tenant` table and a `tenant_id` foreign key in almost every other table. Your codebase knows about these attributes and supports multi-tenancy by design.
+
+Logical isolation has the following benefits:
+
+* Operations are simpler. You manage one application, even though the application looks like many different applications to users.
+* Cost is usually lower. Even when you need a bigger server for many tenants, costs don't scale linearly with the number of tenants.
+* Cross-tenant operations such as reporting are a database query instead of network requests.
+
+Logical isolation has the following issues:
+
+* Tenants on different versions are harder to support. You can use feature flags or other custom code. For an example, see how [Stripe versions its APIs](https://stripe.com/blog/api-versioning).
+* Traffic from one tenant can affect other tenants. This issue is the noisy neighbor problem.
+* Hosting data in different geographies is complex or impossible.
+
+This page covers logical isolation of tenants. When you need physical isolation with FusionAuth, run separate FusionAuth instances. For more information, see [Multi-Tenant vs. Single-Tenant IDaaS Solutions](/articles/identity-basics/multi-tenancy-vs-single-tenant-idaas-solutions).
+
+## The PiedPiper Video Chat Application
+
+The rest of this page uses an example: a Pied Piper Video Chat SaaS application, or PPVC.
+
+PPVC works like Slack in how users sign up and how hostnames identify tenants. PPVC also has a superior video experience, with patented middle-out compression. PPVC supports many separate groups of users. A user who signs up to create a tenant picks a hostname and a display background color. Other users then log in to that tenant.
+
+A company can sign up for `foo.slack.com` and share the workspace with the company. In the same way, a company can sign up for `foo.piedpipervideochat.com` and share video chat with colleagues. When someone from Hooli signs up, Hooli can set up `hooli.piedpipervideochat.com`. Slack routes each request based on the hostname part of the URL, such as `your-company` in `your-company.slack.com`. The hostname also gives each customer a unique URL. PPVC uses hostnames in the same way.
+
+<Aside type="note">
+The word application has several meanings in a multi-tenant system. This page uses the following terms:
+
+* The PPVC application is the whole product, the combination of all the functionality that supports video chat.
+* The web application, or the web application codebase, is the code and datastore that implement the features, written in some programming language.
+* The control plane application is where customers sign up for PPVC. The data plane applications are where the users of each customer go to chat. The applications have separate users and functionality, and can live in the same codebase or in separate codebases. The terms come from [network routing](https://en.wikipedia.org/wiki/Control_plane).
+* The FusionAuth Application configuration, or the FusionAuth Application object, is the configuration that FusionAuth stores and that you manage with the Admin UI or the API. The configuration includes OAuth and registration settings.
+</Aside>
+
+## Common Components of a Multi-Tenant Setup
+
+A control plane application manages user and tenant creation. The control plane application can also handle billing and general account management. In Slack, the control plane application is where you sign up for Slack itself.
+
+Users video chat through one of the data plane applications. In Slack, a data plane application is `foo.slack.com`.
+
+A multi-tenant SaaS application has the following common components:
+
+* The control plane application, where users create and manage tenants.
+* The data plane applications, where users log in and video chat.
+* FusionAuth Tenant and Application configurations, which control how users log in and register.
+* A component that determines the tenant from the hostname.
+* Code that sets up each tenant.
+* The tenant object, which holds tenant-specific data.
+
+### The Control Plane Application
+
+A multi-tenant SaaS product needs a way to manage tenants. PPVC needs a web or mobile application where users sign up for Pied Piper Video Chat for their company. Users might also set up the hostname, customize the look and feel, and set up billing. PPVC must charge a per-user, per-month fee, after all, or Pied Piper can't afford a car with doors that open upward.
+
+The control plane application doesn't offer video chat between users. The control plane application is a tenant management portal.
+
+PPVC likely delivers the control plane application over the web. The implementation details don't matter for the multi-tenancy concepts on this page.
+
+### The Data Plane Applications
+
+Data plane applications offer functionality to the users of PPVC customers. Hooli employees log in to `hooli.piedpipervideochat.com` to chat with each other, and Raviga employees do the same at `raviga.piedpipervideochat.com`. Within each data plane application, users can have roles, language preferences, and other profile information.
+
+The data plane applications don't manage tenants. The users of a data plane application might have little or no overlap with the users of the control plane application.
+
+PPVC likely delivers the data plane application over the web with HTML. A mobile application could also call an API, if that design fits the business better. The implementation details don't matter for this page.
+
+### FusionAuth Tenants and Applications
+
+Each control plane and data plane application needs matching FusionAuth configuration objects. The control plane application has a FusionAuth Tenant that stores the users of the control plane application. The control plane application also has a FusionAuth Application, which holds Application settings such as whether a user can self-register. Each data plane application also has a FusionAuth Tenant and a FusionAuth Application.
+
+You can create the FusionAuth objects for the PPVC control plane application by hand. When a customer signs up and creates a PPVC workspace, PPVC creates a data plane FusionAuth Tenant. The workspace is the PPVC equivalent of `foo.slack.com` in Slack.
+
+When an employee at Raviga signs up for PPVC, PPVC creates a FusionAuth Tenant for Raviga, with a FusionAuth Application inside the Tenant. The Raviga FusionAuth Tenant stores every user of the Raviga PPVC application.
+
+Instead of an Application in each data plane Tenant, you can create one [universal Application](/docs/concepts/types/universal-applications). Every Tenant can use a universal Application, and each request names the Tenant.
+
+Store the mapping between each data plane application and the matching FusionAuth Tenant and Application. In this example, each data plane application has a hostname, a background color, and FusionAuth configuration values. Store this metadata in the application database. For the fields to store, see [The Tenant Object](#the-tenant-object).
+
+### Data Plane Application Tenant Determination
+
+The data plane application must tell tenants apart. When the codebase runs at `piedpipervideochat.com`, you can send each incoming request to the right tenant in the following ways:
+
+* The hostname: `hooli.piedpipervideochat.com` points to the Hooli data plane application. Slack works this way.
+* User self-identification: The user enters an identifier for the tenant in a separate field. AWS works this way.
+* User choice: The user logs in and sees a list of data plane applications to choose from. Show this list outside the data plane applications, such as in the control plane application.
+* User or request attributes: An attribute of the client or the incoming request names the tenant. For example, a system might read network information to pick the data plane application.
+
+Slack uses the hostname approach:
+
+![The hostname approach used by Slack.](/img/docs/extend/examples/slack-hostname-based-selection.png)
+
+AWS uses the user self-identification approach:
+
+![The user self-identification approach used by AWS.](/img/docs/extend/examples/aws-user-code-based-selection.png)
+
+A distinct hostname is the easiest way to tell tenants apart. Users remember a hostname. Hostnames work well with internet standards such as cookies, and hostnames scale well. PPVC uses hostnames.
+
+### Tenant Setup
+
+When a user signs up in the control plane application, the user picks a hostname. The following setup happens behind the scenes:
+
+* Set up the hostname. When someone signs up with the `hooli` hostname, `hooli.piedpipervideochat.com` must point to the web application. Use DNS wildcarding or update DNS records automatically.
+* Create and configure the FusionAuth Tenant and FusionAuth Application. These objects let the new data plane application log users in and handle other login tasks.
+* Create any FusionAuth Roles the tenant needs, such as an `admin` Role.
+* Customize the Theme of the FusionAuth [[hosted login pages]] with custom colors and logos.
+* Optionally, create an initial user in the data plane application.
+* Store any metadata of the data plane application that the end user can't change.
+
+The new tenant can't use the data plane application until this configuration exists, so run the configuration at signup. You can run other, optional configuration asynchronously.
+
+### The Tenant Object
+
+Store metadata about each tenant in a table in the control plane application database. The metadata does the following:
+
+* Lets your users customize their data plane application without your help.
+* Configures the data plane application to deliver the right functionality. For example, the `hooli` tenant might have a premium plan with ten chat rooms, and the `raviga` tenant might have a basic plan with fewer rooms.
+* Supports reporting as your business grows.
+
+When you build multi-tenancy with FusionAuth, the tenant object might need the following attributes:
+
+* The owning user, which is the user who created the tenant. Depending on your business model, users and tenants can have a one-to-one or one-to-many mapping in the control plane datastore.
+* The hostname that users of an organization visit to reach their data plane application, such as `hooli.piedpipervideochat.com`. When you always append the same domain name, store only `hooli`.
+* The FusionAuth Tenant Id of the Tenant created during setup.
+* The FusionAuth Client Id and Client Secret, which let you build links for users to log in to the data plane application and use other OAuth functionality.
+* Customization attributes, such as a logo or a background color for the hosted login pages.
+* Internal attributes, such as the plan level.
+* A Tenant-scoped FusionAuth API key and the API key Id. The control plane application uses the API key to change FusionAuth configuration. You can also show the API key to the administrators of the data plane application. The administrators can then automate tasks for their users in FusionAuth, such as a script that pulls a list of users.
+
+## Registration and Login Flows
+
+PPVC lets users self-register for the control plane application and sets up a matching tenant automatically. The following diagram shows the registration flow:
+
+```mermaid title="Registration process for the control plane application."
+sequenceDiagram
+
+participant Browser
+participant pp as Pied Piper Video Chat
+participant f as FusionAuth
+
+Browser ->> pp : Registers
+Browser ->> pp : Submit tenant creation form
+pp ->> pp : Creates tenant object
+pp ->> f : Creates needed configuration
+pp ->> f : Create optional configuration
+pp -->> Browser : Tenant configuration details
+```
+
+After a user registers in the control plane application, the user can log in and view the details of the tenant:
+
+![The control plane application interface.](/img/docs/extend/examples/control-plane-view.png)
+
+The following diagram shows the login flow for a data plane application. The login happens after a user registers in the control plane application and PPVC creates and configures a tenant. The flow is a typical [[Authorization Code grant]], plus a lookup of the tenant OAuth configuration (the Client Id and Client Secret) by hostname.
+
+```mermaid title="Login process for the data plane application."
+sequenceDiagram
+
+participant Browser
+participant pp as Pied Piper Video Chat
+participant f as FusionAuth
+
+Browser ->> pp : Request raviga.ppvc.com
+pp ->> pp : Looks up tenant from hostname
+pp -->> Browser : Sends user to tenant specific login url
+Browser ->> f : Authenticates
+f -->> Browser : Sends the authorization code
+Browser ->> pp : Authorization code to the redirect URL
+pp ->> f : Presents code for token
+f -->> pp : Sends token
+pp -->> Browser : Displays chat page
+Browser ->> pp : Begins chatting
+```
+
+The users of each data plane application can register or log in and see the chat window, or at least a placeholder for the chat functionality:
+
+![The data plane application interface.](/img/docs/extend/examples/data-plane-logged-in-view.png)
+
+Each data plane application has a matching FusionAuth Tenant. Users in different Tenants can have the same email address. In the following screenshot, the `jian@fusionauth.io` user exists in the [[default tenant]] and in the `ppvctest2` Tenant:
+
+<Screenshot id="multi-tenant-users" url="/admin/user/" width={1600} alt="The user list in the FusionAuth Admin UI.">
+  <Highlight selector="[data-hl='tenant-column']" />
+</Screenshot>
+
+## API Calls
+
+When you don't use a Tenant-scoped API key, provide a Tenant Id when you call the FusionAuth API. FusionAuth can sometimes infer the Tenant from another identifier, such as an Application Id. In other cases, such as when you create a user, FusionAuth can't infer the Tenant. Send the Tenant Id on every call for consistency.
+
+The API documentation marks the requests that use the `X-FusionAuth-TenantId` header.
+
+## Additional Considerations
+
+A multi-tenant setup gives you a foundation. Your users can create their own data plane applications, and the users of your users can log in with FusionAuth. You still need to build features, such as the video chat itself. Consider the following topics as well.
+
+### Control Plane Codebase Vs Data Plane Codebase
+
+The control plane and data plane applications differ in concept, but they don't need separate codebases. You can build both in the same web application, as the example application does.
+
+A single web application makes sense at first. The two applications share database tables, and one web application is easier to run than two separate web or mobile applications. Both applications use `tenant` data. The control plane application writes the data, and the data plane application reads the data. When you build separate web applications, share a database or sync the data some other way.
+
+When one web application serves both the control plane and the data planes, limit access to functionality based on whether the host points to the control plane or to a data plane application.
+
+As you grow, you might split the two applications. The applications will likely have different SLAs, different features, and different release cycles. For a first implementation, a single deployment artifact is simpler.
+
+### Framework Specific User Objects
+
+Many web frameworks require a local user record. The framework uses the record for permission checks or for relations with other objects.
+
+A framework might also require a unique email address. FusionAuth Tenants are separate user spaces, so one person can sign up for `hooli.piedpipervideochat.com` and `raviga.piedpipervideochat.com` with the same `richard@fusionauth.io` email address.
+
+To handle the conflict, use one of the following values for the local email address:
+
+* A compound value of the email address and the Tenant Id.
+* The FusionAuth user Id prepended to the email address. The result is unique, because the user Id is a UUID.
+* Any other unique string.
+
+In each case, search FusionAuth when you need the real email address of the user.
+
+Also add a field to the local user object that holds the FusionAuth user Id. In FusionAuth, add a **`data.applicationUserId`** field that holds the Id of the local user object. The two fields map between the local user and the FusionAuth user.
+
+### User Hostname Choice
+
+When users pick their hostnames, have a process for handling collisions.
+
+Also have a manual process for squatting. For example, someone might sign up with the hostname `piedpiper`. Only the company that built PPVC should own `piedpiper.piedpipervideochat.com`.
+
+### Object Scope
+
+FusionAuth objects are scoped to or attached to a Tenant or an Application, or are global. Scope decides which objects each Tenant has to create for itself and which objects Tenants can share. For the categories and the objects in each category, see [Scoped and Attached Objects](/docs/concepts/types/tenants#scoped-and-attached-objects).
+
+## Example Applications
+
+You can download, review, and run a [multi-tenant application](https://github.com/FusionAuth/fusionauth-example-symfony-multitenant) modeled on PPVC. The application uses PHP and the Symfony framework, and doesn't include video chat. The [Multi-Tenant Tutorial](/docs/concepts/patterns/multi-tenant/tutorial) walks through the code.
+
+For a simpler multi-tenant application, see the [Node.js multi-tenant example](https://github.com/FusionAuth/fusionauth-example-node-multi-tenant).
+
+## Limits
+
+<MultiTenantLimitations />

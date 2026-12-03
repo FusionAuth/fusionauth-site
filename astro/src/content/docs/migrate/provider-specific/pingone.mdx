@@ -8,13 +8,7 @@ import AdditionalSupport from 'src/content/docs/migrate/provider-specific/_addit
 import CreateApiKeySocial from 'src/content/docs/migrate/provider-specific/_create-api-key-social.mdx';
 import CreateTestApplication from 'src/content/docs/migrate/provider-specific/_create-test-application.mdx';
 import CreateTestTenant from 'src/content/docs/migrate/provider-specific/_create-test-tenant.mdx';
-import FinalDestination from 'src/content/docs/migrate/provider-specific/_final-destination.mdx';
 import GetScript from 'src/content/docs/migrate/provider-specific/_get-script.mdx';
-import MappingUserAttributes from 'src/content/docs/migrate/provider-specific/_mapping-user-attributes.mdx';
-import OtherEntitiesIntro from 'src/content/docs/migrate/provider-specific/_other-entities-intro.mdx';
-import SetUpFusionauth from 'src/content/docs/migrate/provider-specific/_set-up-fusionauth.mdx';
-import SlowMigrationTimeline from 'src/content/docs/migrate/provider-specific/_slow-migration-timeline.mdx';
-import SocialLoginMigration from 'src/content/docs/migrate/provider-specific/_social-login-migration.mdx';
 import SocialLoginNote from 'src/content/docs/migrate/provider-specific/_social-login-note.mdx';
 import WhatNext from 'src/content/docs/migrate/provider-specific/_what-next.mdx';
 
@@ -22,270 +16,197 @@ export const migration_source_name = 'Ping Identity';
 export const migration_source_dir = 'pingidentity';
 export const script_supports_social_logins = true;
 
-This document will help you migrate your users from Ping Identity to FusionAuth.
-
-There are a number of different ways applications can be integrated with Ping Identity, and it would be difficult to cover them all. This guide focuses on migrating user data, including profile data and passwords. However, Ping Identity does not allow for password hash export. Therefore, you must perform a slow migration if you don't want to force users to reset their passwords.
-
-Alternatively, you can do a bulk migration and force everyone to reset their passwords. This option is discussed below, but the primary focus of this guide is enabling you to migrate your users from Ping Identity without requiring any password resets.
+This guide moves your users and their profile data from Ping Identity to FusionAuth. Ping Identity doesn't export password hashes. To keep each user's password, run a slow migration, which moves each user at the user's first login. When password resets are acceptable, run a bulk migration, which moves every user at once.
 
 ## Prerequisites
 
-This guide assumes you already have FusionAuth installed. If not, please [view our installation guides](/docs/get-started/install) and install FusionAuth before you begin. For more general migration information, please view the [general migration guide](/docs/migrate).
+* Install FusionAuth. For more information, see [Install FusionAuth](/docs/get-started/install).
+* For a slow migration, get a license for the Starter plan or higher. Slow migrations use [Connectors](/docs/users/provision/connectors), a paid feature.
+* Install Python 3 for the sample authentication API and export script.
+* Install Ruby for the import script.
 
 ## Planning Considerations
 
+Plan the migration before you move any users. For the general planning steps, see [Plan a Migration](/docs/migrate/plan-a-migration). The following sections cover what differs for Ping Identity.
+
 ### Slow Migration Or Bulk Migration
 
-To preserve your users' passwords, you need to perform a slow migration. Users log in to FusionAuth with their Ping Identity credentials, and FusionAuth transparently migrates their data. Slow migrations in FusionAuth use [Connectors](/docs/users/provision/connectors), a paid feature.
+A [slow migration](#slow-migration) keeps each user's password. Users log in to FusionAuth with their Ping Identity credentials, and FusionAuth moves each user through a Connector.
 
-If, on the other hand, resetting user passwords is acceptable, a [Bulk Migration](#bulk-migration) can work for you. Review that section for more details on the required steps. You may also perform a bulk migration after a slow migration has run for a while. Active users can be transparently migrated and infrequent users may not mind resetting their password.
+When password resets are acceptable, a [bulk migration](#bulk-migration) moves every user at once. You can also run a bulk migration after a slow migration has run for a while. The bulk migration then moves the users who haven't logged in.
 
-You can learn more about the types of migrations that FusionAuth supports [here](/docs/migrate/migration-types).
+For more information, see [Migration Types](/docs/migrate/migration-types).
 
 ### Mapping User Attributes
 
-<MappingUserAttributes migration_source_name={migration_source_name} />
+Map each Ping Identity user attribute to a field of the FusionAuth [User](/docs/apis/users). Ping Identity configures custom attributes at the directory level. Store custom attributes and other attributes without a FusionAuth field in **`user.data`**, which accepts any valid JSON value. For more information, see [Map User Data](/docs/migrate/plan-a-migration#map-user-data).
 
 ### One Tenant Or Many
 
-The [Ping Identity platform](https://docs.pingidentity.com/pingone/introduction_to_pingone/p1_introduction.html) uses an organization-based model to define tenant accounts and their related entities. The organization is the top-level identifier. It defines your entire enterprise within the platform.
+The [Ping Identity platform](https://docs.pingidentity.com/pingone/introduction_to_pingone/p1_introduction.html) uses an organization-based model. The organization is the top-level object and represents your whole enterprise.
 
-FusionAuth has the concept of [Tenants](/docs/concepts/types/tenants). Both FusionAuth Tenants and Ping Identity organizations include data about users, applications, and other configuration.
-
-Each tenant in FusionAuth is a distinct user space. You may choose to merge multiple Ping Identity organizations into one FusionAuth Tenant or keep them separate.
-
-Learn more about [FusionAuth Tenants](/docs/concepts/patterns/multi-tenant).
+A FusionAuth [[Tenant]] also holds users, applications, and other configuration. Each Tenant is a separate user space. You can merge several Ping Identity organizations into one FusionAuth Tenant, or create a Tenant for each organization. For more information, see [Multi-tenancy](/docs/concepts/patterns/multi-tenant).
 
 ### Identity Providers
 
-With Ping Identity, you can use the PingOne user directory or an [external identity provider (IdP)](https://docs.pingidentity.com/pingone/integrations/p1_external_idps.html). Using an external IdP allows linked users to authenticate using the credentials provided by the external IdP. An external IdP includes mapping PingOne user attributes to attributes from the IdP. With FusionAuth, these are also called [Identity Providers](/docs/authentication/identity-providers/).
-
-Review the supported FusionAuth [Identity Providers](/docs/authentication/identity-providers/) to ensure any you need are supported. At this time, while there is considerable overlap between the supported identity providers, there are a number of differences.
-
-If not supported explicitly, a provider may work with an OIDC or SAML connection. Otherwise, please open a [feature request](https://github.com/fusionauth/fusionauth-issues/).
-
-<Aside type="note">
-  Importing Ping Identity users stored in an external identity provider is more straightforward because you can use the Import API; you don't have to perform a slow migration. Many of the steps in [Bulk Migration](#bulk-migration) will apply.
-</Aside>
-
-To retrieve the user information, use the approach documented in the [Export User Data From Ping Identity](#export-user-data-from-ping-identity) section.
+Ping Identity authenticates users with the PingOne user directory or with an [external identity provider](https://docs.pingidentity.com/pingone/integrations/p1_external_idps.html). An external identity provider maps PingOne user attributes to the provider's attributes. FusionAuth calls these providers [Identity Providers](/docs/authentication/identity-providers).
 
 <SocialLoginNote migration_source_name={migration_source_name} script_supports_social_logins={script_supports_social_logins} />
 
-<SocialLoginMigration />
+Users who log in through an external identity provider authenticate with that provider. Import these users with the Import Users API instead of a slow migration. To export the users, see [Export Users From Ping Identity](#export-users-from-ping-identity). To link the imported users to FusionAuth Identity Providers, see [Users With Social Logins](/docs/migrate/bulk-migration#users-with-social-logins).
 
 ### Other Entities
 
-<OtherEntitiesIntro migration_source_name={migration_source_name} other_migrated_entities="app clients or password policies" />
+Migrate configuration other than users, such as applications and password policies, by hand or with a script. The following Ping Identity concepts map to FusionAuth features:
 
-* Ping Identity uses [DaVinci](https://docs.pingidentity.com/davinci/davinci_introduction.html), an orchestration platform that lets you create flows using connections and logical operators. These flows guide users through defined processes that can present customized pages, modify values, or perform other actions. In FusionAuth, [Applications](/docs/concepts/types/applications) are a similar construct, but users are associated with them through [Registrations](/docs/concepts/types/registrations).
-* Ping Identity uses [Flows in DaVinci](https://docs.pingidentity.com/davinci/flows/davinci_how_to_create_a_flow.html). A flow is a user journey, such as registration or authentication, built from a set of capabilities and logical operators. FusionAuth has a similar concept called [Lambdas](/docs/lambdas/). FusionAuth also has [webhooks](/docs/events/) fired at certain points in the user lifecycle; in certain configurations, they can also stop a particular authentication flow.
-* In Ping Identity a [role](https://docs.pingidentity.com/pingone/directory/p1_roles.html) is a collection of permissions that can be assigned to a user, application, or connection. FusionAuth has [roles](/docs/concepts/types/roles) that are configured on an application-by-application basis and made available in a token after successful authentication.
-* Ping Identity allows using [groups](https://docs.pingidentity.com/pingone/directory/p1_groups.html) to organize a collection of user identities to manage access to applications. FusionAuth also has [groups](/docs/concepts/types/groups).
-* Ping Identity makes use of [populations](https://docs.pingidentity.com/pingone/directory/p1_populations.html). A population defines a set of users and can help you make user management simple. In FusionAuth, you can manage a set of users via a [Tenant](/docs/concepts/types/tenants).
-* Ping Identity sends emails on your behalf, such as forgotten password notifications. FusionAuth also sends emails, and [the templates are customizable](/docs/email/).
-* Ping Identity supports [[Client Credentials grant]]. FusionAuth offers a constrained version of this using [Entity Management](/docs/concepts/types/entity-management); this is available in all paid plans.
-* Ping Identity allows for custom attributes, but they must be configured at the Directory level. In FusionAuth, as mentioned above, custom user attributes are stored on the **user.data** field and are dynamic, searchable, and unlimited in size. Any valid JSON value may be stored in this field.
-* Ping Identity supports multi-factor authentication (MFA). FusionAuth also [supports MFA](/docs/authentication/multi-factor-authentication), which may be enabled for a tenant and configured for a user at any time.
+* Ping Identity applications, such as the OIDC application in this guide, map to FusionAuth [Applications](/docs/concepts/types/applications). Ping Identity gives the users of an environment's directory access to the environment's applications by default, subject to roles. FusionAuth connects each user to an Application with a [Registration](/docs/concepts/types/registrations).
+* [DaVinci](https://docs.pingidentity.com/davinci/davinci_introduction.html) orchestrates [flows](https://docs.pingidentity.com/davinci/flows/davinci_how_to_create_a_flow.html), which guide users through journeys such as registration and authentication. FusionAuth customizes these journeys with [Lambdas](/docs/lambdas) and [webhooks](/docs/events). Some webhook configurations can stop an authentication flow.
+* A Ping Identity [role](https://docs.pingidentity.com/pingone/directory/p1_roles.html) collects permissions for a user, application, or connection. FusionAuth configures [roles](/docs/concepts/types/roles) for each Application, and puts a user's roles in the token after login.
+* Ping Identity [groups](https://docs.pingidentity.com/pingone/directory/p1_groups.html) organize users to manage access to applications. FusionAuth also has [Groups](/docs/concepts/types/groups).
+* A Ping Identity [population](https://docs.pingidentity.com/pingone/directory/p1_populations.html) defines a set of users. In FusionAuth, a [Tenant](/docs/concepts/types/tenants) manages a set of users.
+* Ping Identity sends emails, such as forgot password notifications. FusionAuth also sends emails from [customizable templates](/docs/email).
+* Ping Identity supports the [[Client Credentials grant]]. FusionAuth offers a constrained version of the grant with [Entity Management](/docs/concepts/types/entity-management), which requires the Starter plan or higher.
+* Ping Identity supports multi-factor authentication (MFA). FusionAuth also [supports MFA](/docs/authentication/multi-factor-authentication). You can enable MFA for a Tenant and configure MFA for a user at any time.
 
-<Aside type="note">
-  In FusionAuth, users are explicitly mapped to applications with a [Registration](/docs/concepts/types/registrations).
-  In Ping Identity:
-  * Users get assigned to a directory in the environment as part of an organization.
-  * These users then by default get access to the applications defined in this environment, but access might be dependent on certain roles.
-</Aside>
-
-#### Differences
-
-In addition to the different names for common functionality outlined above in [Other Entities](#other-entities), there are some fundamental differences between FusionAuth and Ping Identity. If your application relies on Ping Identity-specific functionality, please review this section carefully.
-
-* Ping Identity has certain [pricing limitations](https://www.pingidentity.com/en/company/contact-sales.html), like number of users. FusionAuth has no user limit. Instead, you are limited by the resources provided to a FusionAuth instance, such as memory, CPU, and database capacity.
-
-Once you've planned the migration of other entities, the next step is to set up FusionAuth to connect to Ping Identity to import users during login.
+Ping Identity [pricing](https://www.pingidentity.com/en/company/contact-sales.html) can limit the number of users. FusionAuth has no user limit. The resources of the FusionAuth instance, such as memory, CPU, and database capacity, set the limit instead.
 
 ### Login UI
 
-Ping Identity allows custom [branding and theming](https://docs.pingidentity.com/pingone/user_experience/p1_branding_themes.html) on the UI. Login pages are highly variable across Ping Identity instances. This is beyond the scope of this document.
+Ping Identity supports custom [branding and themes](https://docs.pingidentity.com/pingone/user_experience/p1_branding_themes.html). Login pages vary widely across Ping Identity instances, so this guide doesn't cover login page migration. In FusionAuth, you can theme the hosted login pages or build your own login pages. For more information, see [Login Options](/docs/concepts/integration-points#login-options).
 
-The FusionAuth login experience follows two paths: You can choose to build your own login pages or use the FusionAuth-hosted login pages. [Read more about these choices](/docs/concepts/integration-points#login-options).
+## Slow Migration
 
-## Importing Users
+Test the slow migration in a test environment before you deploy the configuration to production. The slow migration has the following steps:
 
-Because you are implementing a slow migration, it will take place over time. But you can set up a test environment to confirm it will work before deploying to production.
-
-Here are the steps you need to take to import the user data.
-
-1. Set up FusionAuth.
-2. Set up Ping Identity to export users.
-3. Configure endpoints.
-4. Set up authentication logic.
-5. Set up the connector.
-6. Log in as a test user.
-7. Verify the import.
-8. Migrate everything else.
+1. [Set up FusionAuth](#set-up-fusionauth).
+1. [Set up Ping Identity](#set-up-ping-identity).
+1. [Set up the authentication API](#set-up-the-authentication-api).
+1. [Set up the Connector](#set-up-the-connector).
+1. [Log in as a test user](#log-in-as-a-test-user).
+1. [Move to production](#move-to-production).
 
 ### Set Up FusionAuth
 
-<SetUpFusionauth />
+Create a test Tenant and a test Application for the migration.
 
-#### Create A Test Tenant
+#### Create a Test Tenant
 
 <CreateTestTenant migration_source_dir={migration_source_dir} migration_source_name={migration_source_name} />
 
-#### Create A Test Application
+#### Create a Test Application
 
 <CreateTestApplication migration_source_dir={migration_source_dir} migration_source_name={migration_source_name} />
 
-### Set Up Ping Identity To Export Users
+### Set Up Ping Identity
 
-There are two main components you need to set up to enable a slow migration from Ping Identity.
+FusionAuth sends each login to an API that you host. The API checks the credentials with Ping Identity and returns the user's profile from the PingOne API.
 
-- A publicly available API endpoint that can be called from a FusionAuth Connector.
-- A Ping Identity authentication "stub" to retrieve the user's details to be imported to FusionAuth.
+You can host the API on any service that FusionAuth can reach. Options include an [Azure Functions HTTP trigger](https://learn.microsoft.com/en-us/azure/azure-functions/functions-bindings-http-webhook-trigger?tabs=python-v2%2Cisolated-process%2Cnodejs-v4%2Cfunctionsv2), an [AWS Lambda function](https://docs.aws.amazon.com/lambda/latest/dg/welcome.html) behind [AWS API Gateway](https://aws.amazon.com/api-gateway/), and a local server that [ngrok](https://ngrok.com) makes public. This guide runs a Flask app locally and exposes the app with ngrok.
 
-#### Set Up An API Endpoint
+The API needs a worker application and an OIDC application in your Ping Identity environment. The worker application reads user profiles from the PingOne API. The OIDC application checks user credentials. To set up Ping Identity:
 
-You have a few options for setting up an API endpoint.
+<Steps>
 
-- Using Microsoft Azure, you can create an [HTTP trigger](https://learn.microsoft.com/en-us/azure/azure-functions/functions-bindings-http-webhook-trigger?tabs=python-v2%2Cisolated-process%2Cnodejs-v4%2Cfunctionsv2) on an Azure function app.
-- You can use an [API gateway](https://aws.amazon.com/api-gateway/) on AWS.
-- You can create a self-hosted endpoint locally and make it public using a service like [ngrok](https://ngrok.com/).
+1. Add the PingOne Authorize service to your environment. Navigate to <Breadcrumb>Overview -> Services</Breadcrumb>, click <Breadcrumb>+</Breadcrumb>, and click <Breadcrumb>+ Add</Breadcrumb> next to the PingOne Authorize service.
 
-This guide will show you how to create an ngrok endpoint that will use a Flask API to validate user credentials from FusionAuth login requests and retrieve the user's Ping Identity profile from the PingOne API.
+    ![The PingOne services page with the PingOne Authorize service.](/img/docs/lifecycle/migrate-users/provider-specific/pingidentity/authorise_service.png)
 
-<Aside type="note">
-  ngrok can be downloaded at https://ngrok.com. There are free and paid plans available. This guide uses a free plan.
+1. Create a [worker application](https://docs.pingidentity.com/pingone/authorization_using_pingone_authorize/p1az_adding_worker_app.html). Navigate to <Breadcrumb>Applications -> Applications</Breadcrumb> and click <Breadcrumb>+</Breadcrumb>. Set **Application Name**, select the `Worker` application type, and save the application.
 
-  Follow this [QuickStart to get ngrok up and running](https://ngrok.com/docs/start).
-</Aside>
+    ![The PingOne form for adding a worker application.](/img/docs/lifecycle/migrate-users/provider-specific/pingidentity/add_worker.png)
 
-When ngrok is installed, start it with this command.
+1. Enable the worker application with the toggle next to the application name, at the top right.
+1. Assign the worker application roles that can read your user data, such as the `Identity Data Admin` role for your environment.
 
-```shell-session
-ngrok http 5001
-```
+    ![The roles of the worker application in PingOne.](/img/docs/lifecycle/migrate-users/provider-specific/pingidentity/add_roles.png)
 
-Take note of the URL ngrok prints to your terminal, as you will need it later. It should look something like `https://random-ngrok-string.ngrok-free.app`.
+1. On the <Breadcrumb>Configuration</Breadcrumb> tab of the worker application, click <Breadcrumb>Get Access Token</Breadcrumb>. Record the access token.
 
-#### Set Up A Ping Identity Stub To Authenticate Users
+    ![The Configuration tab of the worker application with the Get Access Token button.](/img/docs/lifecycle/migrate-users/provider-specific/pingidentity/get_access_token.png)
 
-There are several ways you can set up a Ping Identity authentication stub.
+1. On the <Breadcrumb>Overview</Breadcrumb> tab of the worker application, record the **Environment ID**.
+1. Create an [OIDC application](https://docs.pingidentity.com/pingone/applications/p1_application_types.html). Navigate to <Breadcrumb>Applications -> Applications</Breadcrumb> and click <Breadcrumb>+</Breadcrumb>. Set **Application Name**, select the `OIDC Web App` application type, and save the application.
+1. Enable the OIDC application with the toggle next to the application name, at the top right.
+1. On the <Breadcrumb>Configuration</Breadcrumb> tab of the OIDC application, click the pencil icon and set the following values:
 
-- With Microsoft Azure, you can use a [Microsoft Azure function app](https://learn.microsoft.com/en-us/azure/azure-functions/functions-overview).
-- You can use an AWS [Lambda function](https://docs.aws.amazon.com/lambda/latest/dg/welcome.html).
-- You can create a Flask app that exposes an endpoint used with ngrok and configured as a Connector on FusionAuth.
+    * Set **Response Type** to `Code`.
+    * Set **Grant Type** to `Authorization Code`.
+    * Set **Redirect URIs** to `https://www.google.com`.
 
-This guide will show you how to use Flask and ngrok.
+    ![The configuration of the OIDC application in PingOne.](/img/docs/lifecycle/migrate-users/provider-specific/pingidentity/oidc_edit_config.png)
 
-The authentication stub accepts a login request from FusionAuth over TLS and performs an ROPC login request on Ping Identity, returning the relevant user data via the PingOne API.
+1. Save the configuration, and record the Client Id of the OIDC application.
 
-#### Add The PingOne Authorize Service To Your Environment
-
-To connect to the Ping Identity API, add the PingOne Authorize service to your environment and then create a [worker application](https://docs.pingidentity.com/pingone/authorization_using_pingone_authorize/p1az_adding_worker_app.html) in the environment. To add the PingOne Authorize service to your environment, go to <Breadcrumb>Overview -> Services</Breadcrumb> and click the <Breadcrumb>+</Breadcrumb> button. Click <Breadcrumb>+ Add</Breadcrumb> next to PingOne Authorize service to add the service.
-
-![Add PingOne Authorize service to environment.](/img/docs/lifecycle/migrate-users/provider-specific/pingidentity/authorise_service.png)
-
-#### Add A Worker Application For The PingOne Authorize Service
-
-After setting up the PingOne Authorize service in your environment, add a worker application to enable dynamic authorization of API actions for the service. Under <Breadcrumb>Applications -> Applications</Breadcrumb> click the <Breadcrumb>+</Breadcrumb> button to create a new application. Set the **Application Name** and select the `Worker` application type. Save the application.
-
-![Add worker application to environment.](/img/docs/lifecycle/migrate-users/provider-specific/pingidentity/add_worker.png)
-
-After saving, enable the application by clicking the toggle button (top right) next to the application name. Give the worker application sufficient permissions to access your user data by assigning the necessary roles, for example, the "Identity Data Admin" role for your environment.
-
-![Add roles to worker application.](/img/docs/lifecycle/migrate-users/provider-specific/pingidentity/add_roles.png)
-
-Generate an access token in the <Breadcrumb>Configuration</Breadcrumb> tab by clicking the <Breadcrumb>Get Access Token</Breadcrumb> and take note of it to use in the Flask application you will create shortly.
-
-![Get access token.](/img/docs/lifecycle/migrate-users/provider-specific/pingidentity/get_access_token.png)
-
-On the <Breadcrumb>Overview</Breadcrumb> tab of the application take note of the **Environment ID**.
-
-#### Add An OIDC Application In Your Ping Environment
-
-Create an [OIDC application](https://docs.pingidentity.com/pingone/applications/p1_application_types.html) in your Ping Environment to call from the Flask app. Under <Breadcrumb>Applications -> Applications</Breadcrumb> click the <Breadcrumb>+</Breadcrumb> button to create a new application. Set the **Application Name** and select the `OIDC Web App` application type. Save the application. After saving, enable the application by clicking the toggle button (top right) next to the application name.
-
-On the <Breadcrumb>Configuration</Breadcrumb> tab click the pencil edit button to edit the configuration details of the application.
-
-- Select `Code` as the **Response Type**.
-- Select `Authorization Code` as the **Grant Type**.
-- Set `https://www.google.com` for the **Redirect URIs**
-- Take note of the Client Id of the application to use in the Flask app and save the configuration.
-
-![OIDC application configuration](/img/docs/lifecycle/migrate-users/provider-specific/pingidentity/oidc_edit_config.png)
+</Steps>
 
 <Aside type="caution">
-  FusionAuth Connectors will send user credentials to Ping Identity via a Python Flask app for demonstration purposes. In production migrations, it is important to secure both the data in transit and the various endpoints that form part of the solution.
+  FusionAuth sends plaintext user credentials to the API. Secure the data in transit and every endpoint of the API. In this guide, all traffic uses TLS.
 
-  In this guide, all communication is over TLS, and the Python Flask app can use a unique query string code for security purposes. Regardless of the migration implementation you choose, security in production migrations should be the highest priority and proper review and planning regarding this should be done.
-
-  Ping Identity also uses an access token that needs certain administrative permissions to perform the functions needed. Please bear in mind that the access token may expire and need to be renewed.
+  The PingOne access token needs administrative permissions. The access token also expires, so renew the access token when the API stops working.
 </Aside>
 
-### Set Up Authentication Logic
+### Set Up the Authentication API
 
-<Aside type="note">
-  This section relies on Python being available on your system. Python can be downloaded from  https://www.python.org/downloads/.
-</Aside>
+The sample API is a Flask app. To run the API:
 
-Create a directory to set up the Flask application.
+<Steps>
 
-```shell-session
-mkdir authenticator_app && cd authenticator_app
-```
+1. Create a directory for the app, and open the directory.
 
-Set up a virtual environment in the `authenticator_app` directory by running the following command.
+    ```shell-session
+    mkdir authenticator_app && cd authenticator_app
+    ```
 
-```shell-session
-python -m venv venv
-```
+1. Create and activate a virtual environment.
 
-Activate the virtual environment with the command.
+    ```shell-session
+    python -m venv venv
+    source venv/bin/activate
+    ```
 
-```shell-session
-source venv/bin/activate
-```
+1. Install the dependencies.
 
-Install requirements for the Flask application in the virtual environment with the following command.
+    ```shell-session
+    pip install requests flask
+    ```
 
-```shell-session
-pip install requests flask
-```
+1. Create a `pingIdentityAuth.py` file with the following code:
 
-Create a `pingIdentityAuth.py` file and add the Flask authenticator code below to it. Modify the example function code provided as needed and remember to update the domains (for example, `apiPath`) to match the region where the Ping Identity data is hosted.
+    <ExtractedCode lang="python" src="import-guide-provider-snippets/pingIdentityAuth.py" />
 
-The following fields need to be populated from your environment:
+1. Set the following values in `pingIdentityAuth.py`:
 
-* `envID`: The Id of the environment the user data will be exported from.
-* `appId`: The Client Id of the OIDC application.
-* `access_token`: The access token you generated when you created the worker application in Ping Identity.
+    * `envID`: the Id of the environment that holds the users.
+    * `appId`: the Client Id of the OIDC application.
+    * `accessToken`: the access token of the worker application.
+    * `authPath` and `apiPath`: the domains for the region that hosts your Ping Identity data.
 
-<ExtractedCode lang="python" src="import-guide-provider-snippets/pingIdentityAuth.py" />
+1. Change the `transform_json_user` function to match the user attributes you want to import. The exact changes depend on your custom attributes and business logic. For example, the function can assign FusionAuth roles, register users for more than one Application, or add users to an existing FusionAuth Group.
+1. Start the app.
 
-This code receives a login request from FusionAuth, attempts to log the user in via ROPC, and then returns a FusionAuth user object on success.
+    ```shell-session
+    python pingIdentityAuth.py
+    ```
 
-Following successful authentication, the function calls the [PingOne API `users` endpoint](https://apidocs.pingidentity.com/pingone/main/v1/api/#getting-started-with-the-pingone-apis) to get additional user attributes, which are then transformed into a FusionAuth-compatible format.
+1. Install ngrok with the [ngrok quickstart](https://ngrok.com/docs/start). The free ngrok plan works for this guide.
+1. In a second terminal, start ngrok on the app's port. Record the forwarding URL that ngrok prints, such as `https://random-ngrok-string.ngrok-free.app`.
 
-Now run the application.
+    ```shell-session
+    ngrok http 5001
+    ```
 
-```shell-session
-python pingIdentityAuth.py
-```
+</Steps>
 
-#### Testing The Deployed API
+The app receives a login request from FusionAuth and checks the credentials with the PingOne flows API. On success, the app reads the user from the [PingOne API `users` endpoint](https://apidocs.pingidentity.com/pingone/main/v1/api/#getting-started-with-the-pingone-apis). The `transform_json_user` function then converts the user to a FusionAuth User.
 
-The `transform_json_user` function converts the JSON returned from Ping Identity to the format FusionAuth requires.
+The app rejects requests without a **`code`** query parameter, but accepts any value. To use the code as a shared secret, add a check for your value to the app.
 
-Modify the `transform_json_user` function to match the user properties you want to import. The exact implementation depends on the custom attributes and business logic you used in Ping Identity. You could, for example, give users certain FusionAuth roles, register them for more than one application, or add them to a previously created FusionAuth group.
+#### Test the API
 
-<Aside type="note">
-  Please note that the FusionAuth connector will require a URL like the following in its configuration: `https://random-ngrok-string.ngrok-free.app/api/RopcProxy?code=s0ndU863xdbXsFO4dLZAJQXLzyTU789iaUJ43uLAtIkXm_AzFuFWP1zg==`. This is the URL exposed by ngrok and the Flask API. The code value in this example is just an arbitrary value representing the security token value you noted earlier.
-</Aside>
-
-Test the deployed API with the command below. Remember to use the credentials for your own Ping Identity test user.
+Test the API with the credentials of a Ping Identity test user. The Connector uses the same URL, including the **`code`** query parameter:
 
 ```shell-session
-curl -X POST 'https://random-ngrok-string.ngrok-free.app/api/RopcProxy?code=s0ndU863xdbXsFO4dLZAJQXLzyTU789iaUJ43uLAtIkXm_AzFuFWP1zg=='  \
+curl -X POST 'https://random-ngrok-string.ngrok-free.app/api/RopcProxy?code=s0ndU863xdbXsFO4dLZAJQXLzyTU789iaUJ43uLAtIkXm_AzFuFWP1zg==' \
   -H 'Content-type: application/json' \
   -d '{
     "loginId": "Richard",
@@ -293,102 +214,100 @@ curl -X POST 'https://random-ngrok-string.ngrok-free.app/api/RopcProxy?code=s0nd
   }'
 ```
 
-If the authorization header or account credentials are incorrect, you will receive a `404` HTTP status code containing a message in the body. You can view the status code by running `curl` with the `-v` switch.
-
-Otherwise, the following will be returned.
+After a successful login, the app reads a user like the following from the PingOne API:
 
 ```json title="Sample User Data Response from Ping Identity"
-  {
-    "_links": {
+{
+  "_links": {
     "self": {
-    "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0/users/cffa5359-aa0a-4d4c-8a1c-4cc18a36a529"
-  },
+      "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0/users/cffa5359-aa0a-4d4c-8a1c-4cc18a36a529"
+    },
     "environment": {
-    "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0"
-  },
+      "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0"
+    },
     "population": {
-    "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0/populations/fbfccbc2-f853-4539-a2f1-c4210d155c51"
-  },
+      "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0/populations/fbfccbc2-f853-4539-a2f1-c4210d155c51"
+    },
     "devices": {
-    "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0/users/cffa5359-aa0a-4d4c-8a1c-4cc18a36a529/devices"
-  },
+      "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0/users/cffa5359-aa0a-4d4c-8a1c-4cc18a36a529/devices"
+    },
     "roleAssignments": {
-    "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0/users/cffa5359-aa0a-4d4c-8a1c-4cc18a36a529/roleAssignments"
-  },
+      "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0/users/cffa5359-aa0a-4d4c-8a1c-4cc18a36a529/roleAssignments"
+    },
     "password": {
-    "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0/users/cffa5359-aa0a-4d4c-8a1c-4cc18a36a529/password"
-  },
+      "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0/users/cffa5359-aa0a-4d4c-8a1c-4cc18a36a529/password"
+    },
     "password.reset": {
-    "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0/users/cffa5359-aa0a-4d4c-8a1c-4cc18a36a529/password"
-  },
+      "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0/users/cffa5359-aa0a-4d4c-8a1c-4cc18a36a529/password"
+    },
     "password.set": {
-    "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0/users/cffa5359-aa0a-4d4c-8a1c-4cc18a36a529/password"
-  },
+      "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0/users/cffa5359-aa0a-4d4c-8a1c-4cc18a36a529/password"
+    },
     "password.check": {
-    "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0/users/cffa5359-aa0a-4d4c-8a1c-4cc18a36a529/password"
-  },
+      "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0/users/cffa5359-aa0a-4d4c-8a1c-4cc18a36a529/password"
+    },
     "password.recover": {
-    "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0/users/cffa5359-aa0a-4d4c-8a1c-4cc18a36a529/password"
-  },
+      "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0/users/cffa5359-aa0a-4d4c-8a1c-4cc18a36a529/password"
+    },
     "linkedAccounts": {
-    "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0/users/cffa5359-aa0a-4d4c-8a1c-4cc18a36a529/linkedAccounts"
-  },
+      "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0/users/cffa5359-aa0a-4d4c-8a1c-4cc18a36a529/linkedAccounts"
+    },
     "account.sendVerificationCode": {
-    "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0/users/cffa5359-aa0a-4d4c-8a1c-4cc18a36a529"
-  },
+      "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0/users/cffa5359-aa0a-4d4c-8a1c-4cc18a36a529"
+    },
     "memberOfGroups": {
-    "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0/users/cffa5359-aa0a-4d4c-8a1c-4cc18a36a529/memberOfGroups"
-  }
+      "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0/users/cffa5359-aa0a-4d4c-8a1c-4cc18a36a529/memberOfGroups"
+    }
   },
-    "_embedded": {
+  "_embedded": {
     "population": {
-    "_links": {
-    "self": {
-    "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0/populations/fbfccbc2-f853-4539-a2f1-c4210d155c51"
+      "_links": {
+        "self": {
+          "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0/populations/fbfccbc2-f853-4539-a2f1-c4210d155c51"
+        },
+        "environment": {
+          "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0"
+        }
+      },
+      "id": "fbfccbc2-f853-4539-a2f1-c4210d155c51"
+    }
   },
-    "environment": {
-    "href": "https://api.pingone.com/v1/environments/de6b5f05-a95b-4ada-85bb-d8892700d1a0"
-  }
-  },
-    "id": "fbfccbc2-f853-4539-a2f1-c4210d155c51"
-  }
-  },
-    "id": "cffa5359-aa0a-4d4c-8a1c-4cc18a36a529",
-    "environment": {
+  "id": "cffa5359-aa0a-4d4c-8a1c-4cc18a36a529",
+  "environment": {
     "id": "de6b5f05-a95b-4ada-85bb-d8892700d1a0"
   },
-    "account": {
+  "account": {
     "canAuthenticate": true,
     "status": "OK"
   },
-    "createdAt": "2024-02-18T07:00:18.420Z",
-    "email": "richard.hendricks@piedpiper.com",
-    "enabled": true,
-    "identityProvider": {
+  "createdAt": "2024-02-18T07:00:18.420Z",
+  "email": "richard.hendricks@piedpiper.com",
+  "enabled": true,
+  "identityProvider": {
     "type": "PING_ONE"
   },
-    "lastSignOn": {
+  "lastSignOn": {
     "at": "2024-02-18T19:17:47.061Z",
     "remoteIp": "105.214.52.47"
   },
-    "lifecycle": {
+  "lifecycle": {
     "status": "ACCOUNT_OK"
   },
-    "mfaEnabled": false,
-    "name": {
+  "mfaEnabled": false,
+  "name": {
     "given": "Richard",
     "family": "Hendricks"
   },
-    "population": {
+  "population": {
     "id": "fbfccbc2-f853-4539-a2f1-c4210d155c51"
   },
-    "updatedAt": "2024-02-18T19:17:47.086Z",
-    "username": "Richard",
-    "verifyStatus": "NOT_INITIATED"
-  }
+  "updatedAt": "2024-02-18T19:17:47.086Z",
+  "username": "Richard",
+  "verifyStatus": "NOT_INITIATED"
+}
 ```
 
-The `transform_json_user` function will transform the returned JSON into FusionAuth-compatible JSON, which looks something like the following.
+The app returns the user in the FusionAuth format:
 
 ```json title="Sample Successful Login JSON"
 {
@@ -409,7 +328,7 @@ The `transform_json_user` function will transform the returned JSON into FusionA
     "passwordChangeRequired": false,
     "passwordLastUpdateInstant": 0,
     "preferredLanguages": [
-    "en"
+      "en"
     ],
     "timezone": null,
     "username": "Richard",
@@ -418,378 +337,304 @@ The `transform_json_user` function will transform the returned JSON into FusionA
 }
 ```
 
-<Aside type="note">
-  Once you have updated the custom function logic, it's time to configure the Connector in FusionAuth. If you are migrating from Ping Identity using the AWS or Microsoft Azure approach, you'll now deploy the Lambda function or Microsoft Azure function app.
-</Aside>
+When the request has no **`code`** query parameter or no JSON body, the app returns a `400` status code. When the login fails, the sample app returns an error instead of the `404` status code that a Generic Connector expects. Change the error handling before you use the app in production. To see the status code, run `curl` with the `-v` option.
 
-### Set Up The Connector
+When you migrate with an AWS Lambda function or an Azure Function instead, deploy the function before you configure the Connector.
+
+### Set Up the Connector
 
 <PlanBlurb plan="starter" />
 
-Now you'll set up a Connector to use the ngrok Flask API you created. Connectors are a feature limited to paid plans of FusionAuth, so ensure you have a valid [[Reactor]] license. Learn more about [activating Reactor](/docs/concepts/plans-and-limits/licensing).
+A Generic Connector sends each login to the API. Connectors require a valid [[Reactor]] license. For more information, see [Licensing](/docs/concepts/plans-and-limits/licensing).
 
-Log in to the FusionAuth Admin UI.
+To set up the Connector:
 
-#### Configure A Connector
+<Steps>
 
-Navigate to <Breadcrumb>Settings -> Connectors</Breadcrumb>, click the <Breadcrumb>dropdown</Breadcrumb> button, and select <Breadcrumb>Add Generic connector</Breadcrumb> button on the top right.
+1. In the Admin UI, navigate to <Breadcrumb>Settings -> Connectors</Breadcrumb>. Open the add menu at the top right and select <Breadcrumb>Add Generic connector</Breadcrumb>.
 
-<Screenshot id="migration-connector-add-menu" url="/admin/connector/" crop="[data-migration-window]" cropPadding={0} chrome={true} alt="Navigate to Settings, Connectors, and click Add Generic connector.">
-  <Highlight selector="[data-hl='migration-add-generic']" />
-</Screenshot>
+    <Screenshot id="migration-connector-add-menu" url="/admin/connector/" crop="[data-migration-window]" cropPadding={0} chrome={true} alt="The Connectors page with the Add Generic connector option.">
+      <Highlight selector="[data-hl='migration-add-generic']" />
+    </Screenshot>
 
-Configure the Connector:
+1. Configure the Connector:
 
-* Give the Connector a name like `PingIdentityConnector`.
-* Set the **Authentication URL** to the value of the URL endpoint created above, for example, `https://random-ngrok-string.ngrok-free.app/api/RopcProxy?code=s0ndU863xdbXsFO4dLZAJQXLzyTU789iaUJ43uLAtIkXm_AzFuFWP1zg==`.
-* Don't set any headers, as you might need a code passed into your functions in the query string.
-* Adjust the timeout values to higher values to cater for network latency when the API requests are being made.
+    * Set **Name** to a value such as `PingIdentityConnector`.
+    * Set **Authentication URL** to the API URL, such as `https://random-ngrok-string.ngrok-free.app/api/RopcProxy?code=s0ndU863xdbXsFO4dLZAJQXLzyTU789iaUJ43uLAtIkXm_AzFuFWP1zg==`.
+    * Leave the headers empty. The API reads the code from the query string.
+    * Raise **Connect timeout** and **Read timeout** to allow for network latency.
 
-<Screenshot id="migration-pingone-connector" url="/admin/connector/add/Generic" crop="[data-migration-window]" cropPadding={0} chrome={true} alt="Configuring a Generic Connector." />
+    <Screenshot id="migration-pingone-connector" url="/admin/connector/add/Generic" crop="[data-migration-window]" cropPadding={0} chrome={true} alt="The Add Generic Connector form with the PingOne settings." />
 
-Save the Connector.
+1. Save the Connector.
+1. Navigate to <Breadcrumb>Tenants</Breadcrumb>, edit the test Tenant, and open the <Breadcrumb>Connectors</Breadcrumb> tab.
+1. Click <Breadcrumb>Add policy</Breadcrumb>.
 
-Note that if you have problems with the Connector, you can turn on **Enable debug logging** to have errors or warnings logged in the FusionAuth system event log.
+    <Screenshot id="migration-pingone-connector-policy" url="/admin/tenant/edit/25c9d123-8a79-4edd-9f76-8dd9c806b0f3#connectors" showHash crop="[data-migration-window]" cropPadding={0} chrome={true} alt="The Connectors tab of the Tenant form with its Connector policies." />
 
-#### Configure The Tenant
+1. Set **Connector** to the Connector you created, and turn on **Migrate user**. Keep **Domains** set to `*`, which applies the Connector to every user. Submit the policy.
+1. Move the new policy to the top of the list with the arrow buttons.
 
-Now you'll configure the tenant to use the Connector.
+    <Screenshot id="migration-pingone-connector-added" url="/admin/tenant/edit/25c9d123-8a79-4edd-9f76-8dd9c806b0f3#connectors" showHash crop="[data-migration-window]" cropPadding={0} height={1100} chrome={true} alt="The Connectors tab of the Tenant form with the Ping Identity Connector policy in the list." />
 
-Navigate to <Breadcrumb>Tenants -> Ping Identity import tenant -> Edit -> Connectors</Breadcrumb>.
+1. Save the Tenant.
 
-Click the <Breadcrumb>Add policy</Breadcrumb> button to set up a new Connector policy.
+</Steps>
 
-<Screenshot id="migration-pingone-connector-policy" url="/admin/tenant/edit/25c9d123-8a79-4edd-9f76-8dd9c806b0f3#connectors" showHash crop="[data-migration-window]" cropPadding={0} chrome={true} alt="Connector policies for this Tenant." />
+FusionAuth now checks each user against the Connector the first time FusionAuth sees the user. When the login succeeds, FusionAuth moves the user into the FusionAuth database.
 
-Set the **Connector** field value to the name of the Connector you created. Make sure that the **Migrate user** field is enabled. You can leave the **Domains** field with the value of `*`, which will apply this Connector to every user. Submit the policy.
+### Log In as a Test User
 
-Ensure the new Connector Policy is at the top of the list of policies. Use the arrow buttons to move the policy if necessary. With this configuration, all users are checked against this Connector the first time they are seen. If they log in, they'll be migrated to the FusionAuth user database.
+To confirm that users move into FusionAuth:
 
-After configuration, the Connector entry form should look similar to this:
+<Steps>
 
-<Screenshot id="migration-pingone-connector-added" url="/admin/tenant/edit/25c9d123-8a79-4edd-9f76-8dd9c806b0f3#connectors" showHash crop="[data-migration-window]" cropPadding={0} height={1100} chrome={true} alt="Ping Identity Connector policy added and in list." />
+1. Copy the **OAuth IdP login URL** that you recorded in [Create a Test Application](#create-a-test-application).
+1. Open the URL in a private browser window. A private window keeps your Admin UI session out of the test.
 
-Save the changes.
+    <Screenshot id="migration-user-login" url="/oauth2/authorize?client_id=00000000-0000-0000-0000-f10000000001&redirect_uri=https%3A%2F%2Fexample.com&response_type=code&scope=openid" crop="[data-migration-window]" cropPadding={0} chrome={true} alt="The FusionAuth login page for the test Application." />
 
-### Log In As A Test User
+1. Log in with the credentials of a Ping Identity user, such as the user from the curl test.
+1. In the Admin UI, navigate to <Breadcrumb>Users</Breadcrumb> and confirm that the user exists.
 
-To test that users will be migrated, log in as a test user via the FusionAuth interface with a valid user from your Ping Identity instance.
+    <Screenshot id="migration-users-list" url="/admin/user/" crop="[data-migration-window]" cropPadding={0} chrome={true} alt="The migrated user in the FusionAuth user list.">
+      <Highlight selector="[data-hl='migration-users']" />
+    </Screenshot>
 
-You'll need the **OAuth IdP login URL** you recorded when you set up the test application.
+</Steps>
 
-<Screenshot id="migration-application-login-url" url="/admin/application/" crop="[data-migration-window]" cropPadding={0} chrome={true} alt="Finding the login URL.">
-  <Highlight selector="[data-hl='migration-login-url']" />
-</Screenshot>
+After the login, FusionAuth redirects to a URL such as `https://example.com/?code=2aUqU0ZhQCjtz0fnrFL_i7wxhIAh7cTfxAXEIpJE-5w&locale=en&userState=AuthenticatedNotRegistered`. No web application handles the authorization code redirect yet. To build one, follow a [quickstart](/docs/quickstarts).
 
-Copy this URL and open it in a new incognito browser window (if you don't use an incognito window, the admin user session will interfere with the test). You should see the login screen:
+When the login fails or the user doesn't move, turn on **Enable debug logging** in the Connector at <Breadcrumb>Settings -> Connectors</Breadcrumb>. Log in again, and look for errors in <Breadcrumb>System -> Event Log</Breadcrumb>.
 
-<Screenshot id="migration-user-login" url="/oauth2/authorize?client_id=00000000-0000-0000-0000-f10000000001&redirect_uri=https%3A%2F%2Fexample.com&response_type=code&scope=openid" crop="[data-migration-window]" cropPadding={0} chrome={true} alt="The login page." />
+After a user moves, FusionAuth handles every profile and password change for the user.
 
-Enter credentials for a Ping Identity user account; you can use the same account you used to test the API with curl and log in. The user will be transparently migrated over to FusionAuth.
+### Move to Production
 
-If the user was not migrated or the login was unsuccessful, enable **Enable debug logging** in the Connector configuration to troubleshoot. Navigate to <Breadcrumb>Settings -> Connectors</Breadcrumb> and edit the Connector.
+After testing, apply the same configuration to production. Migrate users into the [[default tenant]] or a new Tenant, and add the Connector policy to that Tenant.
 
-Try to log in again with the test user, then return to the FusionAuth UI and navigate to <Breadcrumb>System -> Event Log</Breadcrumb> to see if it contains any useful information.
+When you don't keep users in the test Tenant, delete the test Tenant. Deleting a Tenant also deletes the Tenant's users and configuration, so you can start over after you change a setting. To delete a Tenant, navigate to <Breadcrumb>Tenants</Breadcrumb>, click <Breadcrumb>Select</Breadcrumb> in the Tenant's row, and choose <Breadcrumb>Delete</Breadcrumb>. Deleting a Tenant with many users takes time. To remove only a few users, delete the users one at a time in the Admin UI instead.
 
-<Aside type="note">
-  After a successful test login, the user will be redirected to a URL like `https://example.com/?code=2aUqU0ZhQCjtz0fnrFL_i7wxhIAh7cTfxAXEIpJE-5w&locale=en&userState=AuthenticatedNotRegistered`.
-
-  This occurs because you haven't set up a web application to handle the authorization code redirect yet. This is an important next step, but it's beyond the scope of this document. For an example of how to do this, follow a [quickstart](/docs/quickstarts).
-</Aside>
-
-### Verify The Import
-
-You can also check that the import succeeded by viewing the user in the Admin UI.
-
-<Screenshot id="migration-users-list" url="/admin/user/" crop="[data-migration-window]" cropPadding={0} chrome={true} alt="Migrated user in FusionAuth.">
-  <Highlight selector="[data-hl='migration-users']" />
-</Screenshot>
-
-Once you have successfully migrated a user from Ping Identity to FusionAuth, any further profile or password changes to the user will occur against the FusionAuth database.
-
-### Clean Up Your Test Environment
-
-When you have completed testing the migration, you can deploy the same configuration changes to production.
-
-Depending on your architecture, you can choose to migrate users into the [[default tenant]] or a new tenant of the production instance. Whichever you choose, configure the Connector policy of the destination tenant.
-
-If you aren't keeping users in the test tenant, delete it. This is also useful if you want to start over because you need to tweak a setting such as the default application registration. In either case, delete the test tenant you created.
-
-Deleting a tenant will remove all the users and other configuration for the tenant, giving you a fresh start. To delete a tenant, navigate to <Breadcrumb>Tenants</Breadcrumb> and choose the red trash can icon corresponding to the tenant to be deleted.
-
-<Screenshot id="migration-tenant-delete" url="/admin/tenant/" height={900} crop="[data-migration-window]" cropPadding={0} chrome={true} alt="Deleting a tenant.">
+<Screenshot id="migration-tenant-delete" url="/admin/tenant/" height={900} crop="[data-migration-window]" cropPadding={0} chrome={true} alt="The Tenants list with the Delete option for the test Tenant.">
   <Highlight selector="[data-hl='migration-delete']" />
 </Screenshot>
 
-Confirm that you want to delete the tenant. Depending on how many users exist in a tenant, deleting a tenant may take some time. If it is easier, you may also delete migrated users one at a time using the Admin UI.
+### End the Slow Migration
 
-### Migrate Everything Else
-
-<WhatNext migration_source_name={migration_source_name} />
-
-### Estimate The Slow Migration Timeline
-
-When using a slow migration, you can estimate how many accounts will be migrated in a given period.
-
-<SlowMigrationTimeline />
-
-After this period, you may want to bulk migrate the rest of the users, or treat them as inactive and not migrate them. Plan to disable the Connector and remove the tenant's Connector Policy after the slow migration is complete.
-
-Learn more about [general slow migration considerations](/docs/migrate/slow-migration).
+To estimate how long the slow migration takes, see [Migration Timeline](/docs/migrate/slow-migration#migration-timeline). At the end of the migration period, bulk migrate the remaining users, or treat the remaining users as inactive. Then remove the Connector policy from the Tenant. For more information, see [End the Migration](/docs/migrate/slow-migration#end-the-migration).
 
 ## Bulk Migration
 
-Be aware that the steps outlined for bulk migrating users from Ping Identity will not export password hashes and users will need to change their passwords manually on FusionAuth.
+A bulk migration doesn't export password hashes from Ping Identity. After the import, every user must reset a password in FusionAuth.
 
-### Export User Data From Ping Identity
+### Export Users From Ping Identity
 
-Ping Identity provides a [REST API](https://apidocs.pingidentity.com/pingone/platform/v1/api/#get-read-user-or-users) to perform management functions.
-One of these endpoints allows you to read the user information in JSON format.
+The sample export script reads users from the [PingOne Users API](https://apidocs.pingidentity.com/pingone/platform/v1/api/#get-read-user-or-users). The script writes the users as JSON for the FusionAuth Import Users API. To export users:
 
-We recommend exporting your user information in JSON format so that you can import the data into FusionAuth using the FusionAuth API.
+<Steps>
 
-### Creating The User File
+1. Create a worker application and record the access token and the environment Id. Follow [Set Up Ping Identity](#set-up-ping-identity) through the **Environment ID** step.
+1. Create and activate a Python virtual environment, as in [Set Up the Authentication API](#set-up-the-authentication-api). Then install the dependencies.
 
-To connect to the Ping Identity API and export users, create a worker application in your Ping Identity environment.  Follow the steps in the [Add The PingOne Authorize Service To Your Environment](#add-the-pingone-authorize-service-to-your-environment) and [Add A Worker Application For The PingOne Authorize Service](#add-a-worker-application-for-the-pingone-authorize-service) sections.
+    ```shell-session
+    pip install requests
+    ```
 
-Give the worker application sufficient permissions to access your user data by assigning the necessary roles, for example, the "Identity Data Admin" role for your environment.
+1. Create an `exportPingUsers.py` file with the following code:
 
-Generate an access token in the <Breadcrumb>Configuration</Breadcrumb> tab and take note of it to use in the export application.
+    <ExtractedCode lang="python" src="import-guide-provider-snippets/exportPingUsers.py" />
 
-We've created a sample Python export program to export users from a Ping Identity server to a JSON file.
+1. Set `envID` to the environment Id and `access_token` to the access token. Set `apiPath` to the domain for the region that hosts your Ping Identity data.
+1. Change the `transform_json` function to map any other attributes you need, such as custom attributes.
+1. Run the script.
 
-The following fields need to be populated from your environment:
+    ```shell-session
+    python exportPingUsers.py
+    ```
 
-* `envID`: The Id of the environment the users will be exported from.
-* `access_token`: The access token generated when you created the worker application in Ping Identity.
+</Steps>
 
-Set up a Python virtual environment as described in the [Set Up Authentication Logic](#set-up-authentication-logic) section. Install the `requests` requirement for the Python script with `pip install requests`.
+The sample script sends one request to the PingOne Users API, and doesn't follow pagination links. When the response doesn't hold every user, add pagination to the script.
 
-Clone the code below to a file named `exportPingUsers.py` and make modifications appropriate to your environment and needs. In addition to adding the `envID` and `access_token`, change the `apiPath` to point to the domain of the region where your Ping Identity data is hosted.
+The script saves the PingOne response to `org.json`. The response looks like the following:
 
-<ExtractedCode lang="python" src="import-guide-provider-snippets/exportPingUsers.py" />
-
-Run the script with the following command.
-
-```shell-session
-python exportPingUsers.py
-```
-
-The data received from Ping Identity will look similar to the following.
-
-```json
+```json title="Sample Ping Identity users response"
 {
-    "_links": {
-        "self": {
-            "href": "https://api.pingone.com/v1/environments/24f17b5b-a458-4238-973e-0f77401897ed/users?limit=100"
-        }
-    },
-    "_embedded": {
-        "users": [
-            {
-                "_links": {
-                    "password": {
-                        "href": "https://api.pingone.com/v1/environments/24f17b5b-a458-4238-973e-0f77401897ed/users/916b9057-1de6-4718-931d-91f9e886316c/password"
-                    },
-                    "password.set": {
-                        "href": "https://api.pingone.com/v1/environments/24f17b5b-a458-4238-973e-0f77401897ed/users/916b9057-1de6-4718-931d-91f9e886316c/password"
-                    },
-                    "account.sendVerificationCode": {
-                        "href": "https://api.pingone.com/v1/environments/24f17b5b-a458-4238-973e-0f77401897ed/users/916b9057-1de6-4718-931d-91f9e886316c"
-                    },
-                    "linkedAccounts": {
-                        "href": "https://api.pingone.com/v1/environments/24f17b5b-a458-4238-973e-0f77401897ed/users/916b9057-1de6-4718-931d-91f9e886316c/linkedAccounts"
-                    },
-                    "self": {
-                        "href": "https://api.pingone.com/v1/environments/24f17b5b-a458-4238-973e-0f77401897ed/users/916b9057-1de6-4718-931d-91f9e886316c"
-                    },
-                    "password.check": {
-                        "href": "https://api.pingone.com/v1/environments/24f17b5b-a458-4238-973e-0f77401897ed/users/916b9057-1de6-4718-931d-91f9e886316c/password"
-                    },
-                    "password.reset": {
-                        "href": "https://api.pingone.com/v1/environments/24f17b5b-a458-4238-973e-0f77401897ed/users/916b9057-1de6-4718-931d-91f9e886316c/password"
-                    },
-                    "password.recover": {
-                        "href": "https://api.pingone.com/v1/environments/24f17b5b-a458-4238-973e-0f77401897ed/users/916b9057-1de6-4718-931d-91f9e886316c/password"
-                    }
-                },
-                "id": "916b9057-1de6-4718-931d-91f9e886316c",
-                "environment": {
-                    "id": "24f17b5b-a458-4238-973e-0f77401897ed"
-                },
-                "account": {
-                    "canAuthenticate": true,
-                    "status": "OK"
-                },
-                "address": {
-                    "streetAddress": "115 Randy Park",
-                    "locality": "Cookshire-Eaton",
-                    "countryCode": "CA"
-                },
-                "createdAt": "2024-02-14T16:28:27.845Z",
-                "email": "hearthfield_berengere@example.com",
-                "enabled": true,
-                "identityProvider": {
-                    "type": "PING_ONE"
-                },
-                "lifecycle": {
-                    "status": "ACCOUNT_OK"
-                },
-                "mfaEnabled": false,
-                "name": {
-                    "formatted": "Hearthfield Bérengère",
-                    "given": "Hearthfield",
-                    "family": "Bérengère"
-                },
-                "population": {
-                    "id": "5a899957-18d8-4a62-9a15-e7d4a5265bf8"
-                },
-                "updatedAt": "2024-02-14T16:28:27.845Z",
-                "username": "hearthfield_bérengère",
-                "verifyStatus": "NOT_INITIATED"
-            },
-        ]
+  "_links": {
+    "self": {
+      "href": "https://api.pingone.com/v1/environments/24f17b5b-a458-4238-973e-0f77401897ed/users?limit=100"
     }
+  },
+  "_embedded": {
+    "users": [
+      {
+        "_links": {
+          "password": {
+            "href": "https://api.pingone.com/v1/environments/24f17b5b-a458-4238-973e-0f77401897ed/users/916b9057-1de6-4718-931d-91f9e886316c/password"
+          },
+          "password.set": {
+            "href": "https://api.pingone.com/v1/environments/24f17b5b-a458-4238-973e-0f77401897ed/users/916b9057-1de6-4718-931d-91f9e886316c/password"
+          },
+          "account.sendVerificationCode": {
+            "href": "https://api.pingone.com/v1/environments/24f17b5b-a458-4238-973e-0f77401897ed/users/916b9057-1de6-4718-931d-91f9e886316c"
+          },
+          "linkedAccounts": {
+            "href": "https://api.pingone.com/v1/environments/24f17b5b-a458-4238-973e-0f77401897ed/users/916b9057-1de6-4718-931d-91f9e886316c/linkedAccounts"
+          },
+          "self": {
+            "href": "https://api.pingone.com/v1/environments/24f17b5b-a458-4238-973e-0f77401897ed/users/916b9057-1de6-4718-931d-91f9e886316c"
+          },
+          "password.check": {
+            "href": "https://api.pingone.com/v1/environments/24f17b5b-a458-4238-973e-0f77401897ed/users/916b9057-1de6-4718-931d-91f9e886316c/password"
+          },
+          "password.reset": {
+            "href": "https://api.pingone.com/v1/environments/24f17b5b-a458-4238-973e-0f77401897ed/users/916b9057-1de6-4718-931d-91f9e886316c/password"
+          },
+          "password.recover": {
+            "href": "https://api.pingone.com/v1/environments/24f17b5b-a458-4238-973e-0f77401897ed/users/916b9057-1de6-4718-931d-91f9e886316c/password"
+          }
+        },
+        "id": "916b9057-1de6-4718-931d-91f9e886316c",
+        "environment": {
+          "id": "24f17b5b-a458-4238-973e-0f77401897ed"
+        },
+        "account": {
+          "canAuthenticate": true,
+          "status": "OK"
+        },
+        "address": {
+          "streetAddress": "115 Randy Park",
+          "locality": "Cookshire-Eaton",
+          "countryCode": "CA"
+        },
+        "createdAt": "2024-02-14T16:28:27.845Z",
+        "email": "hearthfield_berengere@example.com",
+        "enabled": true,
+        "identityProvider": {
+          "type": "PING_ONE"
+        },
+        "lifecycle": {
+          "status": "ACCOUNT_OK"
+        },
+        "mfaEnabled": false,
+        "name": {
+          "formatted": "Hearthfield Bérengère",
+          "given": "Hearthfield",
+          "family": "Bérengère"
+        },
+        "population": {
+          "id": "5a899957-18d8-4a62-9a15-e7d4a5265bf8"
+        },
+        "updatedAt": "2024-02-14T16:28:27.845Z",
+        "username": "hearthfield_bérengère",
+        "verifyStatus": "NOT_INITIATED"
+      }
+    ]
+  }
 }
 ```
 
-The script converts this data to a structure similar to the example below and saves it to a `users.json` file in the same folder as the script.
+The script converts the users and saves the result to `users.json`, in the same directory as the script:
 
-```json
+```json title="Sample users.json file"
 {
-	"users": [
-		{
-			"active": true,
-			"birthDate": null,
-			"insertInstance": null,
-			"data": {
-				"migrated": true,
-				"favoriteColors": null
-			},
-			"email": "hearthfield_berengere@example.com",
-			"expiry": null,
-			"firstName": "",
-			"fullName": "",
-			"id": "916b9057-1de6-4718-931d-91f9e886316c",
-			"lastLoginInstant": 0,
-			"lastName": "",
-			"middleName": "",
-			"mobilePhone": "",
-			"password": null,
-			"salt": null,
-			"factor": 10000,
-			"encryptionScheme": "salted-pbkdf2-hmac-sha256",
-			"passwordChangeRequired": false,
-			"passwordLastUpdateInstant": 0,
-			"preferredLanguages": [
-				"en"
-			],
-			"identityProviders": {
-			},
-			"timezone": null,
-			"twoFactorEnabled": false,
-			"username": "hearthfield_bérengère",
-			"verified": true
-		},
-		{
-			"active": true,
-			"birthDate": null,
-			"insertInstance": null,
-			"data": {
-				"migrated": true,
-				"favoriteColors": null
-			},
-			"email": "wingar_helena@example.com",
-			"expiry": null,
-			"firstName": "",
-			"fullName": "",
-			"id": "a7ff34b6-dfa1-4d60-abd7-5614eb21c8dc",
-			"lastLoginInstant": 0,
-			"lastName": "",
-			"middleName": "",
-			"mobilePhone": "",
-			"password": null,
-			"salt": null,
-			"factor": 10000,
-			"passwordChangeRequired": false,
-			"passwordLastUpdateInstant": 0,
-			"preferredLanguages": [
-				"en"
-			],
-			"identityProviders": {
-			},
-			"timezone": null,
-			"twoFactorEnabled": false,
-			"username": "wingar_hélèna",
-			"verified": true
-		}
-	]
+  "users": [
+    {
+      "active": true,
+      "birthDate": null,
+      "insertInstance": null,
+      "data": {
+        "migrated": true,
+        "favoriteColors": null
+      },
+      "email": "hearthfield_berengere@example.com",
+      "expiry": null,
+      "firstName": "",
+      "fullName": "",
+      "id": "916b9057-1de6-4718-931d-91f9e886316c",
+      "lastLoginInstant": 0,
+      "lastName": "",
+      "middleName": "",
+      "mobilePhone": "",
+      "password": null,
+      "salt": null,
+      "factor": 10000,
+      "encryptionScheme": "salted-pbkdf2-hmac-sha256",
+      "passwordChangeRequired": false,
+      "passwordLastUpdateInstant": 0,
+      "preferredLanguages": [
+        "en"
+      ],
+      "identityProviders": {},
+      "timezone": null,
+      "twoFactorEnabled": false,
+      "username": "hearthfield_bérengère",
+      "verified": true
+    },
+    {
+      "active": true,
+      "birthDate": null,
+      "insertInstance": null,
+      "data": {
+        "migrated": true,
+        "favoriteColors": null
+      },
+      "email": "wingar_helena@example.com",
+      "expiry": null,
+      "firstName": "",
+      "fullName": "",
+      "id": "a7ff34b6-dfa1-4d60-abd7-5614eb21c8dc",
+      "lastLoginInstant": 0,
+      "lastName": "",
+      "middleName": "",
+      "mobilePhone": "",
+      "password": null,
+      "salt": null,
+      "factor": 10000,
+      "passwordChangeRequired": false,
+      "passwordLastUpdateInstant": 0,
+      "preferredLanguages": [
+        "en"
+      ],
+      "identityProviders": {},
+      "timezone": null,
+      "twoFactorEnabled": false,
+      "username": "wingar_hélèna",
+      "verified": true
+    }
+  ]
 }
 ```
 
-Check the output for any errors and to make sure the data looks correct.
+Check the output for errors, and confirm that the data looks correct. To troubleshoot, change the script to print more information about each user.
 
-If you encounter any issues, you can modify the export program to output more information about the users being exported.
+### Import Users
 
-### Importing Users
+Import the users into the test Tenant from [Create a Test Tenant](#create-a-test-tenant). When you skipped the slow migration, create the test Tenant and the test Application first.
 
-<Aside type="note">
-  Remember that the steps outlined here for importing users will not export password hashes, and users will need to change their passwords manually in FusionAuth.
-</Aside>
-
-Here are the steps you need to take to import the user data.
-
-1. Set up FusionAuth.
-2. Get the script.
-3. Install needed gems.
-4. Use the script.
-5. Verify the import.
-
-### Set Up FusionAuth
-
-<SetUpFusionauth />
-
-#### Create A Test Tenant
-
-<CreateTestTenant migration_source_dir={migration_source_dir} migration_source_name={migration_source_name} />
-
-#### Create A Test Application
-
-<CreateTestApplication migration_source_dir={migration_source_dir} migration_source_name={migration_source_name} />
-
-#### Add An API Key
+#### Add an API Key
 
 <CreateApiKeySocial migration_source_dir={migration_source_dir} />
 
-### Get The Script
+To run the script in [Reset Passwords](#reset-passwords), also give the key the `POST` method on the `/api/user/forgot-password` endpoint.
+
+#### Get the Script
 
 <GetScript migration_source_dir={migration_source_dir} />
 
-### Install Needed Gems
+The script needs the `date`, `json`, `optparse`, `securerandom`, and `fusionauth_client` gems. Your Ruby installation likely includes every gem except `fusionauth_client`. When you have Bundler, run `bundle install` in the `pingidentity` directory.
 
-The following gems must be available to the import script:
+#### Use the Script
 
-* `date`
-* `json`
-* `optparse`
-* `securerandom`
-* `fusionauth_client`
+To see the script's options, run the script with `-h`:
 
-All of these will likely be on your system already, except the `fusionauth_client` gem.
-
-If you have `bundler` installed, run `bundle install` in the `pingidentity` directory. Otherwise, install the needed gems another way.
-
-### Use The Script
-
-You can see the output of the script by running it with the `-h` option.
-
-```sh title="Running the import script with the help command line switch"
+```shell-session
 ruby ./import.rb -h
 ```
 
-The output will be similar to the following.
+The script prints the following help:
 
-```sh title="The help output of the import.rb script"
+```plaintext title="The help output of the import.rb script"
 Usage: import.rb [options]
     -l, --link-social-accounts       Link social accounts, if present, after import. This operation is slower than an import.
     -r APPLICATION_IDS,              A comma separated list of existing applications Ids. All users will be registered for these applications.
@@ -804,25 +649,24 @@ Usage: import.rb [options]
     -h, --help                       Prints this help.
 ```
 
-For the script to work correctly, set the following switches, unless the defaults work for you.
+Set the following options, unless the defaults work for you:
 
-* `-u` should point to the location of the user export file you obtained, unless the default works.
-* `-f` should point to your FusionAuth instance. If you are testing locally, it will probably be `http://localhost:9011`.
-* `-k` should be set to the value of the API key created above.
-* `-t` should be set to the Id of the testing tenant created above.
+* `-u`: the path of the `users.json` file.
+* `-f`: the URL of your FusionAuth instance, such as `http://localhost:9011` for a local test.
+* `-k`: the API key.
+* `-t`: the Id of the test Tenant.
 
-The `-o` and `-l` switches will attempt to create links for any users authenticated via Google or another social identity provider found in the user data file.
+The `-l` and `-o` options link users to social Identity Providers, such as Google, that appear in the user file. Create the Identity Providers in FusionAuth first, or the links fail. Linking runs slower than the import. To save time, import the users without `-l`, and then run the script again with `-o` to create only the links. Social [[account linking]] requires FusionAuth `1.28.0` or later and version `1.28.0` or later of the `fusionauth_client` gem.
 
-If you are loading users with social account authentication, you must create the social identity providers in FusionAuth beforehand or the links will fail. Additionally, creating a link is not currently optimized in the same way that loading a user is. It may make sense to import all the users in one pass (omitting the `-l` switch) and then create the links using the `-o` switch in a second pass after the users are imported.
+Run the import:
 
-<Aside type="note">
-  The social [[account linking]] functionality will only work with FusionAuth version 1.28 or above. The `fusionauth_client` library must be >= 1.28.
-</Aside>
+```shell-session
+ruby ./import.rb -f http://localhost:9011 -k '...' -t '...' -u users.json
+```
 
-When you run the script, you should get an output similar to the following.
+The script prints output similar to the following:
 
-```sh title="Import script output"
-$ ruby ./import.rb -f http://localhost:9011 -k '...' -t '...' -u users.json
+```plaintext title="Import script output"
 FusionAuth Importer : IdentityServer
  > User file: users.json
   >> 2 users found in JSON file
@@ -832,74 +676,62 @@ Duplicate users 0
 Import complete. 2 users imported.
 ```
 
-#### Enhancing The Script
+The script's `map_user` method sets the following User fields: **`id`**, **`active`**, **`email`**, **`verified`**, **`insertInstant`**, and **`expiry`**. The `-r` option adds Registrations. Imported users keep their Ping Identity user Id.
 
-You may want to migrate additional data. Currently, the following attributes are migrated:
+The `map_user` method doesn't set **`username`**. When users log in with a username, add **`username`** to `map_user`. To import other attributes, roles, or Group memberships, change `map_user` to build the matching JSON. For more information, see the [Import Users API](/docs/apis/users/import).
 
-* `user_id`
-* `email`
-* `email_verified`
-* `username`
-* `insertInstance`
-* `registrations`, if supplied
+#### Verify the Import
 
-The migrated user will have the original Ping Identity user Id. If you have additional user attributes to migrate, review and modify the `map_user` method.
+In the Admin UI, navigate to <Breadcrumb>Users</Breadcrumb> and review the imported users.
 
-You may also want to assign roles or associate users with groups by creating the appropriate JSON data structures in the import call. These are documented in the [Import User API docs](/docs/apis/users/import). This will require modifying the `import.rb` code.
-
-### Verify The Bulk Import
-
-Log in to the FusionAuth Admin UI and review the user entries to ensure the data was correctly imported.
-
-<Screenshot id="migration-users-list" url="/admin/user/" crop="[data-migration-window]" cropPadding={0} chrome={true} alt="List imported users.">
-  <Highlight selector="[data-hl='migration-users']" />
-</Screenshot>
-
-### The Final Destination of Bulk Imported Users
-
-<FinalDestination migration_source_dir={migration_source_dir} />
-
-Now that you have all the users imported, you need to reset their passwords.
+Before the final import, set `-t` to the Id of the production Tenant. To start over, delete the test Tenant as described in [Move to Production](#move-to-production).
 
 ### Reset Passwords
 
-Users may reset their password using the `Forgot Password` link on the login page, or you can use the API calls documented below to do it.
+The import script gives each user a random password, so every user must reset the password. Users can use the forgot password link on the login page. You can also send every user a reset email with the [Forgot Password API](/docs/apis/users/forgot-password).
 
 <Aside type="caution">
-  This script will send an email to every imported user. Ensure your SMTP server can handle the volume. Configure your SMTP server in <Breadcrumb>Tenants -> Your Tenant -> Email</Breadcrumb>.
+  The script below sends an email to every imported user. Confirm that your SMTP server can handle the volume. Configure the SMTP server in <Breadcrumb>Tenants -> Your Tenant -> Email</Breadcrumb>.
 </Aside>
 
-Review the `Change Password` template to ensure the messaging is correct. Here is [more information on modifying the template](/docs/email/template-reference/account/forgot-password).
+To send the emails:
 
-Retrieve the `loginId` from the Ping Identity JSON export files and place it in a single file. The `loginId` will either be the username or the email address. Update the script below to use the API Key created in [Set Up FusionAuth](#set-up-fusionauth) step.
+<Steps>
 
-The script below will call the [forgot password API](/docs/apis/users/forgot-password) for every user. It sleeps periodically to avoid overloading the SMTP server. Make sure the API Key has the `POST` to the `api/user/forgot-password` endpoint permission enabled.
+1. Review the Forgot Password email template. For more information, see [Forgot Password](/docs/email/template-reference/account/forgot-password).
+1. Put the `loginId` of every user in one file, one per line. The `loginId` is the username or the email address from the Ping Identity export.
+1. Set `API_KEY`, `LOGIN_ID_FILE`, and `FA_HOST` in the following script. Use the API key from [Add an API Key](#add-an-api-key).
 
-```sh title="Example User Password Reset"
-#!/bin/bash
-API_KEY=...
-LOGIN_ID_FILE=...
-FA_HOST=...
+    ```shell title="Example User Password Reset"
+    #!/bin/bash
+    API_KEY=...
+    LOGIN_ID_FILE=...
+    FA_HOST=...
 
-for loginId in `cat $LOGIN_ID_FILE`; do
-  sleep $[( $RANDOM % 10 > 8)] # sleeps 1 second ~10% of the time
-  RES=`curl --max-time 600 \
-       -s -w "%{http_code}" \
-       -H "Authorization: $API_KEY" \
-       -H "Content-type: application/json" \
-       -XPOST \
-       $FA_HOST/api/user/forgot-password \
-       -d '{"loginId": "'$loginId'","sendForgotPasswordEmail": true}'`
-  if [ "$RES" -ne "200" ]; then
-    echo "Error: $RES";
-    exit 1;
-  fi
-done
-```
+    for loginId in `cat $LOGIN_ID_FILE`; do
+      sleep $[( $RANDOM % 10 > 8)] # sleeps 1 second ~10% of the time
+      RES=`curl --max-time 600 \
+           -s -w "%{http_code}" \
+           -H "Authorization: $API_KEY" \
+           -H "Content-type: application/json" \
+           -XPOST \
+           $FA_HOST/api/user/forgot-password \
+           -d '{"loginId": "'$loginId'","sendForgotPasswordEmail": true}'`
+      if [ "$RES" -ne "200" ]; then
+        echo "Error: $RES";
+        exit 1;
+      fi
+    done
+    ```
 
-At the end of this process, you have imported the user data and enabled users to reset their passwords to a known value.
+1. Run the script. The script calls the Forgot Password API for each user, and sleeps now and then to avoid overloading the SMTP server.
+
+</Steps>
+
+## Migrate Everything Else
+
+<WhatNext migration_source_name={migration_source_name} />
 
 ## Additional Support
 
 <AdditionalSupport />
-
