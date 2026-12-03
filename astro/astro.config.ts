@@ -347,6 +347,8 @@ const config = defineConfig({
     process.env.PROD !== 'true' && markdownLinkSyntaxChecker(),
     process.env.PROD !== 'true' && linkChecker({
       failOnBrokenLinks: true,
+      // folder index pages deploy as <folder>/index.html, so links to them need the trailing slash
+      trailingSlash: 'directory',
       verbose: false,
       // Pages whose content we don't want to crawl (URL path, prefix string or RegExp)
       excludeSourcePages: [

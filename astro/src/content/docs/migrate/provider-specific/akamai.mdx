@@ -51,16 +51,16 @@ When you are migrating from another provider, you can do a bulk or slow migratio
 Here is how a bulk migration process might work:
 
 1. Export all user data from the Akamai API.
-2. Convert the user data into FusionAuth-compatible objects and import the data into FusionAuth.
+1. Convert the user data into FusionAuth-compatible objects and import the data into FusionAuth.
 
-Instead, if you are willing to perform a slow migration, also known as a gradual or online migration, you can allow your users to log in to Akamai via FusionAuth, and have FusionAuth transparently migrate their data. Slow migrations in FusionAuth use [Connectors](/docs/users/provision/connectors), a paid feature.
+Instead, if you are willing to perform a slow migration, also known as a gradual or online migration, you can allow your users to log in to Akamai via FusionAuth, and have FusionAuth transparently migrate their data. Slow migrations in FusionAuth use [Connectors](/docs/users/provision/connectors/), a paid feature.
 
 A slow migration would look like this:
 
 1. Export all user data from the Akamai API.
-2. Configure a FusionAuth Connector to call an intermediary web service whenever a user logs in.
-3. Write the intermediary web service that will call Akamai with the user's credentials and save the password to FusionAuth.
-4. Once you have migrated a large enough portion of your users, you can switch off the Connector and cancel your Akamai subscription.
+1. Configure a FusionAuth Connector to call an intermediary web service whenever a user logs in.
+1. Write the intermediary web service that will call Akamai with the user's credentials and save the password to FusionAuth.
+1. Once you have migrated a large enough portion of your users, you can switch off the Connector and cancel your Akamai subscription.
 
 This tutorial will cover all the bulk- and slow-migration steps.
 
@@ -147,7 +147,7 @@ You can export your own schema from the <Breadcrumb>MANAGE SCHEMAS</Breadcrumb> 
 
 ![Export user schema from the web interface](/img/docs/lifecycle/migrate-users/provider-specific/akamai/exportSchema.png)
 
-While you can export users from the Akamai web interface, it [does not export all properties](https://techdocs.akamai.com/identity-cloud/docs/why-you-only-get-back-a-limited-set-of-attributes-when-you-export-your-user-profiles) unless you [modify the search setting](https://techdocs.akamai.com/identity-cloud/docs/modify-user-profile-search-display-attributes). The problem is the setting documentation does not explain how to get lists of values for a user – like addresses and clients. It is therefore simpler to [use the API to get all information for a user](https://techdocs.akamai.com/identity-cloud/docs/search-for-user-profiles#example-1-return-all-the-users-in-an-entity-type), and this is what you'll do in this tutorial.
+While you can export users from the Akamai web interface, it [does not export all properties](https://techdocs.akamai.com/identity-cloud/docs/why-you-only-get-back-a-limited-set-of-attributes-when-you-export-your-user-profiles) unless you [modify the search setting](https://techdocs.akamai.com/identity-cloud/docs/modify-user-profile-search-display-attributes). The problem is the setting documentation does not explain how to get lists of values for a user, like addresses and clients. It is therefore simpler to [use the API to get all information for a user](https://techdocs.akamai.com/identity-cloud/docs/search-for-user-profiles#example-1-return-all-the-users-in-an-entity-type), which is what you'll do in this tutorial. To fetch one user, see the [Akamai individual user export API](https://techdocs.akamai.com/identity-cloud-entity/reference/post-entity).
 
 To access the API, you need an API key.
 
@@ -181,7 +181,7 @@ If you get the error `"error_description":"the provided client does not have aut
 
 If you have a large number of users, you might have to [partition your extract requests](https://techdocs.akamai.com/identity-cloud/docs/search-for-user-profiles#example-2-find-users-with-a-birthday). You can use filters to separate users into groups, for example, `-d filter="gender='male'"`
 
-The users file should look like the abridged results below. Note that lists, like clients and roles, are kept in arrays, and the user's password hash is returned in the `password` sub-property using [[bcrypt]].
+The users file should look like the abridged results below. Lists, like clients and roles, are kept in arrays, and the user's password hash is returned in the `password` sub-property using [[bcrypt]].
 
 ```json
 {
@@ -245,7 +245,7 @@ If you don't have your own `users.json` file, copy the sample from `exampleData/
 
 The code in `src/1_addRoles.mjs` loops through every user and every role, and creates a random UUID for each role. It sends the roles and UUIDs to FusionAuth using the API key created in `fusionauthDocker/kickstart/kickstart.json`. When running this code against your real FusionAuth instance, alter the constants at the top of the file to use your URL and API key.
 
-Note that both FusionAuth and the JavaScript files in this guide must use the same network, so that the JavaScript container has access to the FusionAuth container. In the Docker Compose file, that network is called `faNetwork`.
+Both FusionAuth and the JavaScript files in this guide must use the same network, so that the JavaScript container has access to the FusionAuth container. In the Docker Compose file, that network is called `faNetwork`.
 
 ### Prepare Users For Import To FusionAuth
 
@@ -276,7 +276,7 @@ You will need to change the User Registrations Ids to match those of your applic
 
 Carefully read the `getFaUserFromUser()` function and make sure that the user information you need is imported correctly. If any information is not needed, you can comment out the related lines.
 
-If you are uncertain about what a user attribute in FusionAuth does, read more in the [user guide](/docs/apis/users), as linked in the [general migration guide](/docs/migrate/) previously recommended.
+If you are uncertain about what a user attribute in FusionAuth does, read more in the [user guide](/docs/apis/users/), as linked in the [general migration guide](/docs/migrate/) previously recommended.
 
 ### Save The User Details To FusionAuth
 
@@ -351,7 +351,7 @@ Change the parameters in the command above to match your application:
 - Verify that your form and field names match the defaults. If they differ, browse to <Breadcrumb>REGISTRATION BUILDER</Breadcrumb> and edit the `standard` form to find your login form name.
   ![Akamai forms](/img/docs/lifecycle/migrate-users/provider-specific/akamai/akamaiForms.png)
 
-Note that the JSON response returns the user's details in the **capture_user** field.
+The JSON response returns the user's details in the **capture_user** field.
 
 Any HTTP response other than code 200 is an error. Even if the response is 200, you still need to check the **stat**: `ok` field. Akamai API error messages are very descriptive and should help you find the problem with your command quickly, for example:
 
@@ -422,7 +422,7 @@ Save the changes by clicking the save icon at the top right.
 The next step is to write the small service that forwards the user's login Id and password to Akamai and returns the user details that will be saved to FusionAuth if the login is successful.
 
 <Aside type='note'>
- Documentation on the inputs and outputs a Connector expects is [here](/docs/users/provision/connectors/generic-connector).
+ For the inputs and outputs a Connector expects, see [Generic Connector](/docs/users/provision/connectors/generic-connector).
 </Aside>
 
 The Connector makes a POST request to the URL you specify, and expects a JSON object containing a user in return.
@@ -447,7 +447,7 @@ If the credentials are valid, the user's details returned from Akamai are conver
 docker run --init  -it --rm --name "app" -v ".:/app" -w "/app" --network faNetwork node:24.0.1-alpine3.21 sh -c  "node 4_connectorService.mjs";
 ```
 
-Note that the container is named `app`, which matches the URL entered for the connector service in FusionAuth earlier, `http://app`. When configuring your real import service for production, ensure both values match its new location.
+The container is named `app`, which matches the URL entered for the connector service in FusionAuth earlier, `http://app`. When configuring your real import service for production, ensure both values match its new location.
 
 ### Log In With A Test User
 
@@ -464,7 +464,7 @@ Log in with the username and password for the user you created earlier, such as 
 <Aside type="note">
   After a successful test login, the user will be redirected to a URL like `https://example.com/?code=2aUqU0ZhQCjtz0fnrFL_i7wxhIAh7cTfxAXEIpJE-5w&locale=en&userState=AuthenticatedNotRegistered`.
 
-  This occurs because you haven't set up a web application to handle the authorization code redirect yet. This is an important next step, but it's beyond the scope of this document. For an example of how to do this, follow a [quickstart](/docs/quickstarts).
+  This occurs because you haven't set up a web application to handle the authorization code redirect yet. This is an important next step, but it's beyond the scope of this document. For an example of how to do this, follow a [quickstart](/docs/quickstarts/).
 </Aside>
 
 If you log out and log in again with the same user, you'll notice that `Request received` will not show in the web service console. This is because FusionAuth is now using its own authentication service, as the original user password has been hashed and saved in the FusionAuth database.
@@ -498,14 +498,3 @@ Check what roles and features are used in Akamai for your real application and c
 ## Additional Support
 
 <AdditionalSupport />
-
-## Further Reading
-
-- [Docker](https://docs.docker.com/get-docker)
-- [Akamai concepts](https://identitydocs.akamai.com/getting-started/api-login/step1/page1-deliverables)
-- [Akamai schemas](https://techdocs.akamai.com/identity-cloud/docs/manage-user-profile-schemas-in-console)
-- [Akamai user export API](https://techdocs.akamai.com/identity-cloud/docs/search-for-user-profiles#example-1-return-all-the-users-in-an-entity-type)
-- [Akamai individual user export API](https://techdocs.akamai.com/identity-cloud-entity/reference/post-entity)
-- [FusionAuth user import API](/docs/apis/users/import#request)
-- [FusionAuth import scripts GitHub repository](https://github.com/fusionauth/fusionauth-import-scripts)
-- [JavaScript streaming library](https://github.com/uhop/stream-json)

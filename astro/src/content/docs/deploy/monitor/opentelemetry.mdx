@@ -16,7 +16,7 @@ OpenTelemetry does not handle storage, data aggregation (counting things), or vi
 
 For example, you could run the OpenTelemetry Java agent before running your app. The agent would monitor the RAM use of your app as a metric and send it to an OpenTelemetry Collector, which would forward the metric to another service for saving, counting, and displaying in a dashboard.
 
-Please read the [FusionAuth monitoring overview](/docs/deploy/monitor) before proceeding. The overview explains the FusionAuth metrics, the activities that comprise a complete monitoring workflow, and the tools that complement OpenTelemetry, such as Prometheus and Elastic (which have their own FusionAuth guides). Review the [alternative monitoring services](/docs/deploy/monitor#overview-of-popular-monitoring-tools) in the overview to ensure that OpenTelemetry is the right tool for your needs.
+Please read the [FusionAuth monitoring overview](/docs/deploy/monitor/) before proceeding. The overview explains the FusionAuth metrics, the activities that comprise a complete monitoring workflow, and the tools that complement OpenTelemetry, such as Prometheus and Elastic (which have their own FusionAuth guides). Review the [alternative monitoring services](/docs/deploy/monitor/#overview-of-popular-monitoring-tools) in the overview to ensure that OpenTelemetry is the right tool for your needs.
 
 <Aside type="note">
 FusionAuth doesn't support OpenTelemetry instrumentation for traces. For more information and to find status, see the [open GitHub issue to add instrumentation for traces](https://github.com/FusionAuth/fusionauth-issues/issues/1665).
@@ -50,24 +50,24 @@ graph LR
 
 This diagram shows three components that could die and need monitoring: the PostgreSQL database, FusionAuth, and your app (web server) that directs users to FusionAuth for login. In this guide, you'll focus on monitoring FusionAuth.
 
-The tool you'll use to monitor FusionAuth is the OpenTelemetry Collector. It consists of two types of components:
+The tool you'll use to monitor FusionAuth is the OpenTelemetry Collector. The Collector consists of the following types of components:
 
 - A **receiver**, which monitors a container or application and either directly produces its metrics or receives its metrics from another tool.
 - An **exporter**, which exposes these metrics to other tools.
 
 The Collector can also process the values it receives before exporting them.
 
-Since you don't have access to the FusionAuth source code, there are three ways you can use OpenTelemetry to export FusionAuth metrics:
+Since you don't have access to the FusionAuth source code, you can use OpenTelemetry to export FusionAuth metrics in the following ways:
 
 - Run an OpenTelemetry exporter inside the FusionAuth Docker container to monitor the Java Virtual Machine (JVM) in which FusionAuth runs. The FusionAuth team does not recommend this approach. You have to alter the provided Docker image to include the Java agent and to alter the image every time FusionAuth releases an update. The metrics the JVM provides also do not provide any useful information beyond the data provided by monitoring the container itself.
 - Run an OpenTelemetry exporter in its own Docker container on your host. This will allow you to know whether FusionAuth is up and receive basic container health metrics, like CPU and RAM use.  Usually, the OpenTelemetry container requires administrative permissions to the Docker engine to get metrics about the FusionAuth container status, but OpenTelemetry can read metrics in the older Prometheus format provided by FusionAuth, so administrative permissions aren't required in this case.
 - Write a custom script to request metrics from the FusionAuth API and forward them to an OpenTelemetry collector. This will allow you to monitor specific FusionAuth metrics, like application errors and user login rates.
 
-In this guide, you'll set up the last two options.
+In this guide, you'll set up the second and third options.
 
-If you are not using a paid cloud service, you will need to install Prometheus to view the OpenTelemetry metrics. That installation is explained briefly in this guide, but please work through the [Prometheus monitoring guide](/docs/deploy/monitor/prometheus) too. OpenTelemetry also monitors more than Prometheus — OpenTelemetry can trace an entire web request across services, instead of recording only a metric at a point in time.
+If you are not using a paid cloud service, you will need to install Prometheus to view the OpenTelemetry metrics. That installation is explained briefly in this guide, but please work through the [Prometheus monitoring guide](/docs/deploy/monitor/prometheus) too. OpenTelemetry also monitors more than Prometheus. OpenTelemetry can trace an entire web request across services, instead of recording only a metric at a point in time.
 
-So why use OpenTelemetry if you are not using a paid monitoring service, do not need to trace requests inside FusionAuth, and could just use Prometheus by itself? For most FusionAuth users, there probably isn't any reason to use OpenTelemetry — Prometheus alone should be enough to monitor whether FusionAuth is up and running correctly. The only advantage running an OpenTelemetry collector offers is that it allows you to write a script that requests custom metrics (like user login counts) from the FusionAuth API and sends them through the OpenTelemetry collector to Prometheus, so you can get more detail about specific FusionAuth processes than you can get from Prometheus alone.
+So why use OpenTelemetry if you are not using a paid monitoring service, do not need to trace requests inside FusionAuth, and could use Prometheus by itself? For most FusionAuth users, there probably isn't any reason to use OpenTelemetry. Prometheus alone should be enough to monitor whether FusionAuth is up and running correctly. The only advantage running an OpenTelemetry collector offers is that it allows you to write a script that requests custom metrics (like user login counts) from the FusionAuth API and sends them through the OpenTelemetry collector to Prometheus, so you can get more detail about specific FusionAuth processes than you can get from Prometheus alone.
 
 <Aside type="note">
 If you're wondering how Prometheus can poll the OpenTelemetry Collector for metrics if the Collector doesn't store metrics, it's because the Collector keeps recently received metrics in RAM. However, the Collector does not store them for long or persist metrics to disk.
@@ -201,7 +201,7 @@ service:
       exporters: [prometheus]
 ```
 
-The Collector is configured to pull metrics from the apps it monitors (`receivers`) and allow other apps (`exporters`) to pull metrics from it. In this case, the Collector pulls metrics from FusionAuth in the Prometheus format every 15 seconds on `http://fa:9011/api/prometheus/metrics` using the API key set in the kickstart configuration file. Only one exporter is exposed — metrics in the Prometheus format on port `8889` (OpenTelemetry Collector exposes metrics about itself on port `8888`). For more information, see the [configuration documentation](https://opentelemetry.io/docs/collector/configuration/).
+The Collector is configured to pull metrics from the apps it monitors (`receivers`) and allow other apps (`exporters`) to pull metrics from it. In this case, the Collector pulls metrics from FusionAuth in the Prometheus format every 15 seconds on `http://fa:9011/api/prometheus/metrics` using the API key set in the kickstart configuration file. Only one exporter is exposed: metrics in the Prometheus format on port `8889` (OpenTelemetry Collector exposes metrics about itself on port `8888`). For more information, see the [configuration documentation](https://opentelemetry.io/docs/collector/configuration/).
 
 <Aside type="tip">
 The FusionAuth kickstart configuration files created a superuser API key. For improved security in production, rather create an API key with only the `GET` permission for the `/api/prometheus/metrics` endpoint.
@@ -388,18 +388,12 @@ Now you can run the script with `./app.sh` and add `echo` statements to debug ea
 
 You can add any other metrics you want to this bash script.
 
-FusionAuth has too [many metrics](/docs/deploy/monitor#metrics) to discuss in this article. You will need to decide which are important for you to monitor by reading the documentation.
+FusionAuth has too [many metrics](/docs/deploy/monitor/#metrics) to discuss in this article. You will need to decide which are important for you to monitor by reading the documentation.
 
-In addition to the metrics available through the various FusionAuth APIs, you can create your own metrics using any events that trigger [webhooks](/docs/events). A webhook can call another Docker container (created by you) that listens for incoming events and forwards them to the Collector.
+In addition to the metrics available through the various FusionAuth APIs, you can create your own metrics using any events that trigger [webhooks](/docs/events/). A webhook can call another Docker container (created by you) that listens for incoming events and forwards them to the Collector.
 
 A useful metric to start with is login counts. If this number drops from the average, it's a good sign something might be wrong with your system.
 
 ## Next Steps
 
 OpenTelemetry is not a standalone tool. Read the FusionAuth guides to [Prometheus](/docs/deploy/monitor/prometheus) and [Elastic](/docs/deploy/monitor/elastic) to choose a complete system that provides a dashboard with alerts you can use in conjunction with OpenTelemetry.
-
-## Further Reading
-
-- [FusionAuth monitoring overview](/docs/deploy/monitor)
-- [FusionAuth metrics](/docs/deploy/monitor#metrics)
-- [OpenTelemetry Collector configuration documentation](https://opentelemetry.io/docs/collector/configuration)
