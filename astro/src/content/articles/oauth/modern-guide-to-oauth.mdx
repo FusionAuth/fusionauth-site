@@ -340,8 +340,8 @@ This code immediately redirects the browser to the OAuth server. However, if you
 * `redirect_uri` - this is the URL in your application to which the OAuth server will redirect the user to after they log in. This URL must be registered with the OAuth server and it must point to a controller in your app (rather than a static page), because your app must do additional work after this URL is called.
 * `state` - technically this parameter is optional, but it is useful for preventing various security issues. This parameter is echoed back to your application by the OAuth server. It can be anything you might need to be persisted across the OAuth workflow. If you have no other need for this parameter, I suggest setting it to a large random string. If you need to have data persisted across the workflow, I suggest URL encoding the data and appending a random string as well.
 * `response_type` - this should always be set to `code` for this grant. This tells the OAuth server you are using the Authorization Code grant.
-* `scope` - this is also an optional parameter, but in some of the above modes, this will be required by the OAuth server. This parameter is a space separated list of strings. You might also need to include the `offline` scope in this list if you plan on using refresh tokens in your application (we'll refresh tokens later).
-* `code_challenge` - this an optional parameter, but provides support for PKCE. This is useful when there is not a backend that can handle the final steps of the Authorization Code grant. This is known as a "public client". There aren't many cases of applications that don't have backends, but if you have something like a mobile application and you aren't able to leverage a server-side backend for OAuth, you must implement PKCE to protect your application from security issues. The security issues surrounding PKCE are out of the scope of this guide, but you can find numerous articles online about them. PKCE is also recommended by the [OAuth 2.1 draft](/articles/oauth/differences-between-oauth-2-oauth-2-1).
+* `scope` - this is also an optional parameter, but in some of the above modes, this will be required by the OAuth server. This parameter is a space separated list of strings. You might also need to include the `offline` scope in this list if you plan on using refresh tokens in your application (we'll cover refresh tokens later).
+* `code_challenge` - this is an optional parameter, but provides support for PKCE. This is useful when there is not a backend that can handle the final steps of the Authorization Code grant. This is known as a "public client". There aren't many cases of applications that don't have backends, but if you have something like a mobile application and you aren't able to leverage a server-side backend for OAuth, you must implement PKCE to protect your application from security issues. The security issues surrounding PKCE are out of the scope of this guide, but you can find numerous articles online about them. PKCE is also recommended by the [OAuth 2.1 draft](/articles/oauth/differences-between-oauth-2-oauth-2-1).
 * `code_challenge_method` - this is an optional parameter, but if you implement PKCE, you must specify how your PKCE `code_challenge` parameter was created. It can either be `plain` or `S256`. We never recommend using anything except `S256` which uses SHA-256 secure hashing for PKCE.
 * `nonce` - this is an optional parameter and is used for OpenID Connect. We don't go into much detail of OpenID Connect in this guide, but we will cover a few aspects including Id tokens and the `nonce` parameter. The `nonce` parameter will be included in the Id token that the OAuth server generates. We can verify that when we retrieve the Id token. This is discussed later.
 
@@ -867,7 +867,7 @@ Now that we have covered the Authorization Code grant in detail, let's look at n
 
 If you are implementing the **Local login and registration** mode, then your application is using OAuth to log users in. This means that after the OAuth workflow is complete, the user should be logged in and the browser should be redirected to your application or the native app should have user information and render the appropriate views.
 
-For our example TWGTL application, we want to send the user to their ToDo list after they have logged in. In order to log the user in to the TWGTL application, we need to create a session of some sort for them. Similar to the `state` and other values discussed above, are two ways to handle this:
+For our example TWGTL application, we want to send the user to their ToDo list after they have logged in. In order to log the user in to the TWGTL application, we need to create a session of some sort for them. Similar to the `state` and other values discussed above, there are two ways to handle this:
 
 * Cookies
 * Server-side sessions
@@ -1121,7 +1121,7 @@ router.post('/refresh', async (req, res, next) => {
 module.exports = router;
 ```
 
-Here's the `refreshJWT` code which actually performs the token refresh:
+Here's the `refreshJWTs` code which actually performs the token refresh:
 
 ```javascript
 common.refreshJWTs = async (refreshToken) => {
@@ -1538,7 +1538,7 @@ Say you wanted to print images from your Pinterest account. But:
 * Without downloading the images and uploading them again to a printing website
 * Without sharing your Pinterest username and password with the printing website
 
-In this case, you could authorize the printing website to have read-only access to your Pinterest photos using OAuth2.0. You may remember this as the [Third-party service authorization mode](/articles/oauth/modern-guide-to-oauth#third-party-service-authorization).
+In this case, you could authorize the printing website to have read-only access to your Pinterest photos using OAuth 2.0. You may remember this as the [Third-party service authorization mode](/articles/oauth/modern-guide-to-oauth#third-party-service-authorization).
 
 You can do this using OAuth 2.0. Here's a diagram of the Authorization Code grant, which we previously examined, but looking at it solely from the point of third party access.
 
@@ -1621,7 +1621,7 @@ OAuth 2.0 typically requires static, out of band initial configuration. For exam
 
 During Client registration, the third party application provides information like the client type, a redirect URL where the authorization code can be sent, and other related information including a website and description. The Authorization Server then generates a client Id and a client secret.
 
-Some clients can safely keep secret values such as the client secret, and are known confidential clients. Others, such as JavaScript Single Page Applications (SPAs) cannot, because their source code can be examined for secrets. These are known as public clients.
+Some clients can safely keep secret values such as the client secret, and are known as confidential clients. Others, such as JavaScript Single Page Applications (SPAs) cannot, because their source code can be examined for secrets. These are known as public clients.
 
 ## Conclusion
 

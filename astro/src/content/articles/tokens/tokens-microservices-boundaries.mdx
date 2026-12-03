@@ -33,7 +33,7 @@ But what happens after this? There are four scenarios:
 * There is no authorization process within the system. Any request that has been validated by the API gateway is forwarded on. The token is passed on as well and data may be extracted from it, but it is trusted and not validated again.
 * The token is passed through. Any request that has been validated by the API gateway is forwarded on. The token may be passed through and validated by each of the microservices. They can extract data from the JWT after the validation.
 * The token is re-issued. The token may be parsed apart and re-issued. The data may be the same or sanitized. The signing algorithm, the lifetime and other attributes of the token can be modified. When the token arrives at the microservice, it can be validated and user data can be extracted.
-* The token data is completely extracted. Claims are pulled off the token and put into a headers or the body of the request. The API gateway provides an API key which is validated by the microservices.
+* The token data is completely extracted. Claims are pulled off the token and put into headers or the body of the request. The API gateway provides an API key which is validated by the microservices.
 
 All of these scenarios have different tradeoffs. Let's look at each one in more detail, with an example request made by a client to retrieve a user's todos.
 
@@ -58,7 +58,7 @@ Here the token is provided to the microservices and they each validate the signa
 You'll typically handle this with, in increasing order of effort and customizability: 
 
 * a service mesh such as [Linkerd](https://linkerd.io/) or [Istio](https://istio.io/)
-* an ambassador container running nginx plus an [token processing nginx library](https://github.com/zmartzone/lua-resty-openidc) or a similar proxy like [airbag](https://github.com/Soluto/airbag)
+* an ambassador container running nginx plus a [token processing nginx library](https://github.com/zmartzone/lua-resty-openidc) or a similar proxy like [airbag](https://github.com/Soluto/airbag)
 * the code embedded in a library in your microservice which can then validate the signature and claims 
 
 For example, if using Istio, you'd apply this command to create a request authentication policy, which confirms information about who created the JWT and validates the signature of the JWT.
@@ -236,13 +236,13 @@ func main() {
 
 You'll want to do key validation in the microservices, either with an ambassador or in the code. 
 
-While this requires more custom code, the benefits of re-issuing the token mean that the microservices have less to deal with, the risk of a token being stolen have decreased, and you have more flexibility around performance and algorithm choice.
+While this requires more custom code, the benefits of re-issuing the token mean that the microservices have less to deal with, the risk of a token being stolen has decreased, and you have more flexibility around performance and algorithm choice.
 
 ## Full Extraction
 
 Finally, the API gateway can extract the contents of the token entirely and turn it into a header or body parameter rather than re-issuing the token.
 
-![The gateway extracts needed data from the token as passes it as a header or form parameter.](/img/articles/tokens-microservices-boundaries/extraction.png)
+![The gateway extracts needed data from the token and passes it as a header or form parameter.](/img/articles/tokens-microservices-boundaries/extraction.png)
 
 This is helpful for situations where you are bolting on token based authentication, but the service expects values to be in normal HTTP headers or the body and it isn't worth it to upgrade it to process tokens. This could happen either right after the API gateway forwards the request or right before the container receives it.
 
