@@ -160,15 +160,13 @@ This API does not return a JSON response body.
 
 <CompleteLoginText idp_display_name="Apple" token_text_with_article="an id token" token_text="id token" />
 
-Apple requires you use a hybrid grant. At a high level, the steps you'll follow are:
+To complete the login, you need an authorization code and an id token from the same Apple authorization:
 
-* Begin the Authorization Code grant with Apple using a hybrid grant: `response_type=code id_token`.
-* Collect the two values, `code` and `id_token` sent to you by Apple on the [[redirect URL]] specified by the `redirect_uri` query parameter.
-* Send these values to the FusionAuth IdP Login API to complete the login process. The API call, parameters to provide, and response are described below.
+1. On the web, send the user to the Apple authorization endpoint with **`response_type`** set to `code id_token`, which OpenID Connect calls the hybrid flow. Set **`response_mode`** to `form_post`, because Apple requires `form_post` when you request the `name` or `email` scope. For more information, see [Incorporating Sign in with Apple into Other Platforms](https://developer.apple.com/documentation/signinwithapple/incorporating-sign-in-with-apple-into-other-platforms) in the Apple documentation. In a native app, Sign in with Apple returns both values in one response.
+1. Collect the **`code`** and the **`id_token`** from the Apple response. On the web, Apple sends both values to the **`redirect_uri`**.
+1. Send both values to this API.
 
-<Aside type="note">
-Do not complete the Authorization Code exchange with Apple using the [[Token endpoint]].
-</Aside>
+FusionAuth exchanges the **`code`** with Apple itself, so don't exchange the code at the Apple Token endpoint first. Before the exchange, FusionAuth checks that the **`c_hash`** claim in the **`id_token`** matches the **`code`**. An id token from a different authorization, such as one from an earlier Token endpoint exchange, fails the check.
 
 ### Request
 
