@@ -7,9 +7,14 @@ import Item from 'src/components/docs/release-notes/ReleaseNotesItem.astro';
 import ReleaseNotesDBMigrate from 'src/content/releases/_db-migrate.mdx';
 
 <ReleaseNotesDBMigrate>
-The migration deletes refresh tokens that have neither a Tenant nor an Application. Only SSO refresh tokens created before FusionAuth `1.29.1` match. The migration then adds a constraint to the `refresh_tokens` table that rejects such tokens.
+The migration deletes refresh tokens that have neither a Tenant nor an Application, including:
 
-On PostgreSQL, the migration holds a brief lock on the `refresh_tokens` table, and older nodes can keep reading and writing refresh tokens during the migration. On MySQL, the migration locks the `refresh_tokens` table for the full migration, because adding the constraint copies the table. Plan for a longer migration on MySQL databases with many refresh tokens.
+* SSO refresh tokens created before FusionAuth `1.29.1`. When you update from FusionAuth `1.29.0` or earlier, users with these SSO sessions must log in again.
+* Refresh tokens imported with the [Import Refresh Tokens API](/docs/apis/users/import-refresh-tokens) without an **`applicationId`**. Users with these refresh tokens must log in again.
+
+The migration then adds a constraint to the `refresh_tokens` table that rejects such tokens.
+
+On PostgreSQL, the migration holds a brief lock on the `refresh_tokens` table, and older nodes can keep reading and writing refresh tokens during the migration. On MySQL, refresh token updates and issuance take longer during the migration, because MySQL doesn't support adding the constraint in phases with `NOT VALID`.
 </ReleaseNotesDBMigrate>
 
 <Item category="deprecated" impact="breaking">
@@ -27,24 +32,16 @@ Fixed multiple issues in token validation for the Google, Facebook, Twitch, and 
 When your app sends tokens from a Google, Twitch, or Epic Games client other than the one configured in FusionAuth, update the configured **Client Id** before you update.
 </Item>
 
-<Item category="security">
-Fixed a cross-site scripting issue on the hosted OAuth2 and SAML v2 logout pages.
-</Item>
-
-<Item category="security">
-Fixed an issue where copying an API key with the [API Key API](/docs/apis/api-keys) skipped the permission check that FusionAuth runs when creating a key. When the source key has more permissions than the API key that makes the request, FusionAuth now returns a `400` error.
-</Item>
-
-<Item category="security">
-FusionAuth now masks the registration **`authenticationToken`** in audit log entries.
-</Item>
-
-<Item category="security">
-Updated the bundled Java runtime to `25.0.5.1`, which fixes the Java runtime vulnerability that FusionAuth `1.71.1` mitigated on x86-64 systems.
-</Item>
-
 <Item category="fix" impact="caution">
-The [Import Refresh Tokens API](/docs/apis/users/import-refresh-tokens) now requires **`refreshTokens[x].applicationId`**, even when **`validateDbConstraints`** is `false`. Previously, FusionAuth imported refresh tokens without an Application Id when **`validateDbConstraints`** was `false`, and those tokens never expired.
+The [Import Refresh Tokens API](/docs/apis/users/import-refresh-tokens) now enforces the required **`refreshTokens[x].applicationId`** field when **`validateDbConstraints`** is `false`, the default. Previously, FusionAuth imported refresh tokens without an Application Id in that case. The database migration deletes refresh tokens imported this way, and users with those refresh tokens must log in again. To import SSO sessions, use access token bootstrap instead. For more information, see [Allow Access Token Bootstrap](/docs/authentication/sessions/enable-sso#allow-access-token-bootstrap).
+</Item>
+
+<Item category="enhancement">
+Changed the default **`tenant.rateLimitConfiguration.passwordlessLogin.timePeriodInSeconds`** from `60` to `180`. Tenants that you created or saved in FusionAuth `1.71.0` or `1.71.1` keep the stored value of `60`. To use the new default on those Tenants, set the value to `180`. For more information, see [Customizable Rate Limiting](/docs/security/account-protection/advanced-threat-detection#customizable-rate-limiting).
+</Item>
+
+<Item category="enhancement">
+The Docker image now sets `JDK_JAVA_OPTIONS` to `-XX:+ExitOnOutOfMemoryError`. When the Java runtime runs out of memory, FusionAuth exits, and a container orchestrator such as Kubernetes can restart the container. When you set `JDK_JAVA_OPTIONS` on the container, your value replaces the default, so add `-XX:+ExitOnOutOfMemoryError` to your value. For more information, see [Out-of-Memory Behavior](/docs/deploy/production/install/docker-configuration#out-of-memory-behavior).
 </Item>
 
 <Item category="fix">
@@ -63,12 +60,20 @@ The [User API](/docs/apis/users) and the [Registration API](/docs/apis/registrat
 Fixed errors that FusionAuth logged on shutdown.
 </Item>
 
-<Item category="enhancement">
-Changed the default **`tenant.rateLimitConfiguration.passwordlessLogin.timePeriodInSeconds`** from `60` to `180`. Tenants that you created or saved in FusionAuth `1.71.0` or `1.71.1` keep the stored value of `60`. To use the new default on those Tenants, set the value to `180`. For more information, see [Customizable Rate Limiting](/docs/security/account-protection/advanced-threat-detection#customizable-rate-limiting).
+<Item category="security">
+Fixed a cross-site scripting issue on the hosted OAuth2 and SAML v2 logout pages.
 </Item>
 
-<Item category="enhancement">
-The Docker image now sets `JDK_JAVA_OPTIONS` to `-XX:+ExitOnOutOfMemoryError`. When the Java runtime runs out of memory, FusionAuth exits, and a container orchestrator such as Kubernetes can restart the container. When you set `JDK_JAVA_OPTIONS` on the container, your value replaces the default, so add `-XX:+ExitOnOutOfMemoryError` to your value. For more information, see [Out-of-Memory Behavior](/docs/deploy/production/install/docker-configuration#out-of-memory-behavior).
+<Item category="security">
+Fixed an issue where copying an API key with the [API Key API](/docs/apis/api-keys) skipped the permission check that FusionAuth runs when creating a key. When the source key has more permissions than the API key that makes the request, FusionAuth now returns a `400` error.
+</Item>
+
+<Item category="security">
+FusionAuth now masks the registration **`authenticationToken`** in audit log entries.
+</Item>
+
+<Item category="security">
+Updated the bundled Java runtime to `25.0.5.1`, which fixes the Java runtime vulnerability that FusionAuth `1.71.1` mitigated on x86-64 systems.
 </Item>
 
 <Item category="internal">
