@@ -16,8 +16,10 @@ import astroToc from 'astro-better-toc';
 import { openapiSummary } from './src/plugins/openapi-summary.js';
 import { cssPreload } from './src/plugins/css-preload.mjs';
 import { headingLinks } from './src/plugins/satteri-heading-links.mjs';
+import { focusableTables } from './src/plugins/satteri-focusable-tables.mjs';
 import glossary from 'astro-better-glossary';
 import { glossaryTerms } from 'astro-better-glossary/satteri';
+import { skipLinkedImages } from 'astro-better-lightbox/satteri';
 import ogImages from 'astro-better-og-images';
 import { lazyConditionals, requiredProps } from './src/plugins/satteri-required-props.mjs';
 
@@ -247,6 +249,8 @@ const config = defineConfig({
           requiredProps(),
         ],
         hastPlugins: [
+          skipLinkedImages(), // an image that's a link opens the link, not a lightbox
+          focusableTables(),
           codeBlocks({ excludeLangs: ['mermaid'] }),
           headingLinks({
             content: '#',
