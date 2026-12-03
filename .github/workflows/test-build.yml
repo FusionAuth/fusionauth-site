@@ -6,7 +6,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: read
 
 # a new push to the PR cancels the run for the old commit, freeing its runner slots
 concurrency:
@@ -17,9 +16,9 @@ jobs:
   shakedown:
     runs-on: ubuntu-latest
     steps:
-      # a PR checks out its merge commit, so depth 2 brings the base branch's tip as HEAD^1 for the changed-pages check
       - uses: actions/checkout@v7
         with:
+          # PRs check out GitHub's merge commit; depth 2 fetches its first parent (the base) for the diff
           fetch-depth: 2
 
       - name: Set up Node.js
@@ -74,18 +73,14 @@ jobs:
           key: og-images-${{ runner.os }}-${{ github.run_id }}
           restore-keys: og-images-${{ runner.os }}-
 
-      # the PR's file list comes from the API, so the checkout needs no history
+      # diffs locally instead of calling the GitHub API, which fails under load
       - name: ESLint changed files
         if: github.event_name == 'pull_request'
         env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REF: HEAD^1
         run: |
-          files=$(gh api "repos/$REPO/pulls/$PR_NUMBER/files" --paginate \
-            --jq '.[] | select(.status == "added" or .status == "modified") | .filename')
           cd astro
-          CHANGED_FILES="$files" npm run lint-pr
+          npm run lint-pr
         shell: /usr/bin/bash -e -o pipefail {0}
 
       - name: Run a dev build

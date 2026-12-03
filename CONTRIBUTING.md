@@ -124,6 +124,7 @@ To make a smoothie:
 ### Links
 
 * Link to other pages on `fusionauth.io` with a root-relative path and no trailing slash: `[Users API](/docs/apis/users)`. Don't use the domain or a relative path such as `./users`.
+* Link to RFCs and IETF drafts on `datatracker.ietf.org/doc/html`, not `tools.ietf.org` or `rfc-editor.org`: `[RFC 6749](https://datatracker.ietf.org/doc/html/rfc6749#section-4.1)`. Link to the published RFC instead of a draft when one exists.
 * Make link text describe the destination. Write "see [Account Lockout](/docs/security/account-protection/account-lockout)", not "click [here](...)".
 * Describe the subject first, and put the link in a separate sentence at the end: "For more information, see [Account Lockout](/docs/security/account-protection/account-lockout)." When a link points to a list of fields, write "For a full list of fields, see the [Graph API User reference](https://developers.facebook.com/docs/graph-api/reference/user)." Don't write "See X for the fields."
 
@@ -227,11 +228,11 @@ Put content in `.mdx` files and logic in `.astro` components. A component render
 
 ### Components
 
-Common components are auto-imported into every MDX file, so don't import them. The list includes `Aside`, `APIField`, `Breadcrumb`, `Card`, `ChildCards`, `Details`, `ExtractedCode`, `PlanBlurb`, `Screenshot`, `Steps`, `Table`, `Tabs`, and `TabItem`. The full list is `mdxComponentImports` in `astro/astro.config.ts`. A small Vite plugin, `mdxComponentImporter`, inserts those imports after the front matter.
+Common components are auto-imported into every MDX file, so don't import them. The list includes `Aside`, `APIField`, `Breadcrumb`, `Card`, `ChildCards`, `Details`, `ExtractedCode`, `PlanBlurb`, `Screenshot`, `Steps`, `Table`, `Tabs`, and `TabItem`. The full list is in `astro/src/mdx-components.ts`. A small Vite plugin, `mdxComponentImporter` in `astro/astro.config.ts`, inserts those imports after the front matter.
 
 * An explicit import of an auto-imported component fails the build. Remove the import.
 * If a file imports a different component under the same name, the file's import wins.
-* To auto-import another component, add the component's import line to `mdxComponentImports`.
+* To auto-import another component, add a line for the component to `astro/src/mdx-components.ts`. Editors with the MDX extension read the same list for prop hints.
 
 Everything else needs an explicit import after the front matter, including every [shared partial](#shared-content). Import by the full path from `src`, never a relative path:
 

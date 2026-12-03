@@ -1,0 +1,240 @@
+---
+title: Go
+htmlTitle: FusionAuth QuickStart for Go
+description: Learn how to add FusionAuth login to a Go web app built with the standard library.
+tags: go web quickstart, golang web authentication, go login, golang oauth, go oidc
+icon: /img/icons/golang.svg
+---
+
+This QuickStart explains how to add a login page and authentication to a website built with [Go](https://go.dev/). You'll begin with a simple Go app that allows visitors to edit a file. Then, you'll add authentication to the app with a FusionAuth instance. Finally, you'll extend the app to handle multiple independent users with user data provided by FusionAuth.
+
+This tutorial should take between 5 and 15 minutes; less if you already have prerequisites like Docker installed.
+
+## Prerequisites
+
+This QuickStart requires:
+
+* [Go](https://go.dev/doc/install) 1.27 or later
+* [Docker](https://docs.docker.com/get-started/get-docker/) 23 or later
+
+If you use macOS or Windows, you need one of the following container management tools:
+  * [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+  * [OrbStack](https://docs.orbstack.dev/quick-start) (to use OrbStack for `docker compose` commands after installation, run `docker context use orbstack`)
+  * [Podman](https://podman.io/docs/installation) (in the commands below, replace `docker` with `podman`)
+
+## Create a Simple Go App
+
+For this QuickStart, we'll use a Go app that reads and writes data to a text file. The app uses only the Go standard library: `net/http` for the web server and `html/template` for the page.
+
+<Steps>
+1. Create a folder for the app and navigate into it:
+
+   ```shell-session
+   mkdir go-quickstart && cd go-quickstart
+   ```
+
+1. Create a Go module named `notes` in the current folder:
+
+   ```shell-session
+   go mod init notes
+   ```
+
+   This creates a `go.mod` file, which tracks the app's dependencies.
+
+1. Create a file named `main.go` with the following code:
+
+   <ExtractedCode src="quickstart-go/0-start/main.go" lang="go"/>
+
+   `showNote` reads the note when the page loads, and `saveNote` saves it when the form is submitted.
+
+1. Create a file named `notes.html` with the following code, which displays the note in a form:
+
+   <ExtractedCode src="quickstart-go/0-start/notes.html" lang="html"/>
+
+   The `html/template` package escapes the note text, so a note that contains HTML displays as text.
+
+1. Run the app:
+
+   ```shell-session
+   go run .
+   ```
+
+1. Open the app at [http://localhost:3000](http://localhost:3000).
+
+1. Type "Hello Go" in the text area, then click <Breadcrumb>Save Changes</Breadcrumb>.
+
+1. In a file browser or terminal, look in the `go-quickstart` folder. You should see a new file named `note.txt`, with text content "Hello Go".
+
+1. Press **Ctrl+C** on your keyboard to stop the app.
+</Steps>
+
+## Install and Run FusionAuth
+
+Before we can add authentication to our Go app, we need a local FusionAuth instance:
+
+<Steps>
+1. Open your container management tool (listed in the prerequisites above).
+
+1. From the `go-quickstart` folder, clone the [GitHub repository for the FusionAuth instance you'll use with this QuickStart](https://github.com/FusionAuth/fusionauth-quickstart-app):
+
+   ```shell-session
+   git clone https://github.com/FusionAuth/fusionauth-quickstart-app.git
+   ```
+
+1. Navigate into the cloned directory:
+
+   ```shell-session
+   cd fusionauth-quickstart-app
+   ```
+
+1. To start a local instance of FusionAuth, run the following command (omit the `-d` flag to see all Docker logs):
+
+   ```shell-session
+   docker compose up -d
+   ```
+
+1. Wait until all networks, volumes, and containers show a green status of **Healthy**, **Started**, or **Created**. This may take a few minutes, depending on your network speed and cached dependencies.
+
+1. Open [http://localhost:9011/admin](http://localhost:9011/admin) to access the FusionAuth Admin UI.
+
+1. Log in with these credentials:
+
+   * **Login**: `admin@example.com`
+   * **Password**: `password`
+
+1. Navigate to <Breadcrumb>Applications</Breadcrumb>. In the QuickStart App row, click <Breadcrumb>Select -> Edit</Breadcrumb>, then click the <Breadcrumb>OAuth</Breadcrumb> tab. On this page, you can find your client Id and client secret, and set redirect and logout URLs. In the next part of this QuickStart, we'll use these values to connect our Go app with FusionAuth.
+
+1. Click the logout icon in the top right to log out of the Admin UI. We'll use a different user account to access our Go app, and because FusionAuth supports SSO, we need to log out of our admin account before we can log in as a normal user.
+</Steps>
+
+## Add FusionAuth to the Go App
+
+Now that you have a working instance of FusionAuth and a working Go app, let's use FusionAuth to add login to your Go app:
+
+<Steps>
+1. Navigate out of the `fusionauth-quickstart-app` folder, back to the `go-quickstart` folder that contains `main.go` and `note.txt`:
+
+   ```shell-session
+   cd ..
+   ```
+
+1. Install the dependencies we'll need to authenticate with FusionAuth:
+
+   ```shell-session
+   go get github.com/coreos/go-oidc/v3/oidc@v3.21.0 golang.org/x/oauth2@v0.38.0 github.com/gorilla/sessions@v1.4.0
+   ```
+
+   [go-oidc](https://github.com/coreos/go-oidc) reads FusionAuth's OpenID Connect configuration and validates the [[Id Token::ID token]], and [oauth2](https://pkg.go.dev/golang.org/x/oauth2) builds the login URL and exchanges the authorization code for tokens. [Gorilla sessions](https://github.com/gorilla/sessions) keeps the user logged in with a signed cookie, so the app doesn't need a database for sessions.
+
+1. Replace the contents of `main.go` with the following code (the client Id and client secret are the values we provided for the local FusionAuth instance, and then viewed in the Admin UI):
+
+   <ExtractedCode src="quickstart-go/1-fusionauth-added/main.go" lang="go"/>
+
+   The new code connects the app to FusionAuth:
+
+   * `oidc.NewProvider` finds the login and token endpoints in the OpenID Connect discovery document at `/.well-known/openid-configuration`.
+   * `sessions.NewCookieStore` signs the session cookie with a random key, so users can't change the user Id stored in the cookie. The `HttpOnly` option hides the cookie from JavaScript in the browser. The app runs on plain HTTP, so the cookie doesn't set the `Secure` option.
+   * The `/login` route sends the user to the FusionAuth login page. The route stores a random `state` value and a [[PKCE]] code verifier in the session, and sends the code challenge to FusionAuth.
+   * The `/oauth-callback` route checks the `state` value, exchanges the authorization code and code verifier for tokens, and validates the ID token. The app then stores the user's Id from the `sub` claim in the session.
+   * The `/logout` route deletes the session cookie, then sends the user to FusionAuth's `/oauth2/logout` endpoint so the FusionAuth session ends too.
+   * `showNote` and `saveNote` send users who aren't logged in to `/login`.
+   * `http.NewCrossOriginProtection` rejects form submissions from other websites, which protects the app against [[CSRF]]. The middleware checks the `Sec-Fetch-Site` and `Origin` headers that browsers send, so the form doesn't need a CSRF token.
+
+1. Replace the contents of `notes.html` with the following code, which adds a <Breadcrumb>Logout</Breadcrumb> button:
+
+   <ExtractedCode src="quickstart-go/1-fusionauth-added/notes.html" lang="html"/>
+
+1. Run the app, which now uses FusionAuth login:
+
+   ```shell-session
+   go run .
+   ```
+
+1. Open the app at [http://localhost:3000](http://localhost:3000). The app sends you to the FusionAuth login page.
+
+1. Log in with the following credentials:
+
+   * **Login**: `richard@example.com`
+   * **Password**: `password`
+
+1. Edit and save the note in the authenticated Go app.
+
+1. Click <Breadcrumb>Logout</Breadcrumb>. FusionAuth ends your session and sends you back to the login page.
+
+1. Press **Ctrl+C** on your keyboard to stop the app.
+</Steps>
+
+## Add Independent Notes for Each User
+
+To see a more realistic example of FusionAuth usage, we can improve the app even more, so every user gets a unique note to edit. To accomplish this, we'll use FusionAuth's user data:
+
+<Steps>
+1. Open the FusionAuth Admin UI at [http://localhost:9011/admin](http://localhost:9011/admin).
+
+1. Log in with the following credentials:
+
+   * **Login**: `admin@example.com`
+   * **Password**: `password`
+
+1. Navigate to <Breadcrumb>Applications</Breadcrumb>. In the QuickStart App row, click <Breadcrumb>Select -> Edit</Breadcrumb>, then click the <Breadcrumb>Registration</Breadcrumb> tab.
+
+   * Under **Self-service registration**, check that **Registration mode** is set to **Create registration**. The QuickStart configuration has already turned on self-service registration.
+   * In the **Registration field** list, turn on the **Enabled** and **Required** switches for the following rows:
+     * **Birthdate**
+     * **First name**
+     * **Last name**
+
+1. Click <Breadcrumb>Save</Breadcrumb> in the top right of the page to save your changes to self-service registration.
+
+1. Navigate to <Breadcrumb>Users</Breadcrumb>. In the Richard Hendricks row, click <Breadcrumb>Select -> Manage</Breadcrumb>.
+
+1. In the <Breadcrumb>Source</Breadcrumb> tab, look for the `firstName` and `lastName` fields. That's what we'll use to personalize the UI for each user. We'll use the user's `id` field to generate a unique name for each user's note.
+
+1. Click the logout icon in the top right to log out of the Admin UI. We'll use a different user account to access our Go app.
+
+1. Replace the contents of `main.go` with the following code, which requests the `profile` scope, reads the user's name (first and last) and Id from the ID token, and stores each user's note in a separate file:
+
+   <ExtractedCode src="quickstart-go/2-multi-user/main.go" lang="go"/>
+
+   go-oidc validated the ID token, so `idToken.Claims` decodes `given_name` and `family_name` without a separate JWT library. The app stores the name in the session next to the user's Id.
+
+1. Replace the contents of `notes.html` with the following code, which greets the user by name:
+
+   <ExtractedCode src="quickstart-go/2-multi-user/notes.html" lang="html"/>
+
+1. Run the app:
+
+   ```shell-session
+   go run .
+   ```
+
+1. Open the app at [http://localhost:3000](http://localhost:3000).
+
+1. Log in with the following credentials:
+
+   * **Login**: `richard@example.com`
+   * **Password**: `password`
+
+1. In a separate private or incognito window, open the app at [http://localhost:3000](http://localhost:3000).
+
+1. Click <Breadcrumb>Create an account</Breadcrumb> and create an account using your personal email address, a password, your name, and your birthdate.
+
+1. Edit and save your own note. Your name appears at the top of the page and in the default note text.
+</Steps>
+
+Your Go app now provides unique notes for each user. Each user can independently edit and save their note. When a user saves a note, the app writes the note to a `note-<id>.txt` file in the `user_data` directory. To identify which note belongs to which user, compare the `id` in the file name with the `id` field in the user's <Breadcrumb>Source</Breadcrumb> tab in the Admin UI. Log out of the app before you open the Admin UI. Otherwise, FusionAuth single sign-on logs you in to the Admin UI as the app user, who doesn't have access to the Admin UI.
+
+## Summary
+
+In this QuickStart, FusionAuth handled login for your Go app:
+
+* The oauth2 and go-oidc packages sent users to the FusionAuth login page, exchanged the authorization code for tokens, and validated the ID token, so the app never saw their passwords.
+* The signed session cookie kept logged-out users away from the notes page.
+* The ID token gave the app each user's unique Id and name. The app used the Id to keep each note separate and the name to greet the user.
+* FusionAuth's self-service registration let new users create their own accounts, with no sign-up code in the app.
+
+## Next Steps
+
+This was a quick introduction to using FusionAuth for user authentication. To learn more about integrating FusionAuth with your product, see [Get Started](/docs/get-started).
+
+FusionAuth has many features (including [Social Login](/docs/authentication/identity-providers/#social-identity-providers), [Single Sign-On](/docs/authentication/sessions/enable-sso), [Passkeys](/docs/authentication/passkeys/configure), [Multi-factor Authentication](/docs/authentication/multi-factor-authentication)), most of which are free. This example app is a great starting point for learning about FusionAuth features.

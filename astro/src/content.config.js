@@ -68,6 +68,7 @@ const articlesCollection = defineCollection({
     author: z.string().optional(),
     canonicalUrl: z.string().optional(),
     cta: z.string().optional(),
+    dateModified: z.date().optional(),
     datePublished: z.date().optional(),
     description: z.string(),
     disableTOC: z.boolean().default(false),

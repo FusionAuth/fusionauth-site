@@ -19,7 +19,7 @@ import Cell from 'astro-better-tables/Cell.astro';
 
 <span id="token"></span>
 
-This is an implementation of the [[Token endpoint]] as defined by the [IETF RFC 6749 Section 3.2](https://tools.ietf.org/html/rfc6749#section-3.2).
+This is an implementation of the [[Token endpoint]] as defined by the [IETF RFC 6749 Section 3.2](https://datatracker.ietf.org/doc/html/rfc6749#section-3.2).
 
 <TenantIdUrlSegment endpoint="/oauth2/token" />
 
@@ -63,13 +63,13 @@ Send these fields in the request body as form-encoded data (`application/x-www-f
   <APIField name="client_secret" type="String" optional since="1.5.0">
     The client secret.
     This parameter is optional when the `Authorization` header is provided.
-    Please see the [the Client Secret table](/docs/apis/oauth/client-secret) for more details.
+    Please see the [Client Secret table](/docs/apis/oauth/client-secret) for more details.
   </APIField>
   <APIField name="code" type="String" required>
     The authorization code returned on the `/oauth2/authorize` response.
   </APIField>
   <APIField name="code_verifier" type="String" optional since="1.8.0">
-    The `code_verifier` parameter as described in the [Proof Key for Code Exchange by OAuth Public Clients (PKCE)](https://tools.ietf.org/html/rfc7636) specification.
+    The `code_verifier` parameter as described in the [Proof Key for Code Exchange by OAuth Public Clients (PKCE)](https://datatracker.ietf.org/doc/html/rfc7636) specification.
 
 
     This parameter is required to complete this request when the **code_challenge** parameter was provided on the initial Authorize request.
@@ -84,7 +84,7 @@ Send these fields in the request body as form-encoded data (`application/x-www-f
     See Applications in the FusionAuth User Guide for additional information on configuring the [[redirect URI]].
   </APIField>
   <APIField name="resource" type="String" optional since="1.67.0">
-    The URI of the target [[resource server]], per [RFC 8707 (Resource Indicators for OAuth 2.0)](https://www.rfc-editor.org/rfc/rfc8707.html).
+    The URI of the target [[resource server]], per [RFC 8707 (Resource Indicators for OAuth 2.0)](https://datatracker.ietf.org/doc/html/rfc8707).
 
     To provide multiple URIs, pass each URI as a separate parameter with the same name. The following validation rules are applied in order; any failure returns `invalid_target` and the authorization code is immediately invalidated:
 
@@ -110,20 +110,24 @@ Send these fields in the request body as form-encoded data (`application/x-www-f
 </APIBlock>
 
 
-```plaintext title="Example HTTP Request"
+```plaintext options="wrap" title="Example HTTP Request"
 POST /oauth2/token HTTP/1.1
 Host: piedpiper.fusionauth.io
 Content-Type: application/x-www-form-urlencoded
 Accept: */*
-Content-Length: 436
-client_id=3c219e58-ed0e-4b18-ad48-f4f92793ae32&code=+WYT3XemV4f81ghHi4V+RyNwvATDaD4FIj0BpfFC4Wzg&grant_type=authorization_code&redirect_uri=https%3A%2F%2Fwww.piedpiper.com%2Flogin
+
+client_id=06494b74-a796-4723-af44-1bdb96b48875&client_secret=example-client-secret-do-not-use&code=%2BWYT3XemV4f81ghHi4V%2BRyNwvATDaD4FIj0BpfFC4Wzg&grant_type=authorization_code&redirect_uri=https%3A%2F%2Fwww.piedpiper.com%2Flogin
 ```
+
+Replace `example-client-secret-do-not-use` with the **Client secret** from the <Breadcrumb>OAuth</Breadcrumb> tab of your Application. When the **Client Authentication** of the Application is `Not required`, leave out **`client_secret`**. For when each grant needs the secret, see the [Client Secret Reference](/docs/apis/oauth/client-secret).
 
 ## Resource Owner Password Credentials Grant Request
 
 Resource Owner Password Credentials Grant : Exchange User Credentials for a Token
 
 If you will be using the Resource Owner Password Credential Grant, you will make a request to the Token endpoint to exchange the user's email and password for an access token.
+
+To use the Password grant, enable `Password` in **Enabled grants** on the <Breadcrumb>OAuth</Breadcrumb> tab of the Application.
 
 The Password grant returns tokens to any user in the Tenant, including a user with no Registration for the Application. For more information, see [Users Without a Registration](/docs/authentication/oauth/legacy-grants#users-without-a-registration).
 
@@ -157,7 +161,7 @@ Send these fields in the request body as form-encoded data (`application/x-www-f
   <APIField name="client_secret" type="String" optional since="1.5.0">
     The client secret.
     This parameter is optional when the `Authorization` header is provided.
-    Please see the [the Client Secret table](/docs/apis/oauth/client-secret) for more details.
+    Please see the [Client Secret table](/docs/apis/oauth/client-secret) for more details.
   </APIField>
   <APIField name="grant_type" type="String" required>
     The grant type to be used.
@@ -205,7 +209,7 @@ Send these fields in the request body as form-encoded data (`application/x-www-f
     Available scopes:
 
     * `openid` - This scope is used to request an `id_token` be returned in the response
-    * `offline_access` - This scope scope is used to request a `refresh_token` be returned in the response
+    * `offline_access` - This scope is used to request a `refresh_token` be returned in the response
   </APIField>
   <APIField name="tenantId" type="UUID" optional since="1.58.0">
     The Tenant to which this token belongs. When working with a token for a [universal application](/docs/concepts/types/universal-applications), you must specify a Tenant ID using either this body parameter or the `X-FusionAuth-TenantId` header.
@@ -221,15 +225,30 @@ POST /oauth2/token HTTP/1.1
 Host: piedpiper.fusionauth.io
 Content-Type: application/x-www-form-urlencoded
 Accept: */*
-Content-Length: 436
-client_id=3c219e58-ed0e-4b18-ad48-f4f92793ae32&grant_type=password&loginId=bishop%piedpiper.com&password=Setec+Astronomy
+
+client_id=06494b74-a796-4723-af44-1bdb96b48875&client_secret=example-client-secret-do-not-use&grant_type=password&password=Setec+Astronomy&username=bishop%40piedpiper.com
 ```
+
+Replace `example-client-secret-do-not-use` with the **Client secret** of your Application, or leave out **`client_secret`** when the Application doesn't require client authentication.
+
+### Users With MFA
+
+When the user must complete an MFA challenge, FusionAuth returns a `400` status code with **`error`** set to `two_factor_required`. The response contains **`two_factor_id`** and **`two_factor_methods`**:
+
+<JSON title="Example JSON Response When the User Must Complete MFA" src="oauth/oauth_error_two_factor_required_response.json" />
+
+The Token endpoint doesn't accept the MFA code, so complete the login with the following APIs:
+
+1. When the user picks an email or SMS method, send a code with the [Send a Multi-Factor Code During Login or Step Up API](/docs/apis/two-factor/send-a-multi-factor-code-during-login-or-step-up). Pass **`two_factor_id`** as **`twoFactorId`**, and pass the method's **`id`** as **`methodId`**.
+1. Send the code the user enters to the [Complete Multi-Factor Authentication API](/docs/apis/login/complete-mfa). Pass **`two_factor_id`** as **`twoFactorId`**, and pass the Application Id as **`applicationId`**.
+
+The Complete Multi-Factor Authentication API returns a Login API response, with the access token in **`token`**. When the Application sets **`loginConfiguration.generateRefreshTokens`** to `true`, the response also has a **`refreshToken`**. Use the [Refresh Token Grant Request](#refresh-token-grant-request) to exchange the refresh token for new tokens. For the error fields, see the [OAuth Error Reference](/docs/apis/oauth/oauth-error).
 
 ## Complete the Device Authorization Grant Request
 
 <AvailableSince since="1.11.0"/>
 
-This is the Device Access Token Request portion of the [Device Authorization Grant Specification](https://tools.ietf.org/html/rfc8628#section-3.4).
+This is the Device Access Token Request portion of the [Device Authorization Grant Specification](https://datatracker.ietf.org/doc/html/rfc8628#section-3.4).
 
 <API method="POST" uri="/oauth2/token"/>
 
@@ -260,7 +279,7 @@ Send these fields in the request body as form-encoded data (`application/x-www-f
   <APIField name="client_secret" type="String" optional>
     The client secret.
     This parameter is optional when the `Authorization` header is provided.
-    Please see the [the Client Secret table](/docs/apis/oauth/client-secret) for more details.
+    Please see the [Client Secret table](/docs/apis/oauth/client-secret) for more details.
   </APIField>
   <APIField name="device_code" type="String" required>
   </APIField>
@@ -278,13 +297,13 @@ POST /oauth2/token HTTP/1.1
 Host: piedpiper.fusionauth.io
 Content-Type: application/x-www-form-urlencoded
 Accept: */*
-Content-Length: 166
-client_id=3c219e58-ed0e-4b18-ad48-f4f92793ae32&device_code=GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszIySk9eS&grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code
+
+client_id=06494b74-a796-4723-af44-1bdb96b48875&client_secret=example-client-secret-do-not-use&device_code=GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszIySk9eS&grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code
 ```
 
 ### Response
 
-The following response applies to the [Complete the Authorization Code Grant Request](#complete-the-authorization-code-grant-request), [Refresh Token Grant Request](#refresh-token-grant-request) and [Complete the Device Authorization Grant Request](#complete-the-device-authorization-grant-request) examples.
+The following response applies to the [Complete the Authorization Code Grant Request](#complete-the-authorization-code-grant-request), [Resource Owner Password Credentials Grant Request](#resource-owner-password-credentials-grant-request), [Refresh Token Grant Request](#refresh-token-grant-request), and [Complete the Device Authorization Grant Request](#complete-the-device-authorization-grant-request) examples.
 
 
 <TableGrid caption="Response Codes" widths="1 6">
@@ -328,7 +347,7 @@ The following response applies to the [Complete the Authorization Code Grant Req
 
 <APIBlock>
   <APIField name="access_token" type="String">
-    The OAuth access token as described by [RFC 6749 Section 1.4](https://tools.ietf.org/html/rfc6749#section-1.4).
+    The OAuth access token as described by [RFC 6749 Section 1.4](https://datatracker.ietf.org/doc/html/rfc6749#section-1.4).
     See the [OAuth Tokens](/docs/authentication/oauth/tokens#access-token) documentation for more information.
   </APIField>
   <APIField name="expires_in" type="Integer">
@@ -342,7 +361,7 @@ The following response applies to the [Complete the Authorization Code Grant Req
     This field will be returned in the response when `openid` scope was requested.
   </APIField>
   <APIField name="refresh_token" type="String">
-    The refresh token as described by [RFC 6749 Section 1.5](https://tools.ietf.org/html/rfc6749#section-1.5)
+    The refresh token as described by [RFC 6749 Section 1.5](https://datatracker.ietf.org/doc/html/rfc6749#section-1.5)
 
     This field will be returned in the response when `offline_access` scope was requested unless refresh tokens have been disabled for this application.
     Whether a refresh token is allowed for an application can be controlled by the **oauthConfiguration.generateRefreshTokens** field in the [Application API](/docs/apis/applications) or the `Generate refresh tokens` toggle in the FusionAuth Admin UI.
@@ -357,7 +376,7 @@ The following response applies to the [Complete the Authorization Code Grant Req
     The space-separated list of scopes allowed by the user during the grant which generated this access token. This will only be present for Authorization Code and Password grants.
   </APIField>
   <APIField name="token_type" type="String">
-    The token type as defined by [RFC 6749 Section 7.1](https://tools.ietf.org/html/rfc6749#section-7.1).
+    The token type as defined by [RFC 6749 Section 7.1](https://datatracker.ietf.org/doc/html/rfc6749#section-7.1).
     This value will be `Bearer` or `DPoP` if a [DPoP Proof](/docs/authentication/oauth/dpop) was provided.
   </APIField>
   <APIField name="userId" type="String">
@@ -424,7 +443,7 @@ Send these fields in the request body as form-encoded data (`application/x-www-f
   <APIField name="client_secret" type="String" optional since="1.5.0">
     The client secret.
     This parameter is optional when the `Authorization` header is provided.
-    Please see the [the Client Secret table](/docs/apis/oauth/client-secret) for more details.
+    Please see the [Client Secret table](/docs/apis/oauth/client-secret) for more details.
   </APIField>
   <APIField name="expires_in" type="Integer" optional since="1.59.0">
     The expiration time, in seconds, for the access and Id tokens (if the `openid` scope was included) that will be returned in the response.
@@ -439,7 +458,7 @@ Send these fields in the request body as form-encoded data (`application/x-www-f
     The refresh token that you would like to use to exchange for an access token.
   </APIField>
   <APIField name="resource" type="String" optional since="1.67.0">
-    The URI of the target resource server, per [RFC 8707 (Resource Indicators for OAuth 2.0)](https://www.rfc-editor.org/rfc/rfc8707.html).
+    The URI of the target resource server, per [RFC 8707 (Resource Indicators for OAuth 2.0)](https://datatracker.ietf.org/doc/html/rfc8707).
 
     To provide multiple URIs, pass each URI as a separate parameter with the same name. Behavior depends on the application's **oauthConfiguration.authorizedResourceUris**:
 
@@ -480,8 +499,8 @@ Host: piedpiper.fusionauth.io
 Content-Type: application/x-www-form-urlencoded
 Cookie: access_token=eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6IkFuYV91STRWbWxiMU5YVXZ0cV83SjZKZFNtTSJ9.eyJleHAiOjE1ODgzNTM0NjAsImlhdCI6MTU4ODM1MzQwMCwiaXNzIjoiZnVzaW9uYXV0aC5pbyIsInN1YiI6IjAwMDAwMDAwLTAwMDAtMDAwMS0wMDAwLTAwMDAwMDAwMDAwMCIsImF1dGhlbnRpY2F0aW9uVHlwZSI6IlBBU1NXT1JEIiwiZW1haWwiOiJ0ZXN0MEBmdXNpb25hdXRoLmlvIiwiZW1haWxfdmVyaWZpZWQiOnRydWUsInByZWZlcnJlZF91c2VybmFtZSI6InVzZXJuYW1lMCJ9.ZoIHTo3Pv0DpcELeX_wu-ZB_rd988jefZc2Ozu9_p59kttwqMm5PV8IDbgxJw9xcq9TFoNG8e_B6renoc11JC54UbiyeXBjF7EH01n9LDz-zTGqu9U72470Z4E7IPAHcyvJIBx4Mp9sgsEYAUm9Tb8ChudqNHhn6ZnXYI7Sew7CtGlu62f10wdBYGX0soYARHBv9CwhJC3-gsD2HLmqHAP_XhrpaYPNr5EAvmCHlM-JlTiEQ9bXwSc4gv-XbPQWamwy8Kcdb-g0EEAml_dC_b2CduwwYg0EoPQB3tQxzTUQzADi7K6q0CtQXv2_1VrRi6aQ4lt7v7t-Na39wGry_pA
 Accept: */*
-Content-Length: 436
-client_id=3c219e58-ed0e-4b18-ad48-f4f92793ae32&grant_type=refresh_token&refresh_token=ze9fi6Y9sMSf3yWp3aaO2w7AMav2MFdiMIi2GObrAi-i3248oo0jTQ
+
+client_id=06494b74-a796-4723-af44-1bdb96b48875&client_secret=example-client-secret-do-not-use&grant_type=refresh_token&refresh_token=ze9fi6Y9sMSf3yWp3aaO2w7AMav2MFdiMIi2GObrAi-i3248oo0jTQ
 ```
 
 ### Response
@@ -527,7 +546,7 @@ client_id=3c219e58-ed0e-4b18-ad48-f4f92793ae32&grant_type=refresh_token&refresh_
 
 <APIBlock>
   <APIField name="access_token" type="String">
-    The OAuth access token as described by [RFC 6749 Section 1.4](https://tools.ietf.org/html/rfc6749#section-1.4).
+    The OAuth access token as described by [RFC 6749 Section 1.4](https://datatracker.ietf.org/doc/html/rfc6749#section-1.4).
     See the [OAuth Tokens](/docs/authentication/oauth/tokens#access-token) documentation for more information.
   </APIField>
   <APIField name="expires_in" type="Integer">
@@ -541,7 +560,7 @@ client_id=3c219e58-ed0e-4b18-ad48-f4f92793ae32&grant_type=refresh_token&refresh_
     This field will be returned in the response when `openid` scope was requested during the initial authentication request when the refresh token was generated.
   </APIField>
   <APIField name="token_type" type="String">
-    The token type as defined by [RFC 6749 Section 7.1](https://tools.ietf.org/html/rfc6749#section-7.1).
+    The token type as defined by [RFC 6749 Section 7.1](https://datatracker.ietf.org/doc/html/rfc6749#section-7.1).
     This value will be `Bearer` or `DPoP` if a [DPoP Proof](/docs/authentication/oauth/dpop) was provided.
   </APIField>
   <APIField name="userId" type="String">
@@ -590,7 +609,7 @@ Do not send them in a query string or as JSON.
   <APIField name="client_secret" type="String" optional>
     The client secret of the Entity.
     This parameter is optional when the `Authorization` header is provided.
-    Please see the [the Client Secret table](/docs/apis/oauth/client-secret) for more details.
+    Please see the [Client Secret table](/docs/apis/oauth/client-secret) for more details.
   </APIField>
   <APIField name="grant_type" type="String" required>
     The grant type to be used.
@@ -604,7 +623,7 @@ Do not send them in a query string or as JSON.
 
     <ClientCredentialsScopesOmitted />
 
-    You may provide append a comma separated list of permissions as well:
+    You may append a comma separated list of permissions as well:
 
     <ClientCredentialsScopesSingleEntity />
 
@@ -627,7 +646,6 @@ Host: piedpiper.fusionauth.io
 Authorization: Basic MDkyZGJkZWQtMzBhZi00MTQ5LTljNjEtYjU3OGYyYzcyZjU5OitmY1hldDlJdTJrUWk2MXlXRDlUdTRSZVoxMTNQNnlFQWtyMzJ2NldLT1E9
 Content-Type: application/x-www-form-urlencoded
 Accept: */*
-Content-Length: 436
 
 grant_type=client_credentials
     &scope=target-entity%3Ae13365f1-a270-493e-bd1b-3d239d753d53%3Aread
@@ -677,7 +695,7 @@ grant_type=client_credentials
 
 <APIBlock>
   <APIField name="access_token" type="String">
-    The OAuth access token as described by [RFC 6749 Section 1.4](https://tools.ietf.org/html/rfc6749#section-1.4).
+    The OAuth access token as described by [RFC 6749 Section 1.4](https://datatracker.ietf.org/doc/html/rfc6749#section-1.4).
     See the [OAuth Tokens](/docs/authentication/oauth/tokens#access-token) documentation for more information.
   </APIField>
   <APIField name="expires_in" type="Integer">

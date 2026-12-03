@@ -10,8 +10,7 @@ import ReferenceLink from 'src/content/docs/_shared/_reference-link.mdx';
 
 export const eventType = 'user.update';
 
-<Event description="This event is generated when a user has added a new two-factor method."
-       eventType={eventType}
+<Event eventType={eventType}
        name="User Update"
        scope="tenant"
        transactional="true"
@@ -19,8 +18,26 @@ export const eventType = 'user.update';
 
   <p slot="description">This event is generated when a user is updated. The event will include the before and after versions of the User being updated.</p>
 
-  <p slot="description">This event is currently generated each time a user logs in via an IdP, such as Google, or OIDC -- even if the user data or user details in the IdP have not been modified.</p>
+  <p slot="description">This event is also generated each time a user logs in with an Identity Provider, such as Google, even when the user data in the Identity Provider hasn't changed.</p>
 </Event>
+
+### Triggers
+
+FusionAuth sends this event when:
+
+* You call `PUT /api/user/{userId}` or `PATCH /api/user/{userId}`. The Admin UI, SCIM requests, and the hosted [account management](/docs/users/account-management) pages use these endpoints. A request that sets a new password also sends this event.
+* A user submits the hosted [complete registration](/docs/users/register/complete-registration) form.
+* You enable a multi-factor method with `POST /api/user/two-factor`, or disable a method with `DELETE /api/user/two-factor`. The hosted account management pages and MFA enrollment during login use these endpoints.
+* An existing user logs in through an Identity Provider. FusionAuth sends this event on every login, even when the user data didn't change.
+* An existing user logs in through a Generic or LDAP Connector, and FusionAuth updates the local user.
+
+FusionAuth doesn't send this event when:
+
+* A user changes or resets a password with `POST /api/user/change-password`. FusionAuth sends [`user.password.update`](/docs/events/reference/user/password/user-password-update) or [`user.password.reset.success`](/docs/events/reference/user/password/user-password-reset-success) instead.
+* FusionAuth verifies a user's email address or phone number.
+* A user logs in and FusionAuth records the login instant.
+* You deactivate or reactivate a user.
+
 <EventBody eventType={eventType}
            sinceThreatDetection="1.30.0"
            sinceIpAddress="1.27.0"

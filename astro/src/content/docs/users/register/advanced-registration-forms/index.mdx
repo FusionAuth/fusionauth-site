@@ -1,0 +1,85 @@
+---
+title: Advanced Registration Forms
+description: Learn about advanced registration forms, which collect custom profile data over one or more steps during self-service registration.
+tags: advanced registration forms, custom registration, multi-step registration, user registration forms, self-service registration
+relatedPinFirst: users/register/advanced-registration-forms/tutorial
+sectionIndex: true
+---
+import { YouTube } from '@astro-community/astro-embed-youtube';
+
+An advanced registration form defines the fields and steps of the self-service registration page in the [[hosted login pages]]. You build the form in the Admin UI without code. The form can collect custom profile data, validate each field on the server, and split registration into several steps.
+
+<PlanBlurb plan="starter" />
+
+<Screenshot url="/admin/form/edit/00000000-0000-0000-0000-f50000000003" id="register-built-out-advanced-form" alt="A completed advanced registration form with two steps of custom fields." width={1600} height={1800} />
+
+To build a form end to end, see the [Advanced Registration Forms Tutorial](/docs/users/register/advanced-registration-forms/tutorial). To style the form, see [Theme an Advanced Registration Form](/docs/users/register/advanced-registration-forms/theme). For every field setting and edge case, see the [Advanced Registration Form Reference](/docs/users/register/advanced-registration-forms/reference).
+
+## When to Use Advanced Registration Forms
+
+Use an advanced registration form when your application uses the hosted login pages and the default [[self-service registration]] form doesn't meet your needs. An advanced registration form helps when you need to do one of the following:
+
+* Split a long form into steps.
+* Verify an email address or a phone number before FusionAuth creates the user.
+* Collect consent from the user.
+* Collect data that only your application uses, such as a price range on a real estate site.
+
+When you build your own login and registration pages with the [APIs](/docs/apis), you can still define forms in the Admin UI. Your code must then read the form configuration, generate the HTML, and recreate the front end logic. Consider the themeable hosted login pages instead.
+
+The following video shows how to set up and use advanced registration forms:
+
+<YouTube id="wte-NDXHE8I" />
+
+## How Advanced Registration Forms Work
+
+An advanced registration form has the following parts:
+
+* Form Fields. A Form Field defines one input: the key that stores the value, the data type, the form control, and the validation rules. FusionAuth ships with Form Fields for standard user data, such as **`user.email`** and **`user.firstName`**. You create custom Form Fields for any other data.
+* Steps. A form holds one or more steps, and each step holds Form Fields. A step can also verify an email address or a phone number.
+* The Application. An Application uses the form for self-service registration when **Registration mode** is `Create registration` and the registration **Type** is `Advanced`.
+* The theme. The [[Tenant::tenant]] theme renders the form. The theme messages supply the labels, placeholders, and error messages for each field.
+
+FusionAuth validates each step on the server when the user submits the step. A validation failure keeps the user on the current step. After the last step, FusionAuth creates the user and the [[Registration]], and redirects the user to the Application.
+
+The same Form Fields also build the forms that the Admin UI uses to add and edit users and registrations. For more information, see [Custom Admin Forms](/docs/users/admin-forms).
+
+## Where FusionAuth Stores the Data
+
+A Form Field key decides where FusionAuth stores the value. You can store values in the standard user fields, such as **`user.fullName`**, or in a custom field under one of the following objects:
+
+* **`user.data`** holds data about the user that several Applications can use, such as a mailing address.
+* **`registration.data`** holds data that only one Application uses. A [Registration](/docs/concepts/types/registrations) links a user to an Application, so the data stays with that Application.
+
+A real estate application stores the minimum house price in **`registration.data`**, because only the real estate application uses the price. A mortgage application in the same Tenant would store a loan amount in the mortgage Registration instead.
+
+FusionAuth returns both objects from the [User APIs](/docs/apis/users) and the [Registration APIs](/docs/apis/registrations). When you use Elasticsearch, you can search on the values. OAuth and OIDC libraries don't return custom data, so read the data with the APIs or a [client library](/docs/sdks).
+
+## Differences From Basic Registration Forms
+
+FusionAuth offers basic and advanced registration forms. Both enable self-service registration for an Application. Basic registration forms are available in every plan, including Community. Advanced registration forms require a paid plan.
+
+A basic registration form has one step and minimal configuration. You choose fields from the following user data:
+
+* Birthdate
+* First name
+* Full name
+* Last name
+* Middle name
+* Mobile phone
+* Preferred languages
+
+You can require any displayed field. You choose an email address, a phone number, or a username as the login identifier. The form always displays and requires a password field.
+
+<Screenshot url="/admin/application/edit?applicationId=00000000-0000-0000-0000-f50000000002#registration" showHash id="register-basic-registration-settings" alt="The basic registration settings on the Registration tab of an Application." height={1200} />
+
+A basic registration form registers the user to the Application, and the theme controls the look of the form. The only server-side validation marks a field as required. You can add more validation with JavaScript in the theme.
+
+An advanced registration form does everything a basic form does. An advanced registration form can also do the following:
+
+* Collect custom profile data and store the data in FusionAuth.
+* Validate any field on the server, for example with a regular expression or a lambda.
+* Use consent fields and confirmation fields.
+* Split registration into steps.
+* Verify user identities before FusionAuth creates the user.
+
+For more information about basic forms, see [Self-service Registration](/docs/users/register/basic-registration-forms).

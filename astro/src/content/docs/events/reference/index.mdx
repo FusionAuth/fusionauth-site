@@ -98,3 +98,20 @@ Events can be either transactional or non-transactional. The final state of the 
 To learn more about writing webhooks, see [Writing a Webhook](/docs/events/webhooks/writing-a-webhook#calling-fusionauth-apis-in-webhooks).
 
 For more information on event transaction configurations, see **transaction setting** under [Tenant Settings](/docs/events#tenant-settings).
+
+## Event Order
+
+One operation can send several events. Each event page lists the operations that send the event under **Triggers**.
+
+When you create a user and a registration in one request, FusionAuth creates the user first and then creates the registration. The same happens when a new user logs in with an Identity Provider. FusionAuth sends the events in the following order:
+
+1. `user.create`, before the user commits. A request for the user returns a `404` while the webhook runs.
+1. `user.create.complete`, after the user commits.
+1. `user.registration.create`, before the registration commits. The user exists, but a request for the registration returns a `404` while the webhook runs.
+1. `user.registration.create.complete`, after the registration commits.
+
+FusionAuth sends a `.complete` event after the operation commits. To read or modify an object from a webhook, handle the `.complete` event, such as `user.create.complete`.
+
+During a Generic or LDAP Connector login, FusionAuth sends every event before the login commits, including the `.complete` events. A webhook can't retrieve the user or the registrations during those events.
+
+Webhook requests can arrive in a different order than FusionAuth sends the events. Use the commit point of each event instead of the arrival order.

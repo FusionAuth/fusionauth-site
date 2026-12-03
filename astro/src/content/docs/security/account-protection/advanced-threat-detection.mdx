@@ -134,7 +134,7 @@ Note that even if you enable rate limiting, FusionAuth will still receive every 
 
 ## CAPTCHA
 
-CAPTCHA stands for Completely Automated Public Turing test to tell Computers and Humans Apart, and can provide additional security. If you enable CAPTCHA, FusionAuth will use it on the login and registration pages.
+CAPTCHA stands for Completely Automated Public Turing test to tell Computers and Humans Apart, and can provide additional security. When you enable CAPTCHA, FusionAuth uses CAPTCHA on the hosted login, registration, passwordless login, passkey login, forgot password, change password, and verification pages. FusionAuth doesn't challenge every request. For more information, see [When FusionAuth Skips CAPTCHA](#when-fusionauth-skips-captcha).
 
 FusionAuth supports:
 - Google reCAPTCHA v2 (puzzle or one-click).
@@ -156,6 +156,23 @@ At the beginning of 2024, hCaptcha seems to be the better choice for number of c
 <Aside type="note">
 "reCAPTCHA scores run from 0.0 (bot) to 1.0 (person). hCaptcha Enterprise scores are risk scores, and thus they run from 0.0 (no risk) to 1.0 (confirmed threat)." - [hCaptcha documentation](https://docs.hcaptcha.com/switch/)
 </Aside>
+
+### When FusionAuth Skips CAPTCHA
+
+When a user passes a CAPTCHA challenge on a hosted page, FusionAuth trusts the browser for that user. FusionAuth stores the trust in a `fusionauth.trusted-device.*` cookie, with one cookie for each user. While the trust lasts, FusionAuth skips CAPTCHA for that user in that browser, with the following rules:
+
+* The registration page always shows CAPTCHA, because the user is new.
+* The login page skips CAPTCHA only when the user passed CAPTCHA on the login page or the registration page.
+* The other pages skip CAPTCHA when the user passed CAPTCHA on any hosted page.
+
+The trust lasts for the **Device trust duration** on the <Breadcrumb>Security</Breadcrumb> tab of the Tenant. The default is `31536000` seconds, which is one year.
+
+Some pages, such as the login page, don't know the user until the user submits the form. When the browser has trust for any user, those pages hide CAPTCHA. When the user submits the form and the trust belongs to a different user, FusionAuth shows CAPTCHA with a `Required` error. The user then completes the challenge and submits the form again.
+
+To change when users see CAPTCHA:
+
+* To challenge users more often, lower **Device trust duration**. FusionAuth uses the setting only for CAPTCHA trust.
+* To see CAPTCHA while you test, delete the `fusionauth.trusted-device.*` cookies or use a private browser window.
 
 ### How To Set Up reCAPTCHA
 
@@ -217,7 +234,7 @@ Below is what the user will see when logging in.
 
 FusionAuth collects location information for requests. We use this information to secure user accounts in the following configurable ways:
 
-* When a suspicious login events occurs, FusionAuth can emit a webhook event or send a message to the user directly.
+* When a suspicious login event occurs, FusionAuth can emit a webhook event or send a message to the user directly.
 * Logins from different locations around the globe calculate "impossible travel" to see if the user could realistically log in from these locations in a reasonable time frame.
 * Logins from unexpected IP addresses send notification emails to the user containing an approximate location of the IP address.
 
