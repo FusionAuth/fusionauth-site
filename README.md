@@ -217,13 +217,13 @@ The weekly **Check external content** workflow runs the same check and lists the
 
 ## LLMs.txt
 
-The build writes the root `llms.txt` and `.well-known/llms.txt` with [`astro/src/integrations/llms-root.mjs`](astro/src/integrations/llms-root.mjs). The file combines the following sources:
+The build writes the root `llms.txt` and `.well-known/llms.txt` with [`astro/src/integrations/llms-root.mjs`](astro/src/integrations/llms-root.mjs). The inputs you edit live in [`astro/src/llms`](astro/src/llms). The file combines the following sources:
 
-* The intro comes from the `<section data-llms>` blocks on the docs home page, [`docs/index.mdx`](astro/src/content/docs/index.mdx). The first paragraph becomes the summary. Edit the blocks to change the intro. The Enterprise feature list comes from [`_enterprise-features.mdx`](astro/src/content/docs/_shared/_enterprise-features.mdx), which the Plans and Features page also uses.
-* The version line on the docs home page names the `fusionauth/fusionauth-app` image. `scripts/update_fusionauth_version.sh` updates the line with the other version pins.
-* The highlighted docs pages come from [`astro/src/data/llms-highlights.json`](astro/src/data/llms-highlights.json). Each group lists page Ids, and each link takes its title and description from the page. When you move a highlighted page, the build fails until you update the Id.
+* The intro comes from [`astro/src/llms/intro.mdx`](astro/src/llms/intro.mdx), which the docs home page imports. A `<MarkdownOnly>` wrapper hides the intro in the browser and keeps the intro in the page's Markdown. The first paragraph becomes the summary. The Enterprise feature list comes from [`_enterprise-features.mdx`](astro/src/content/docs/_shared/_enterprise-features.mdx), which the Plans and Features page also uses.
+* The version line in the intro names the `fusionauth/fusionauth-app` image. `scripts/update_fusionauth_version.sh` updates the line with the other version pins.
+* The highlighted docs pages come from [`astro/src/llms/highlights.json`](astro/src/llms/highlights.json). Each group lists page Ids, and each link takes its title and description from the page. When you move a highlighted page, the build fails until you update the Id.
 * The section indexes come from the `llms-*.txt` files that `astro-better-gen-markdown-pages` writes for the docs.
-* The marketing pages come from [`astro/src/data/llms-site-pages.md`](astro/src/data/llms-site-pages.md). The build fails when a `fusionauth.io` link in this file is neither an Astro page nor an entry in `sitemap-io.xml`, so `sitemap-io.xml` stays the single list of marketing pages.
+* The marketing pages come from [`astro/src/llms/site-pages.md`](astro/src/llms/site-pages.md). The build fails when a `fusionauth.io` link in this file is neither an Astro page nor an entry in `sitemap-io.xml`, so `sitemap-io.xml` stays the single list of marketing pages.
 
 The `astro-better-gen-markdown-pages` integration also writes the docs, articles, and blog `llms.txt` files.
 

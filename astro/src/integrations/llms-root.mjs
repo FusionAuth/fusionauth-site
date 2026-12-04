@@ -2,8 +2,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { htmlToMarkdown } from 'astro-better-gen-markdown-pages';
 
-const HIGHLIGHTS = new URL('../data/llms-highlights.json', import.meta.url);
-const SITE_PAGES = new URL('../data/llms-site-pages.md', import.meta.url);
+const HIGHLIGHTS = new URL('../llms/highlights.json', import.meta.url);
+const SITE_PAGES = new URL('../llms/site-pages.md', import.meta.url);
 const SITEMAP_IO = new URL('../../public/sitemap-io.xml', import.meta.url);
 const REDIRECTS = new URL('../../../redirects.json', import.meta.url);
 
@@ -74,7 +74,7 @@ export default function llmsRoot() {
             if (page) return link(page.title, `${site}/docs/${id}.md`, page.description);
             const suggestions = suggestIds(dir, id);
             errors.push([
-              `astro/src/data/llms-highlights.json, group "${heading}": no docs page has the Id "${id}".`,
+              `astro/src/llms/highlights.json, group "${heading}": no docs page has the Id "${id}".`,
               suggestions.length ? `  Did you mean ${suggestions.map(s => `"${s}"`).join(' or ')}?` : '  No page with a similar path exists. Remove the Id, or replace it with another page.',
             ].join('\n'));
             badId = true;
@@ -102,7 +102,7 @@ export default function llmsRoot() {
           const path = new URL(url).pathname.replace(/\/$/, '') || '/';
           const built = path === '/' || existsSync(new URL(`${path.slice(1)}.html`, dir)) || existsSync(new URL(`${path.slice(1)}/index.html`, dir));
           if (!crmPaths.has(path) && !built) {
-            errors.push(`astro/src/data/llms-site-pages.md links to ${url}, which is neither an Astro page nor listed in astro/public/sitemap-io.xml.\n  When the page moved, update the link. When the page is new, add the page to sitemap-io.xml too.`);
+            errors.push(`astro/src/llms/site-pages.md links to ${url}, which is neither an Astro page nor listed in astro/public/sitemap-io.xml.\n  When the page moved, update the link. When the page is new, add the page to sitemap-io.xml too.`);
           }
         }
 
