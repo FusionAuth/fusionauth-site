@@ -207,7 +207,7 @@ Every scheduled docs workflow follows the same rules:
 
 We automatically generate a single `sitemap.xml` file that we use for the entire `fusionauth.io` domain. All of the docs, blog, dev-tools, articles, and isolated pages involved in the Astro build get automatically included during the build itself. For `fusionauth.io` content managed externally, we manually add entries to [`astro/public/sitemap-io.xml`](astro/public/sitemap-io.xml).
 
-The CRM publishes no list of its pages, so `scripts/check-sitemap-io.mjs` crawls the live site to keep `sitemap-io.xml` accurate. The crawl starts at the home page and at every URL in the file, and skips the paths the Astro build serves. The script reports entries that return an error, redirect, show a "not found" page, or are marked `noindex`, and live pages that the file leaves out. To run the check, run this from the repository root:
+The CRM publishes no list of its pages, so `scripts/check-sitemap-io.mjs` crawls the live site to keep `sitemap-io.xml` accurate. The crawl starts at the home page and at every URL in the file, and skips the paths the Astro build serves. The script reports entries that return an error, redirect, show a "not found" page, or are marked `noindex`, and live pages that the file leaves out. The script also checks every link in the deployed root `llms.txt`. To run the check, run this from the repository root:
 
 ```shell-session
 node scripts/check-sitemap-io.mjs
@@ -217,7 +217,15 @@ The weekly **Check external content** workflow runs the same check and lists the
 
 ## LLMs.txt
 
-The root `fusionauth.io` LLMs.txt file lives in [`astro/public/llms.txt`](astro/public/llms.txt). We manually add entries to it to keep it up-to-date with changes to the io site. Documentation `llms.txt` files (we produce a tree structure due to site size) are automatically generated. But do note that the root LLMs.txt needs to be updated to point to them properly.
+The build writes the root `llms.txt` and `.well-known/llms.txt` with [`astro/src/integrations/llms-root.mjs`](astro/src/integrations/llms-root.mjs). The file combines the following sources:
+
+* The intro comes from the `<section data-llms>` blocks on the docs home page, [`docs/index.mdx`](astro/src/content/docs/index.mdx). The first paragraph becomes the summary. Edit the blocks to change the intro. The Enterprise feature list comes from [`_enterprise-features.mdx`](astro/src/content/docs/_shared/_enterprise-features.mdx), which the Plans and Features page also uses.
+* The version line on the docs home page names the `fusionauth/fusionauth-app` image. `scripts/update_fusionauth_version.sh` updates the line with the other version pins.
+* The highlighted docs pages come from [`astro/src/data/llms-highlights.json`](astro/src/data/llms-highlights.json). Each group lists page Ids, and each link takes its title and description from the page. When you move a highlighted page, the build fails until you update the Id.
+* The section indexes come from the `llms-*.txt` files that `astro-better-gen-markdown-pages` writes for the docs.
+* The marketing pages come from [`astro/src/data/llms-site-pages.md`](astro/src/data/llms-site-pages.md). The build fails when a `fusionauth.io` link in this file is neither an Astro page nor an entry in `sitemap-io.xml`, so `sitemap-io.xml` stays the single list of marketing pages.
+
+The `astro-better-gen-markdown-pages` integration also writes the docs, articles, and blog `llms.txt` files.
 
 ## Redirects
 

@@ -17,6 +17,7 @@ case "${1:-}" in
     printf '  astro/src/content/docs/deploy/production/install/fusionauth-app.mdx (the production Docker examples)\n'
     printf '  astro/extractedcode/example-lambdas/docker-compose.yml (the lambda conformance check)\n'
     printf '  astro/src/content/docs/deploy/production/marketplaces/heroku.mdx (the Heroku Dockerfile)\n'
+    printf '  astro/src/content/docs/index.mdx (the documented release, which the root llms.txt repeats)\n'
     printf '  astro/extractedcode/fusionauth-skills/skills/install-fusionauth-docker/docker-compose.yml.txt (the compose file the plugin ships, generated from the docs copy)\n'
     printf '  astro/extractedcode/fusionauth-skills/.claude-plugin/plugin.json and plugin.json (the plugin version for the Claude and OpenAI directories)\n'
     printf 'Set FUSIONAUTH_VERSION to pin a specific version. With --check, report copies that differ from fusionauth-version without changing files, and fail if the pinned image is not on Docker Hub.\n'
@@ -31,7 +32,7 @@ source "$repo_root/scripts/lib/run-locally.sh"
 source "$repo_root/scripts/lib/fusionauth-version.sh"
 pin_file=fusionauth-version
 copies=(astro/public/docs/docker-compose.yml astro/screenshots/docker-compose.yml astro/src/content/docs/deploy/production/install/fusionauth-app.mdx
-        astro/extractedcode/example-lambdas/docker-compose.yml astro/src/content/docs/deploy/production/marketplaces/heroku.mdx
+        astro/extractedcode/example-lambdas/docker-compose.yml astro/src/content/docs/deploy/production/marketplaces/heroku.mdx astro/src/content/docs/index.mdx
         astro/extractedcode/fusionauth-skills/skills/install-fusionauth-docker/docker-compose.yml.txt
         astro/extractedcode/fusionauth-skills/.claude-plugin/plugin.json astro/extractedcode/fusionauth-skills/plugin.json)
 pinned="$(pinned_fusionauth_version)"
