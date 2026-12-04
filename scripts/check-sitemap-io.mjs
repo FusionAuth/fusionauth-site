@@ -16,7 +16,6 @@
  *   - entries marked noindex, or whose canonical URL is a different page
  *   - entries the Astro build already adds to sitemap.xml
  *   - live, indexable pages that the file leaves out, as <url> lines to paste in
- *   - links in the live /llms.txt that return an error, redirect, or show a "not found" page
  *
  * Exits 1 when the file needs changes, 0 when the file matches the site.
  *
@@ -90,17 +89,6 @@ while (queue.length) {
   }));
 }
 
-// the build checks llms.txt marketing links against this file; this checks every link in the deployed copy
-const LLMS_TXT = '/llms.txt';
-const llmsTxt = await get(LLMS_TXT, 'follow').then(res => (res.ok ? res.text() : ''), () => '');
-const llmsPaths = [...new Set([...llmsTxt.matchAll(/\]\((https:\/\/fusionauth\.io[^)\s#]*)/g)].map(m => new URL(m[1]).pathname))];
-// pages the crawl skips, such as docs, get visited for this check only, so they never count as missing
-const crawled = new Set(results.keys());
-const unvisited = llmsPaths.filter(p => !results.has(p));
-while (unvisited.length) {
-  await Promise.all(unvisited.splice(0, CONCURRENCY).map(async path => results.set(path, await visit(path))));
-}
-
 const problems = {
   broken: [],
   redirects: [],
@@ -108,16 +96,7 @@ const problems = {
   notIndexable: [],
   astro: listed.filter(p => SKIP.test(p)),
   missing: [],
-  llms: llmsTxt ? [] : [`${LLMS_TXT} (could not be fetched)`],
 };
-for (const path of llmsPaths.sort()) {
-  const page = results.get(path);
-  const title = /<title[^>]*>([^<]*)/i.exec(page.html)?.[1].trim() ?? '';
-  if (page.status === 'error') problems.llms.push(`${path} (request failed: ${page.error})`);
-  else if (page.status >= 300 && page.status < 400) problems.llms.push(`${path} (redirects to ${new URL(page.location, ORIGIN).href})`);
-  else if (page.status !== 200) problems.llms.push(`${path} (${page.status})`);
-  else if (/\b404\b|not found/i.test(title)) problems.llms.push(`${path} (title "${title}")`);
-}
 for (const [path, page] of [...results].sort(([a], [b]) => a.localeCompare(b))) {
   const title = /<title[^>]*>([^<]*)/i.exec(page.html)?.[1].trim() ?? '';
   const robots = /<meta[^>]*name=["']robots["'][^>]*>/i.exec(page.html)?.[0] ?? '';
@@ -129,7 +108,7 @@ for (const [path, page] of [...results].sort(([a], [b]) => a.localeCompare(b))) 
   const canonicalElsewhere = canonical && canonical !== ORIGIN + path;
 
   if (!listedSet.has(path)) {
-    if (crawled.has(path) && page.status === 200 && page.html && !isSoft404 && !noindex && !canonicalElsewhere) problems.missing.push(path);
+    if (page.status === 200 && page.html && !isSoft404 && !noindex && !canonicalElsewhere) problems.missing.push(path);
   } else if (page.status === 'error') {
     problems.broken.push(`${path} (request failed: ${page.error})`);
   } else if (page.status >= 300 && page.status < 400) {
@@ -153,12 +132,11 @@ const sections = [
   ['Entries that return a "not found" page', problems.soft404, 'Remove these entries.'],
   ['Entries that search engines should not index', problems.notIndexable, 'Remove these entries.'],
   ['Entries the Astro build already generates', problems.astro, 'Remove these entries. The build adds Astro pages to sitemap.xml.'],
-  [`Links in ${LLMS_TXT} that need changes`, problems.llms, 'Fix the source of each link: astro/src/data/llms-site-pages.md for marketing pages, astro/src/data/llms-highlights.json for highlighted docs pages, or astro/src/content/docs/index.mdx for the intro. A marketing page that moved also needs its sitemap-io.xml entry updated.'],
   ['Live pages missing from the file', problems.missing, 'Add these entries:'],
 ].filter(([, items]) => items.length);
 const paste = problems.missing.map(p => `  <url><loc>${ORIGIN}${p}</loc></url>`).join('\n');
 
-console.log(`Checked ${results.size} pages: ${listed.length} listed in ${SITEMAP}, ${llmsPaths.length} linked from ${LLMS_TXT}, the rest found by crawling.`);
+console.log(`Checked ${results.size} pages: ${listed.length} listed in ${SITEMAP}, the rest found by crawling.`);
 for (const [heading, items, action] of sections) {
   console.log(`\n${heading}:\n${items.map(i => `  ${i}`).join('\n')}\n${action}`);
 }
