@@ -1,4 +1,4 @@
-"""Cheap checks for every skills/<name>/SKILL.md (frontmatter, line length, no pinned FusionAuth version), the plugin manifests, and the bundled compose file."""
+"""Cheap checks for every skills/<name>/SKILL.md (frontmatter, line length, step numbers, no pinned FusionAuth version), the plugin manifests, and the bundled compose file."""
 
 import json
 import re
@@ -13,6 +13,7 @@ MAX_LINE = 80
 # a three-part version would go stale; the compose file carries the pin
 VERSION = re.compile(r"\b\d+\.\d+\.\d+\b")
 FENCE = re.compile(r"^ *(```|~~~)")
+STEP = re.compile(r"^(\d+)\. ")
 
 
 def frontmatter(text):
@@ -50,12 +51,20 @@ def check(skill):
     elif len(description) > MAX_DESCRIPTION:
         errors.append(f"frontmatter description is {len(description)} characters, more than {MAX_DESCRIPTION}")
 
-    in_code = False
+    in_code, step = False, 0
     for number, line in enumerate(text.splitlines(), 1):
         if FENCE.match(line):
             in_code = not in_code
         elif not in_code and len(line) > MAX_LINE:
             errors.append(f"line {number} is {len(line)} characters; wrap it at {MAX_LINE} so it reads on the docs page")
+        # agents read the raw file, so steps count up instead of the docs' all-"1." style
+        if not in_code and (item := STEP.match(line)):
+            step += 1
+            if int(item[1]) != step:
+                errors.append(f"line {number} is step {item[1]}; number it {step}")
+        elif not in_code and line[:1] not in ("", " "):
+            # unindented text ends the list, so the next list starts at 1
+            step = 0
         for version in VERSION.findall(line):
             errors.append(f"line {number} names version {version}; link to docs that track the pinned release instead")
     return errors
