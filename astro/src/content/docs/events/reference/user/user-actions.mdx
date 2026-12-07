@@ -22,6 +22,26 @@ A temporal action is one that has a start time and a duration. When a phase tran
   </p>
 </Event>
 
+### Triggers
+
+FusionAuth sends this event when:
+
+* You take an action on a user with `POST /api/user/action` and set **`broadcast`** to `true`. For a temporal action, the event has the `start` phase.
+* You modify a temporal action with `PUT /api/user/action/{actionId}` and set **`broadcast`** to `true`. The event has the `modify` phase.
+* You cancel a temporal action with `DELETE /api/user/action/{actionId}` and set **`broadcast`** to `true`. The event has the `cancel` phase.
+* An admin takes, modifies, or cancels an action in the Admin UI. The Admin UI always sets **`broadcast`** to `true`.
+* A temporal action expires and the User Action has **`sendEndEvent`** set to `true`. FusionAuth checks for expired actions about once a minute and sends the event with the `end` phase.
+* A user exceeds the failed login limit and the Tenant has a failed authentication User Action. FusionAuth starts the action and sends the event. Invalid two-factor codes count toward the limit.
+* A locked user resets their password and the Tenant has **`tenant.failedAuthenticationConfiguration.actionCancelPolicy.onPasswordReset`** set to `true`. FusionAuth cancels the failed authentication action and sends the event with the `cancel` phase.
+
+FusionAuth doesn't send this event when:
+
+* You call the User Actions API without **`broadcast`**. The **`broadcast`** field defaults to `false`.
+* A canceled action reaches the original expiry. FusionAuth sends the `cancel` phase instead of the `end` phase.
+* CleanSpeak creates the action.
+
+For more information, see the [User Action API](/docs/apis/actioning-users).
+
 <EventBody eventType={eventType}
            sinceThreatDetection="1.30.0"
            sinceIpAddress="1.27.0"
@@ -92,7 +112,7 @@ A temporal action is one that has a start time and a duration. When a phase tran
   </APIField>
 
   <APIField slot="trailing-fields" name="event.notifyUser" type="Boolean">
-    This parameter specifies whether the user should be notified. FusionAuth will only set this value based upon the event configuration, it is simply an indicator to the event consumer to notify the user.
+    This parameter specifies whether the user should be notified. FusionAuth only sets this value based on the event configuration. The value is an indicator to the event consumer to notify the user.
   </APIField>
 
   <APIField slot="trailing-fields" name="event.option" type="String">

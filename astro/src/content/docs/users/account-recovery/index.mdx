@@ -10,7 +10,7 @@ When users forget a password, FusionAuth sends them a link to choose a new one. 
 
 ## The Forgot Password Workflow
 
-The workflow has two steps. First, the user asks for a reset, and FusionAuth sends a message containing a change password Id. Then the user opens the link in the message and sets a new password:
+First, the user asks for a reset, and FusionAuth sends a message containing a change password Id. Then the user opens the link in the message and sets a new password:
 
 ```mermaid title="The forgot password workflow on the hosted login pages."
 sequenceDiagram
@@ -29,7 +29,7 @@ sequenceDiagram
     FusionAuth ->> User : Log the user in, or show the "password changed" page
 ```
 
-The hosted login pages use four [theme templates](/docs/theme/advanced-themes#templates) for the workflow:
+The hosted login pages use four [theme templates](/docs/theme/advanced-themes/#templates) for the workflow:
 
 * `passwordForgot` at `/password/forgot` collects the login Id.
 * `passwordSent` at `/password/sent` confirms that FusionAuth sent the message.
@@ -57,7 +57,7 @@ The Tenant templates also turn the workflow on. Without a Tenant template for a 
 
 The change password Id in the link identifies the user. The Id follows these rules:
 
-* The Id expires 10 minutes after FusionAuth creates the Id. To change the lifetime, set **Change password** in the Tenant's [external identifier durations](/docs/concepts/types/tenants#external-identifier-durations-form-fields).
+* The Id expires 10 minutes after FusionAuth creates the Id. To change the lifetime, set **Change password** in the Tenant's [external identifier durations](/docs/concepts/types/tenants/advanced#external-identifier-durations).
 * The Id works once. A successful password change deletes the Id.
 * A new forgot password request deletes the user's earlier Ids, so only the newest link works.
 
@@ -65,24 +65,24 @@ Anyone who holds a valid Id can set the user's password. Treat the Id like a pas
 
 ## Recovery and MFA
 
-A user with [multi-factor authentication](/docs/authentication/multi-factor-authentication) enabled must pass an MFA challenge before FusionAuth accepts a new password. A link in an email or text message proves access to that inbox or phone, and the second factor proves the rest. Without this check, an attacker who controls the user's inbox could take over an account that MFA protects.
+A user with [multi-factor authentication](/docs/authentication/multi-factor-authentication/) enabled must pass an MFA challenge before FusionAuth accepts a new password. A link in an email or text message proves access to that inbox or phone, and the second factor proves the rest. Without this check, an attacker who controls the user's inbox could take over an account that MFA protects.
 
 On the hosted login pages, FusionAuth asks for the second factor before the change password form. A browser that the user already trusts from an earlier MFA login skips the challenge. After the password change, the user doesn't see a second MFA prompt during login.
 
 With the API, the Change Password API returns the `[TrustTokenRequired]` error for these users. Your code must first complete an MFA challenge to get a trust token. See [Build a Password Reset Flow With the API](/docs/users/account-recovery/api#handle-users-with-mfa).
 
-MFA [recovery codes](/docs/authentication/multi-factor-authentication#recovery-codes) cover a different problem: a user who knows the password but lost the second factor.
+MFA [recovery codes](/docs/authentication/multi-factor-authentication/#recovery-codes) cover a different problem: a user who knows the password but lost the second factor.
 
 ## What Changes After a Reset
 
 A successful password change has these effects:
 
-* FusionAuth revokes the user's refresh tokens. To keep refresh tokens, turn off **On password change** in the Tenant's [refresh token settings](/docs/concepts/types/tenants#refresh-token-settings).
+* FusionAuth revokes the user's refresh tokens. To keep refresh tokens, turn off **On password change** in the Tenant's [refresh token settings](/docs/concepts/types/tenants/jwt#refresh-token-settings).
 * FusionAuth clears a required password change on the user.
 * FusionAuth can unlock an account that too many failed logins locked. To allow the unlock, enable **Cancel action on password reset** in the Tenant's [failed authentication settings](/docs/security/account-protection/account-lockout).
 * FusionAuth can mark the email address or phone number that received the link as verified, depending on the Tenant's identity verification settings.
 
-The new password must meet the Tenant's [password rules](/docs/concepts/types/tenants#password-settings). When [breached password detection](/docs/security/account-protection/breached-password-detection) is on, FusionAuth also rejects a password that appears in a known breach.
+The new password must meet the Tenant's [password rules](/docs/concepts/types/tenants/password#password-settings). When [breached password detection](/docs/security/account-protection/breached-password-detection) is on, FusionAuth also rejects a password that appears in a known breach.
 
 ## Notifications and Events
 
@@ -110,4 +110,4 @@ The forgot password workflow also covers these cases:
 * An administrator can require a password change at the user's next login. See [Require a Password Change](/docs/users/user-support-guide#require-a-password-change).
 * When you create a user without a password, FusionAuth can send a link to set one up. The link uses the **Set up password** template and lasts 24 hours by default. See **`sendSetPasswordIdentityType`** in the [Create a User API](/docs/apis/users/create).
 
-A user that an [identity provider](/docs/authentication/identity-providers) created without an email address or username can't use the forgot password workflow. See [Anonymous Account Limitations](/docs/authentication/identity-providers/linking-strategies#anonymous-account-limitations).
+A user that an [identity provider](/docs/authentication/identity-providers/) created without an email address or username can't use the forgot password workflow. See [Anonymous Account Limitations](/docs/authentication/identity-providers/linking-strategies#anonymous-account-limitations).

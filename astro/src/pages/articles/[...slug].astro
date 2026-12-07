@@ -5,6 +5,11 @@ import RelatedContent from '/src/components/RelatedContent.astro';
 
 export async function getStaticPaths() {
   const entries = await getCollection("articles");
+  // zod can't see the id, so index pages are exempted here instead of in the schema
+  const undated = entries.filter(e => e.id !== 'index' && !e.id.endsWith('/index') && !e.data.datePublished);
+  if (undated.length) {
+    throw new Error(`Articles need datePublished in front matter: ${undated.map(e => e.id).join(', ')}`);
+  }
   return entries.map(entry => {
     let slug = entry.id.replace(/^\/docs\//, '');
 

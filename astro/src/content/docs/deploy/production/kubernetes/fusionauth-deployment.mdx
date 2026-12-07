@@ -5,140 +5,139 @@ tags: docker, kubernetes, k8s, container, aws
 ---
 import TroubleshootingRuntimeModeMismatch from 'src/content/docs/deploy/troubleshoot/_troubleshooting-runtime-modes-at-startup.mdx';
 
-Kubernetes is an extensible and open-source container-orchestration system used for automating application deployments. Some of the most notable features it provides include self-healing, auto-scaling, and automated rollouts and rollbacks.
+Kubernetes is an open-source container orchestration system that automates application deployments. Kubernetes restarts failed containers, scales workloads, and rolls deployments out and back. Kubernetes runs [Docker](/docs/get-started/install) images, so you can deploy the FusionAuth Docker image to any Kubernetes cluster.
 
-Since the Kubernetes container runtime supports [Docker](/docs/get-started/install), FusionAuth [Docker](/docs/get-started/install) containers can be deployed to any Kubernetes cluster.
-
-The following guide demonstrates how to deploy FusionAuth containers using [kubectl](https://kubernetes.io/docs/tasks/tools/), the Kubernetes command-line tool that enables you to send commands to a cluster through the [API server](https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/).
-You'll need a cluster running to work through this guide.
+This guide deploys FusionAuth with a Helm chart and [kubectl](https://kubernetes.io/docs/tasks/tools/), the Kubernetes command-line tool that sends commands to a cluster through the [API server](https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/).
 
 ## Requirements
 
-* `kubectl` - Command line tool that interacts with the Kubernetes API server and is useful for managing Kubernetes clusters. Before proceeding, follow the [installation documentation that corresponds to your platform](https://kubernetes.io/docs/tasks/tools/).
-This guide uses version `1.37`.
-* `helm` - Package manager used for installing and managing Kubernetes applications. In this guide, you will be using a Helm chart to install FusionAuth on our Kubernetes cluster. For more information, see [Installing Helm](https://helm.sh/docs/intro/install/).
-This guide uses version `4.3`.
-* An available Kubernetes cluster running version `1.23` or later. If you need to set up a cluster, we have provided the below installation guides for both local development environments and the major cloud providers. Each provides step-by-step instructions intended to get you up and running as fast as possible.
+* `kubectl`, the command-line tool for managing Kubernetes clusters. This guide uses version `1.37`. To install `kubectl`, follow the [installation documentation for your platform](https://kubernetes.io/docs/tasks/tools/).
+* `helm`, the package manager for Kubernetes applications. This guide uses version `4.3`. For more information, see [Installing Helm](https://helm.sh/docs/intro/install/).
+* A Kubernetes cluster running version `1.23` or later. To set up a cluster, follow one of these guides:
   * [Local setup using minikube](/docs/deploy/production/kubernetes/minikube)
   * [Amazon Elastic Kubernetes Service (EKS)](/docs/deploy/production/kubernetes/eks)
   * [Google Kubernetes Engine (GKE)](/docs/deploy/production/kubernetes/gke)
   * [Microsoft Azure Kubernetes Service (AKS)](/docs/deploy/production/kubernetes/aks)
 
-## Adding the Helm Chart Repository
+## Add the Helm Chart Repository
 
-To get started, the first thing to do is add the FusionAuth Helm Chart repository. This can be done with the following.
+Add the FusionAuth Helm chart repository:
 
-<ExtractedCode src="example-kubernetes/commands/add-repo.sh" lang="shell" title="Add a chart repository" />
+<ExtractedCode src="example-kubernetes/commands/add-repo.sh" lang="shell-session" />
 
-To view the list of repositories that you have added use the following command:
+To confirm that Helm added the repository, list your repositories:
 
-<ExtractedCode src="example-kubernetes/commands/list-repos.sh" lang="shell" title="List chart repositories" />
+<ExtractedCode src="example-kubernetes/commands/list-repos.sh" lang="shell-session" />
 
-```plaintext title="Output from listing chart repositories"
+The list includes the `fusionauth` repository:
+
+```plaintext
 NAME      	URL
 fusionauth	https://fusionauth.github.io/charts
 ```
 
-To search repositories:
+To see the chart versions in the repository, search the repository:
 
-<ExtractedCode src="example-kubernetes/commands/search-repo.sh" lang="shell" title="Search chart repositories" />
+<ExtractedCode src="example-kubernetes/commands/search-repo.sh" lang="shell-session" />
 
-```plaintext title="Output from search"
+The search returns the FusionAuth chart:
+
+```plaintext
 NAME                 	CHART VERSION	APP VERSION	DESCRIPTION
 fusionauth/fusionauth	1.69.4       	1.69.4     	Helm chart for FusionAuth
 ```
 
-## Helm Chart Configuration
+## Configure the Helm Chart
 
-Before you install, create a `values.yaml` file that holds the chart values you want to change. Helm merges this file with the chart's defaults, so it only needs the values that differ. This guide covers the values you must set to deploy FusionAuth.
+Before you install, create a `values.yaml` file that holds the chart values you want to change. Helm merges `values.yaml` with the chart's defaults, so `values.yaml` only needs the values that differ. This guide covers the values you must set to deploy FusionAuth.
 
-To review every option and its default, save the chart's default values to a separate file:
+To review every option and the option's default, save the chart's default values to a separate file:
 
-<ExtractedCode src="example-kubernetes/commands/show-values.sh" lang="shell" title="Save the chart default values" />
+<ExtractedCode src="example-kubernetes/commands/show-values.sh" lang="shell-session" />
 
 ### Replicas
 
-The **replicaCount** value indicates the number of instances of FusionAuth to run in a [ReplicaSet](https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/).
-Kubernetes will monitor the cluster to ensure that this number of instances of FusionAuth is running at all times.
+The **replicaCount** value sets the number of FusionAuth instances to run in a [ReplicaSet](https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/). Kubernetes keeps that number of instances running at all times.
 
-By default, the **replicaCount** value is set to `1` which typically works well for development and testing environments, but you will likely want to adjust this based on your system and application requirements.
+The default **replicaCount** is `1`, which works for development and testing. For production, set **replicaCount** to fit your traffic and availability requirements:
 
-<ExtractedCode src="example-kubernetes/values.snippet.replicas.yaml" lang="yaml" title="Replica count example configuration" />
+<ExtractedCode src="example-kubernetes/values.snippet.replicas.yaml" lang="yaml" title="values.yaml" />
 
 ### FusionAuth Version
 
-Each chart release sets **image.tag** to the FusionAuth version it was released with, so `helm install` installs that version. To run a different version, set **image.tag** in `values.yaml` to one of the [FusionAuth releases](https://hub.docker.com/r/fusionauth/fusionauth-app/tags). Use a specific version instead of `latest`, so every pod runs the same release.
+Each chart release sets **image.tag** to the FusionAuth version that the chart release shipped with, so `helm install` installs that version. To run a different version, set **image.tag** in `values.yaml` to one of the [FusionAuth releases](https://hub.docker.com/r/fusionauth/fusionauth-app/tags). Use a specific version instead of `latest`, so every pod runs the same release.
 
 ### Extra Containers
 
-You may want to inject a sidecar or ambassador container.
-This is useful if you want to, for instance, proxy requests to FusionAuth to put it at a different path or limit the IP addresses which have access to the Admin UI.
-You can do this with the `extraContainers` value.
-Containers defined here will be added to the FusionAuth pod.
+To add a sidecar or ambassador container to the FusionAuth pod, use the **extraContainers** value. For example, a proxy sidecar can serve FusionAuth at a different path, or limit the IP addresses that can reach the Admin UI:
 
-<ExtractedCode src="example-kubernetes/sidecar-values.yaml" lang="yaml" title="extraContainers with an nginx sidecar" />
+<ExtractedCode src="example-kubernetes/sidecar-values.yaml" lang="yaml" title="values.yaml" />
 
-You can find [community contributed proxy configurations here](https://github.com/fusionauth/fusionauth-contrib).
+For proxy configurations from the community, see [fusionauth-contrib](https://github.com/fusionauth/fusionauth-contrib).
 
 ### Database Configuration
 
-Now, configure the database connection. Each of our FusionAuth pods will use this configuration when communicating with the database.
+Every FusionAuth pod uses the database configuration to connect to the database.
 
 <Aside type="note">
-FusionAuth requires an external database and, optionally an external Elasticsearch cluster.
-Setting these up is outside of the scope of this document.
-
-Consult the setup guides for instructions for AWS, GCP, and more.
+FusionAuth requires an external database. Elasticsearch is optional. This guide doesn't cover setting up either service. For instructions for AWS, GCP, and other providers, see the setup guides.
 </Aside>
 
-Store the database passwords in Kubernetes Secrets rather than in `values.yaml`, so they stay out of version control and your Helm release history. Create one Secret for the password FusionAuth uses in normal operation, and one for the database superuser password FusionAuth uses to create its database:
+Store the database passwords in Kubernetes Secrets instead of in `values.yaml`, so the passwords stay out of version control and your Helm release history. Create one Secret for the password FusionAuth uses in normal operation, and one for the database superuser password FusionAuth uses to create the FusionAuth database:
 
-<ExtractedCode src="example-kubernetes/commands/create-db-secrets.sh" lang="shell" title="Create Secrets for the database passwords" />
+<ExtractedCode src="example-kubernetes/commands/create-db-secrets.sh" lang="shell-session" />
 
 Then add a `database` section to `values.yaml` with your database host and user names, and reference the Secrets:
 
-<ExtractedCode src="example-kubernetes/values.snippet.database.yaml" lang="yaml" title="Database configuration" />
+<ExtractedCode src="example-kubernetes/values.snippet.database.yaml" lang="yaml" title="values.yaml" />
 
-During initial setup, FusionAuth uses the `rootUser` credentials to create the `fusionauth` database and the `dbUser` user. If you'd rather set up the database yourself, follow the [advanced database installation guide](/docs/deploy/production/install/fusionauth-app#advanced-installation), then remove the `rootUser` section and its Secret.
+During initial setup, FusionAuth uses the `rootUser` credentials to create the `fusionauth` database and the `dbUser` user. When you set up the database yourself, follow the [advanced database installation guide](/docs/deploy/production/install/fusionauth-app#advanced-installation), then remove the `rootUser` section and the superuser Secret.
 
-The `tlsMode: require` setting encrypts the database connection, but doesn't verify the database server's certificate. To verify it, mount your database provider's CA certificate into the pod with `extraVolumes` and `extraVolumeMounts`, and set `database.url` to a full JDBC URL that uses `sslmode=verify-full`. See **`database.url`** in the [configuration reference](/docs/deploy/production/configuration) for an example. When `database.url` is set, the chart ignores `tls` and `tlsMode`.
+The `tlsMode: require` setting encrypts the database connection, but doesn't verify the database server's certificate. To verify the certificate, mount your database provider's CA certificate into the pod with **extraVolumes** and **extraVolumeMounts**. Then set **database.url** to a full JDBC URL that uses `sslmode=verify-full`. When **database.url** is set, the chart ignores **tls** and **tlsMode**. For an example URL, see **`database.url`** in the [configuration reference](/docs/deploy/production/configuration).
 
 ### Search Configuration
 
-If **search.engine** is set to `elasticsearch`, add a `search` section to `values.yaml` with your search host. Use `https` if your search service supports it. If your search service doesn't require a username and password, leave out `basicAuth`:
+When **search.engine** is set to `elasticsearch`, add a `search` section to `values.yaml` with your search host. Use `https` when your search service supports HTTPS. When your search service doesn't require a username and password, leave out `basicAuth`:
 
-<ExtractedCode src="example-kubernetes/values.snippet.search.yaml" lang="yaml" title="Search configuration" />
+<ExtractedCode src="example-kubernetes/values.snippet.search.yaml" lang="yaml" title="values.yaml" />
 
 Store the search credentials in a Secret, like the database passwords:
 
-<ExtractedCode src="example-kubernetes/commands/create-search-secret.sh" lang="shell" title="Create a Secret for the search credentials" />
+<ExtractedCode src="example-kubernetes/commands/create-search-secret.sh" lang="shell-session" />
 
 ### Runtime and Silent Mode
 
-Set the runtime mode to `production` and turn on [silent mode](/docs/deploy/production/install/silent-mode). In silent mode, FusionAuth creates its database on first start and applies database migrations when you update it, without waiting for someone to complete Maintenance Mode in a browser:
+Set the runtime mode to `production` and turn on [silent mode](/docs/deploy/production/install/silent-mode). In silent mode, FusionAuth creates the database on first start and applies database migrations during updates. Nobody needs to complete Maintenance Mode in a browser:
 
-<ExtractedCode src="example-kubernetes/values.snippet.app.yaml" lang="yaml" title="Runtime and silent mode configuration" />
+<ExtractedCode src="example-kubernetes/values.snippet.app.yaml" lang="yaml" title="values.yaml" />
 
-## Deploy FusionAuth To the Cluster
+### Kickstart
 
-Now that `values.yaml` is ready, it is time to install the chart on the cluster. The `helm install` command is used to install a chart by name and can be applied using the syntax:
+To start FusionAuth with a configuration in place, use [Kickstart](/docs/get-started/develop/kickstart). Kickstart completes the initial setup, so FusionAuth skips the Setup Wizard. The Kickstart file must create an admin user, or nobody can log in to the Admin UI. Kickstart only runs against an empty database, so the Kickstart file only takes effect on the first install.
 
-```shell-session title="Helm install format"
-helm install [CHART NAME] [CHART] [flags]
-```
+Keep the API key and the admin password in a Secret, so the values stay out of `values.yaml` and your Helm release history. Use long random values, such as the output of `openssl rand -hex 32`:
 
-Here you will install a chart including the `-f` flag to override the default values.
+<ExtractedCode src="example-kubernetes/commands/create-kickstart-secret.sh" lang="shell-session" />
 
-<ExtractedCode src="example-kubernetes/commands/install.sh" lang="shell" title="Install the FusionAuth chart" />
+Then add the following to `values.yaml`, and replace `<admin-email>` with the email address of your admin user. The **environment** value exposes each Secret key to the FusionAuth container as an environment variable. The Kickstart file reads each variable with `#{ENV.VARIABLE_NAME}`. The Kickstart request registers the admin user to the FusionAuth application with the `admin` role:
+
+<ExtractedCode src="example-kubernetes/kickstart-values.yaml" lang="yaml" title="values.yaml" />
+
+To keep other values out of `values.yaml`, add a key to the Secret and an **environment** entry for the key, then reference the variable in the Kickstart file. For the full Kickstart syntax, see [Using Environment Variables](/docs/get-started/develop/kickstart#using-environment-variables).
+
+## Deploy FusionAuth to the Cluster
+
+Install the chart with `values.yaml`. The `-f` flag passes `values.yaml` to Helm:
+
+<ExtractedCode src="example-kubernetes/commands/install.sh" lang="shell-session" />
 
 <Aside type="note">
-You can override values in the `values.yaml` file that you pass when installing a chart, or with the `--set` flag on the command line.
-Using `--set` can be useful when developing scripts or command line tools. Either method is acceptable.
+You can also override individual values with the `--set` flag on the command line. The `--set` flag helps in scripts and command-line tools.
 </Aside>
 
-If the previous command was successful, you should see output similar to the following:
+When the install succeeds, Helm prints output similar to the following:
 
-```plaintext title="Example output"
+```plaintext
 NAME: my-release
 LAST DEPLOYED: Tue Nov  3 13:26:58 2026
 NAMESPACE: default
@@ -153,48 +152,52 @@ NOTES:
   kubectl port-forward svc/$SVC_NAME 9011:9011
 ```
 
-You can get the status of your deployment with `kubectl`.
+To check the status of the deployment, list the deployments on the cluster:
 
-<ExtractedCode src="example-kubernetes/commands/get-deployments.sh" lang="shell" title="Get a list of deployments running on the cluster" />
+<ExtractedCode src="example-kubernetes/commands/get-deployments.sh" lang="shell-session" />
 
-```plaintext title="Output"
+The `READY` column shows the number of running FusionAuth pods:
+
+```plaintext
 NAME                    READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES                                       SELECTOR
 my-release-fusionauth   1/1     1            1           21s   fusionauth   docker.io/fusionauth/fusionauth-app:1.69.4   app.kubernetes.io/instance=my-release,app.kubernetes.io/name=fusionauth
 ```
 
-As instructed by the success message output above, you can create a proxy enabling you to connect to the cluster from `localhost`:
+To connect to FusionAuth from `localhost`, forward a local port to the FusionAuth service:
 
-<ExtractedCode src="example-kubernetes/commands/port-forward.sh" lang="shell" title="Set up a port-forwarding proxy" />
+<ExtractedCode src="example-kubernetes/commands/port-forward.sh" lang="shell-session" />
 
-```plaintext title="Example output of kubectl proxying command"
+`kubectl` prints the forwarded port:
+
+```plaintext
 Forwarding from 127.0.0.1:9011 -> 9011
 ```
 
-Navigate to `http://localhost:9011` and you will land on the FusionAuth Setup Wizard. For a complete tutorial walking you through the initial FusionAuth configuration, see [Setup Wizard & First Login](/docs/get-started/first-time-setup).
+Navigate to `http://localhost:9011`. When you configured [Kickstart](#kickstart), log in with the admin user from the Kickstart file. Otherwise, FusionAuth shows the Setup Wizard. For a walkthrough of the initial FusionAuth configuration, see [Setup Wizard & First Login](/docs/get-started/first-time-setup).
 
 <Screenshot id="first-time-setup-wizard" url="/admin/setup-wizard" fullPage={true} alt="The Setup Wizard with the admin user details filled in." />
 
 ## Expose FusionAuth Through a Gateway
 
-To let users reach FusionAuth from outside the cluster, route traffic to it with the [Gateway API](https://gateway-api.sigs.k8s.io/), the Kubernetes API for bringing external traffic into a cluster. The FusionAuth chart can create the route for you.
+To let users reach FusionAuth from outside the cluster, route traffic to FusionAuth with the [Gateway API](https://gateway-api.sigs.k8s.io/), the Kubernetes API for bringing external traffic into a cluster. The FusionAuth chart can create the route for you.
 
-A Gateway needs a controller that implements it. This guide uses [Envoy Gateway](https://gateway.envoyproxy.io/). Most cloud providers also offer an implementation, such as the [GKE Gateway controller](https://cloud.google.com/kubernetes-engine/docs/concepts/gateway-api). To use another implementation, install it instead of Envoy Gateway and use its GatewayClass in `gateway.yaml`.
+A Gateway needs a controller that implements the Gateway API. This guide uses [Envoy Gateway](https://gateway.envoyproxy.io/). Most cloud providers also offer an implementation, such as the [GKE Gateway controller](https://cloud.google.com/kubernetes-engine/docs/concepts/gateway-api). To use another implementation, install the implementation instead of Envoy Gateway, and use the implementation's GatewayClass in `gateway.yaml`.
 
 ### Install Envoy Gateway
 
 Install Envoy Gateway, which also installs the Gateway API resource definitions:
 
-<ExtractedCode src="example-kubernetes/commands/install-envoy-gateway.sh" lang="shell" title="Install Envoy Gateway" />
+<ExtractedCode src="example-kubernetes/commands/install-envoy-gateway.sh" lang="shell-session" />
 
-Then wait until it is ready:
+Then wait until Envoy Gateway is ready:
 
-<ExtractedCode src="example-kubernetes/commands/wait-envoy-gateway.sh" lang="shell" title="Wait for Envoy Gateway" />
+<ExtractedCode src="example-kubernetes/commands/wait-envoy-gateway.sh" lang="shell-session" />
 
 ### Create the Gateway
 
-The Gateway terminates TLS, so it needs a certificate for your FusionAuth hostname. Store the certificate and private key in a TLS Secret, or use [cert-manager](https://cert-manager.io/) to issue and renew one:
+The Gateway terminates TLS, so the Gateway needs a certificate for your FusionAuth hostname. Store the certificate and private key in a TLS Secret, or use [cert-manager](https://cert-manager.io/) to issue and renew a certificate:
 
-<ExtractedCode src="example-kubernetes/commands/create-tls-secret.sh" lang="shell" title="Create a TLS Secret" />
+<ExtractedCode src="example-kubernetes/commands/create-tls-secret.sh" lang="shell-session" />
 
 Next, create a file named `gateway.yaml` with the following resources:
 
@@ -202,38 +205,38 @@ Next, create a file named `gateway.yaml` with the following resources:
 * A Gateway with an HTTPS listener that uses your TLS Secret, and an HTTP listener.
 * An `HTTPRoute` that redirects every HTTP request to HTTPS.
 
-<ExtractedCode src="example-kubernetes/gateway.yaml" lang="yaml" title="Gateway resource configuration" />
+<ExtractedCode src="example-kubernetes/gateway.yaml" lang="yaml" title="gateway.yaml" />
 
 Replace `auth.example.com` with your FusionAuth hostname, then apply the file:
 
-<ExtractedCode src="example-kubernetes/commands/apply-gateway.sh" lang="shell" title="Apply the Gateway resources" />
+<ExtractedCode src="example-kubernetes/commands/apply-gateway.sh" lang="shell-session" />
 
 ### Route Traffic to FusionAuth
 
 Add a `gateway` section to `values.yaml`, using the same hostname. The chart then creates an HTTPRoute that sends requests from the Gateway's HTTPS listener to FusionAuth:
 
-<ExtractedCode src="example-kubernetes/values.snippet.gateway.yaml" lang="yaml" title="Gateway route configuration" />
+<ExtractedCode src="example-kubernetes/values.snippet.gateway.yaml" lang="yaml" title="values.yaml" />
 
 Apply the change by upgrading the release:
 
-<ExtractedCode src="example-kubernetes/commands/upgrade.sh" lang="shell" title="Upgrade the FusionAuth release" />
+<ExtractedCode src="example-kubernetes/commands/upgrade.sh" lang="shell-session" />
 
 Finally, get the Gateway's external address:
 
-<ExtractedCode src="example-kubernetes/commands/get-gateway.sh" lang="shell" title="Get the Gateway address" />
+<ExtractedCode src="example-kubernetes/commands/get-gateway.sh" lang="shell-session" />
 
-```plaintext title="Example output"
+The `ADDRESS` column shows the external address:
+
+```plaintext
 NAME                 CLASS   ADDRESS        PROGRAMMED   AGE
 fusionauth-gateway   eg      203.0.113.10   True         2m
 ```
 
-Point the DNS record for your FusionAuth hostname at the address in the **ADDRESS** column. On a cloud provider, this is the address of a load balancer that Envoy Gateway created for the Gateway.
+Point the DNS record for your FusionAuth hostname at the address. On a cloud provider, the address belongs to a load balancer that Envoy Gateway created for the Gateway.
 
 <Aside type="note">
-If you have completed this tutorial using minikube, you can give the Gateway an address by creating a network route to your cluster with the command `minikube tunnel`. For documentation on this, see [Using minikube tunnel](https://minikube.sigs.k8s.io/docs/handbook/accessing/#using-minikube-tunnel).
+On minikube, run `minikube tunnel` to create a network route to your cluster and give the Gateway an address. For more information, see [Using minikube tunnel](https://minikube.sigs.k8s.io/docs/handbook/accessing/#using-minikube-tunnel).
 </Aside>
-
-Congratulations! You now have a fully functional Kubernetes environment running FusionAuth.
 
 ## Troubleshooting
 
@@ -243,10 +246,4 @@ Congratulations! You now have a fully functional Kubernetes environment running 
 
 ## Next Steps
 
-Before customers log in to this instance, see [Harden a Production Instance](/docs/deploy/harden/harden-a-production-instance) for the FusionAuth settings to change, and the [Kubernetes security documentation](https://kubernetes.io/docs/concepts/security/) to secure the cluster itself.
-
-To learn more about Kubernetes, here are a few recommended links to help you administer your cluster.
-
-* [Kubernetes Concepts](https://kubernetes.io/docs/concepts/)
-* [Configuration Best Practices](https://kubernetes.io/docs/concepts/configuration/overview/)
-* [Helm documentation](https://helm.sh/docs/)
+Before customers log in to this instance, change the FusionAuth settings in [Harden a Production Instance](/docs/deploy/harden/harden-a-production-instance). To secure the cluster itself, see the [Kubernetes security documentation](https://kubernetes.io/docs/concepts/security/). For more on running a cluster, see [Kubernetes Concepts](https://kubernetes.io/docs/concepts/), [Configuration Best Practices](https://kubernetes.io/docs/concepts/configuration/overview/), and the [Helm documentation](https://helm.sh/docs/).

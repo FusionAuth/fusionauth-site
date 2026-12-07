@@ -1,0 +1,167 @@
+---
+title: Reference
+htmlTitle: Advanced Registration Form Reference
+description: Reference for advanced registration form fields, validation, form rules, consents, localization, and edge cases such as required fields added later.
+tags: advanced registration forms, form fields, validation, consents, regular expression, registration data, self-service registration, identity providers
+relatedPinFirst: users/register/advanced-registration-forms, users/register/advanced-registration-forms/tutorial
+order: 4
+---
+import RegistrationsSelfService from 'src/content/docs/_shared/_registrations-self-service.mdx';
+
+The Admin UI manages Form Fields on <Breadcrumb>Customizations -> Form Fields</Breadcrumb> and forms on <Breadcrumb>Customizations -> Forms</Breadcrumb>. For how advanced registration forms work, see [Advanced Registration Forms](/docs/users/register/advanced-registration-forms/).
+
+## Form Fields and Validation
+
+FusionAuth validates each step of an advanced registration form when the user submits the step. A validation failure keeps the user on the current step. The theme controls where and how the error messages appear. FusionAuth runs the validation on the server, and some controls add native browser validation. To validate in the browser, add JavaScript to the login templates of the theme. For every check and error code, see [User Data Validation](/docs/users/user-data-validation#custom-form-fields).
+
+### Form Field Settings
+
+<APIBlock>
+  <APIField name="Id" optional>
+    A UUID for the Form Field. When you leave out the Id, FusionAuth generates one. You can't change the Id after you create the Form Field.
+  </APIField>
+  <APIField name="Name" required>
+    The name of the Form Field. The Admin UI shows the name. Users see the label from the theme messages instead.
+  </APIField>
+  <APIField name="Field" required immutable>
+    The key that stores the value. Choose a standard key, such as `Email (user.email)`, or one of the following custom options:
+
+    * `Custom user data (user.data.*)` stores the value in **`user.data`**.
+    * `Custom registration data (registration.data.*)` stores the value in **`registration.data`**.
+    * `Self consent` lets the user consent to a [Consent](/docs/apis/consents/) during registration.
+
+    For a custom option, enter the rest of the key, such as `minprice` for `registration.data.minprice`. A key must be unique within the **`data`** object.
+  </APIField>
+  <APIField name="Consent" optional immutable>
+    The Consent that the field represents. This field is required when **Field** is set to `Self consent`.
+  </APIField>
+  <APIField name="Form control" optional immutable>
+    The HTML control that renders the field. The values are `Text`, `Password`, `Checkbox`, `Number`, `Radio`, `Select`, and `Textarea`. When a control offers a fixed set of options, such as `Radio` or `Select`, the user must choose one of the options.
+  </APIField>
+  <APIField name="Data type" optional immutable>
+    The type that FusionAuth stores the value as. The values are `String`, `Email`, `Phone`, `Number`, `Date`, and `Boolean`. A value that doesn't convert to the data type fails validation. For example, a non-numeric value in a `Number` field returns an error.
+  </APIField>
+  <APIField name="Options" optional>
+    The options of a `Checkbox`, `Radio`, or `Select` control, one per line. Each option must convert to the data type. FusionAuth shows the options in the order you enter them, and translates an option when the theme messages have a key for the option. This field is required for those controls, except on standard fields such as `registration.roles`, which get options from FusionAuth.
+  </APIField>
+  <APIField name="Required" optional defaults="false">
+    Whether the user must enter a valid value. When **Required** is off, an empty value is valid.
+  </APIField>
+  <APIField name="Confirm value" optional defaults="false">
+    Whether the user must enter the value twice. FusionAuth adds a second input with the same data type and control, below the first input. The step fails validation when the values differ. You can move the second input in the theme.
+  </APIField>
+  <APIField name="Validation" optional defaults="false">
+    Whether FusionAuth checks the value against **Expression**.
+  </APIField>
+  <APIField name="Expression" optional>
+    A [Java regular expression](https://docs.oracle.com/javase/8/docs/api/java/util/regex/Pattern.html) that the value must match. The expression must match the whole value, so `[0-9]+` rejects `abc123`. This field is required when **Validation** is on.
+  </APIField>
+</APIBlock>
+
+For the same settings in the API, see the [Form Fields API](/docs/apis/custom-forms/form-fields).
+
+### Custom Form Fields
+
+A custom Form Field stores a value under **`user.data`** or **`registration.data`**. Use **`user.data`** for data that several Applications share, and **`registration.data`** for data that one Application uses. For more information, see [Where FusionAuth Stores the Data](/docs/users/register/advanced-registration-forms/#where-fusionauth-stores-the-data).
+
+A theme message with the same key as the field sets the label and placeholder of the field. For more information, see [Theme an Advanced Registration Form](/docs/users/register/advanced-registration-forms/theme).
+
+### Lambda Validation
+
+To run more complex checks on a registration, set **Self-service registration validation lambda** on the <Breadcrumb>Registration</Breadcrumb> tab of the Application. When your plan includes HTTP Lambda Connect, the lambda can call external APIs with `fetch`. For more information, see [Self-Service Registration Validation Lambda](/docs/lambdas/login/self-service-registration).
+
+## Form Rules
+
+A form has a **Type** of `Registration`, `Admin Registration`, `Admin User`, or `Self-service User`. Advanced registration forms use `Registration`. For the admin types, see [Custom Admin Forms](/docs/users/admin-forms).
+
+FusionAuth checks the following rules when you save a registration form:
+
+* The form has at least one step.
+* One step contains an email, phone number, or username field, and the field is required.
+* A field appears only once in the form.
+* A verification step contains no fields.
+* A form has at most one verification step of each type.
+* The `user.email` field appears before an **Email Verification** step, and the `user.phoneNumber` field appears before a **Phone Verification** step.
+* The password field appears after every verification step.
+
+Each step that collects data needs at least one field.
+
+## Consents
+
+To add a Consent to a form, create a Form Field with **Field** set to `Self consent`, and choose the Consent. FusionAuth sets the control from the Consent. A Consent with no values, or with multiple values allowed, renders as a checkbox. A Consent with values that allows only one value renders as radio buttons. For more information, see the [Consents API](/docs/apis/consents/).
+
+FusionAuth names the field after the Consent Id, such as `consents['dd35541d-e725-4487-adba-5edbd3680fb8']`. To add a label for the Consent, add a line with that name to the theme messages:
+
+```properties
+consents['dd35541d-e725-4487-adba-5edbd3680fb8']=I consent to sharing my data with affiliated companies
+```
+
+## Email Localization
+
+FusionAuth localizes emails in the preferred languages of the user. When a registration form sets **`user.preferredLanguages`**, FusionAuth localizes the first emails, such as the password setup email or the email verification email. For more information, see [Localization and Internationalization](/docs/concepts/localization-and-internationalization).
+
+To let the user choose a language, add the standard `Preferred languages` Form Field to the form:
+
+<Screenshot url="/admin/form/edit/00000000-0000-0000-0000-f50000000007" id="register-setup-locale-selection" alt="The form editor with a preferred language field on a registration step." width={1600} height={1200} fullPage>
+  <Highlight selector="[data-hl='register-locale']" />
+</Screenshot>
+
+The default theme renders **`user.preferredLanguages`** as a select box with every supported locale, and ignores the **Options** of the field. To offer fewer locales, change the `locale_select` macro in the theme Helpers. To set the language without a select box, render the field as a hidden field and set the value with JavaScript. For more information, see [Add a Hidden Field](/docs/users/register/advanced-registration-forms/theme#add-a-hidden-field).
+
+## Manage Forms With the API
+
+The [Form Fields API](/docs/apis/custom-forms/form-fields) and the [Forms API](/docs/apis/custom-forms/forms) manage advanced registration forms. Use the APIs to copy form configuration between environments, or to create registration forms for new Applications.
+
+For example, a private-labeled application can let an administrator choose the required registration fields without access to the Admin UI. A custom interface calls the FusionAuth APIs to build the form and associate the form with the Application.
+
+## Special Considerations
+
+### Pre-verification
+
+<AvailableSince since="1.62.0" />
+
+An advanced registration form can verify an email address or a phone number before FusionAuth creates the user. For more information, see [Email Identity Pre-Verification](/docs/users/verify/identity-pre-verification-using-email) and [Phone Identity Pre-Verification](/docs/users/verify/identity-pre-verification-using-phone).
+
+### Searching on User Data
+
+When you use the Elasticsearch search engine, FusionAuth indexes all data in **`registration.data`** and **`user.data`**. Search the values with the [User Search API](/docs/apis/users/search).
+
+The following Elasticsearch query finds the users with a `minprice` value between 50000 and 100000:
+
+<JSON title="Example JSON for the query parameter to search for users with a given house hunting price range" src="users/search-registration-data-range-query.json" />
+
+### Adding Required Fields Later
+
+With self-service registration on, FusionAuth checks that the Registration is complete each time a user logs in through the hosted login pages. The check happens after the authorize request and before the redirect.
+
+When you add a required field to the registration form after users register, FusionAuth sends each of those users to the form at the next hosted login. The user fills out the missing field. FusionAuth renders the form with the **OAuth complete registration** template.
+
+When a user logs in with a single sign-on method, such as Google or SAML, without every required field, FusionAuth also sends the user to the registration form. To skip the form for Identity Provider logins, set every required field in the reconcile lambda of the Identity Provider.
+
+<Aside type="note">
+FusionAuth ignores **Email Verification** and **Phone Verification** steps when an existing user completes a registration. Gating enforces verification for existing users. For more information, see [Gate Users Until They Verify Their Email](/docs/users/verify/gate-accounts-until-user-email-verified) and [Gate Users Until They Verify Their Phone Number](/docs/users/verify/gate-accounts-until-user-phone-verified).
+</Aside>
+
+### Modifying an Existing Form Field
+
+You can't change the **Field**, **Consent**, **Form control**, or **Data type** of a saved Form Field. You can change the other settings.
+
+To change one of those settings, duplicate the Form Field, change the duplicate, and update the form to use the duplicate. FusionAuth doesn't delete a Form Field that a form still uses. For example, to show the minimum price as a select box instead of a number input, duplicate the minimum price field, change the control, and replace the field in the form.
+
+<Aside type="caution">
+When you use Elasticsearch, a new data type for the same key in **`registration.data`** or **`user.data`** can conflict with the existing index and require manual index updates. When you must change the data type of a Form Field, use a new key.
+</Aside>
+
+### Registration With Other Identity Providers
+
+When an Application allows registration with an external Identity Provider, such as Facebook or Active Directory, FusionAuth sends the user into the registration form after the Identity Provider returns.
+
+For example, a form has optional fields in the first step and required fields in the second step. A user registers with Facebook. FusionAuth sends the user to the second step, and the user completes the form from the second step onward.
+
+### Self-Service Registration and Registrations
+
+<RegistrationsSelfService />
+
+### Admin UI Forms
+
+Form Fields also build the forms that the Admin UI uses to add and edit users and registrations. For more information, see [Custom Admin Forms](/docs/users/admin-forms).

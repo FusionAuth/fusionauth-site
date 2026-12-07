@@ -12,9 +12,9 @@ This guide explains how to export user data from FusionAuth to prepare it for mi
 
 You can follow this guide to try some examples of exporting data. You will start a new FusionAuth instance with a sample user and run SQL queries. If you already use FusionAuth, you can export your data from your existing instance.
 
-To learn about authentication migration in general, please see the [generic migration guide](/docs/migrate) and the [migration overview](/docs/migrate). The principles in these guides that explain how to migrate **to** FusionAuth can also be used to migrate **from** FusionAuth to another service. It is important to understand the different migration strategies, especially online and offline migrations (static versus dynamic migrations).
+To learn about authentication migration in general, please see the [generic migration guide](/docs/migrate/) and the [migration overview](/docs/migrate/). The principles in these guides that explain how to migrate **to** FusionAuth can also be used to migrate **from** FusionAuth to another service. It is important to understand the different migration strategies, especially online and offline migrations (static versus dynamic migrations).
 
-FusionAuth might also have a specific guide on migrating from the service you want to migrate to, listed [here](/docs/migrate/). If so, check the steps in the guide to see if there are any important differences between the two services that you need to plan for.
+FusionAuth might also have a specific guide on migrating from the service you want to migrate to. For the list of guides, see [Migrate](/docs/migrate/). If a guide exists, check the steps in the guide to see if there are any important differences between the two services that you need to plan for.
 
 <Aside type='note'>
 For integrating FusionAuth data with complementary services, such as using a monitoring service like [Prometheus](/docs/deploy/monitor/prometheus) or [Elastic](/docs/deploy/monitor/elastic), please see those guides.
@@ -23,7 +23,7 @@ You should use different techniques, like webhooks and APIs, for sending data to
 </Aside>
 
 <Aside type='note'>
-The offboarding documentation and processes described here are tied to a specific version of FusionAuth's database schema. If you need to query the database directly, you must [download the database schema](/direct-download/) zip for your specific FusionAuth version. The schema structure may differ between versions, so you'll need to adapt these examples to match your version's database structure.
+The offboarding documentation and processes described here are tied to a specific version of FusionAuth's database schema. If you need to query the database directly, you must [download the database schema](/direct-download) zip for your specific FusionAuth version. The schema structure may differ between versions, so you'll need to adapt these examples to match your version's database structure.
 </Aside>
 
 ## Start A Sample Instance Of FusionAuth
@@ -67,7 +67,7 @@ FusionAuth does not have any dedicated documentation that explains the database 
 
 Some data types, like users, applications, and roles, are used in most authentication services. But some data is so specific to FusionAuth that there is no point in trying to migrate it with a script. This includes settings for webhooks, connectors, lambdas, and user actions. There is also no point in exporting logs like daily login counts and FusionAuth instance settings like themes, because your new authentication service won't use them. You will need to manually reproduce actions and styles like these in whichever format the new service specifies.
 
-To understand the user-related data tables in the database, please read the [FusionAuth core concepts](/docs/concepts) guide before continuing. Below is a visual summary of the organization.
+To understand the user-related data tables in the database, please read the [FusionAuth core concepts](/docs/concepts/) guide before continuing. Below is a visual summary of the organization.
 
 ```mermaid title="Users, Registrations, Groups, Roles, Applications, and Tenants reference each other in the FusionAuth database."
 flowchart LR
@@ -90,7 +90,7 @@ Below is the full database diagram for the tables you need to export. Though it 
 ![Database diagram](/img/docs/lifecycle/migrate-users/offboard/databaseDiagram.svg)
 
 <Aside type="note">
-To browse the database diagram in DBeaver, you can download the ERD file [here](/img/docs/lifecycle/migrate-users/offboard/databaseDiagram.erd).
+To browse the database diagram in DBeaver, download the [FusionAuth database diagram ERD file](/img/docs/lifecycle/migrate-users/offboard/databaseDiagram.erd).
 </Aside>
 
 Here is the full list of FusionAuth database tables you should look at for export: `application_roles`, `applications`, `consents`, `email_templates`, `group_application_roles`, `group_members`, `groups`, `identities`, `identity_provider_links`, `identity_providers`, `identity_providers_applications`
@@ -100,9 +100,9 @@ Here is the full list of FusionAuth database tables you should look at for expor
 
 There are dozens of alternative authentication services to FusionAuth. This guide provides general advice for migrating to any of them. Ultimately, migration is the process of copying data about users from a database in the FusionAuth format to the new system's database in its format, mapping tables and columns appropriately. Each service allows you to import users (and sometimes other data) in different ways:
 
-- **Direct database import through SQL statements** — These services tend to be free or open-source. Examples include Keycloak, the Janssen project from Gluu, Authentic, and Authelia. While free services don't have the funding to pay developers to write user-migration plugins, they allow you complete access to edit your database and insert any data you need. In these cases, you would write a SQL script against the FusionAuth database that generates a SQL script that is a set of INSERT statements that writes users to the target database.
-- **API** — Most services will also provide an API, allowing you to manage users from a terminal. Examples include AWS Cognito, Firebase, Keycloak, Gluu, Janssen, Auth0, Frontegg, Stytch, and authentik. Instead of writing SQL to generate SQL, write SQL to export a JSON or YAML file of users. Then write a script in bash, Python, or Node.js that loops through the file and calls the target service API to create a new user for each existing user.
-- **Plugins** — Some of the more powerful services provide dedicated import plugins that will import users for you, given a CSV or JSON file or a database connection. Examples include AWS Cognito, Auth0, and Frontegg. To use a plugin, you'll need to write SQL to generate a file of users. Services that do this tend to have cloud-only offerings that don't allow you direct access to the database.
+- **Direct database import through SQL statements**: These services tend to be free or open-source. Examples include Keycloak, the Janssen project from Gluu, Authentic, and Authelia. While free services don't have the funding to pay developers to write user-migration plugins, they allow you complete access to edit your database and insert any data you need. In these cases, you would write a SQL script against the FusionAuth database that generates a SQL script that is a set of INSERT statements that writes users to the target database.
+- **API**: Most services will also provide an API, allowing you to manage users from a terminal. Examples include AWS Cognito, Firebase, Keycloak, Gluu, Janssen, Auth0, Frontegg, Stytch, and authentik. Instead of writing SQL to generate SQL, write SQL to export a JSON or YAML file of users. Then write a script in bash, Python, or Node.js that loops through the file and calls the target service API to create a new user for each existing user.
+- **Plugins**: Some services provide dedicated import plugins that will import users for you, given a CSV or JSON file or a database connection. Examples include AWS Cognito, Auth0, and Frontegg. To use a plugin, you'll need to write SQL to generate a file of users. Services that do this tend to have cloud-only offerings that don't allow you direct access to the database.
 
 From top to bottom, these options decrease in complexity but also decrease in customization. In other words, if you have direct database access, you can map more of your existing user data into the target system, but you also have more work to do and more chance of making database entries that cause errors in the service.
 
@@ -214,21 +214,21 @@ By default, FusionAuth uses [Salted PBKDF2 HMAC SHA-256](/docs/migrate/password-
 
 Many services provide the option to overwrite the hash and algorithm of the migrated user with the service's default algorithm after first login. You should enable this, so all users are consistently stored.
 
-Finally, be aware that FusionAuth users can have different hashing algorithms — don't assume all users use [[PBKDF2]], check the **encryption_scheme** field. This difference will occur only if FusionAuth users were migrated into the database from another system, or if a previous administrator configured FusionAuth to use a different algorithm than the default.
+Finally, be aware that FusionAuth users can have different hashing algorithms. Don't assume all users use [[PBKDF2]]. Check the **encryption_scheme** field. This difference will occur only if FusionAuth users were migrated into the database from another system, or if a previous administrator configured FusionAuth to use a different algorithm than the default.
 
 ## Social Logins Like Facebook And Google
 
-[Social logins](/docs/authentication/identity-providers) are stored in the `identity_provider_links` table, which links `identity_providers` (like Google or Apple) with `users`. Generally, a user's email address is retrieved from the identity providers, and the address is stored in the `identities` table.
+[Social logins](/docs/authentication/identity-providers/) are stored in the `identity_provider_links` table, which links `identity_providers` (like Google or Apple) with `users`. Generally, a user's email address is retrieved from the identity providers, and the address is stored in the `identities` table.
 
 If you are changing only your authentication gateway and the domain name for your application and the identity provider client Id and key remain the same, [[social logins]] should continue to work. At worst, users will be required to log in again with their Google account. This requires only a few clicks and is not a bad user experience, unlike requiring users to complete a forgot-password workflow.
 
 ## Slow Migration Techniques
 
-If you cannot do a bulk migration and take your application offline, you need to know how to migrate individual users. FusionAuth provides two useful tools for this, [webhooks](/docs/events) and [APIs](/docs/apis).
+If you cannot do a bulk migration and take your application offline, you need to know how to migrate individual users. FusionAuth provides two useful tools for this, [webhooks](/docs/events/) and [APIs](/docs/apis/).
 
 It is possible to do a [slow migration](/docs/migrate/migration-types#slow-migration) using the [users](/docs/apis/users/search) API instead of a database script, but it would be slower unless your database is small.
 
-Slow migrations generally involve choosing relevant FusionAuth [events](/docs/events/reference), and using those to trigger a webhook that calls a web service you've written. The web service can then call the relevant API to get user data, and call the API of the authentication service you are migrating to, to update user data.
+Slow migrations generally involve choosing relevant FusionAuth [events](/docs/events/reference/), and using those to trigger a webhook that calls a web service you've written. The web service can then call the relevant API to get user data, and call the API of the authentication service you are migrating to, to update user data.
 
 For example, you might do a migration of some users into the target system, but continue using FusionAuth. If a user logs in to FusionAuth and updates their last name, you would want the "user update" event to fire and trigger a call to your web service. Your service could then call the `GET /api/user/{userId}` API and get the user's new last name. Finally, the service would call the new gateway's API to update the user, ensuring that user data remains synchronized between both databases until the final transition to the new gateway occurs.
 

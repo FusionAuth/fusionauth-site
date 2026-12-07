@@ -25,7 +25,7 @@ Advanced Threat Detection features include:
 - Location and IP restriction.
 - Administrator notifications through emails and webhooks.
 
-Each feature is configurable on a tenant-by-tenant basis using [the Tenant API](/docs/apis/tenants) or by browsing to <Breadcrumb>Tenants -> My Tenant -> Security</Breadcrumb>.
+Each feature is configurable on a tenant-by-tenant basis using [the Tenant API](/docs/apis/tenants/) or by browsing to <Breadcrumb>Tenants -> My Tenant -> Security</Breadcrumb>.
 
 Here's a brief video covering some aspects of Advanced Threat Detection:
 
@@ -55,7 +55,7 @@ A rate limit is the maximum number of times a user may perform an action in a se
 
 You can enable or disable each of these and control the number of allowed attempts within a window before an action will be rate-limited.
 
-Let's consider failed logins as an example. Assume you limit failed logins to five per sixty seconds. Should someone try to log in with an email address and the wrong password five times within a minute, that email address will be locked. From the time of the fifth login until one minute passes, no logins will succeed, even with the correct password. (Note that this means an attacker can lock another user out of their account by triggering failed login attempts using their email address.)
+Let's consider failed logins as an example. Assume you limit failed logins to five per sixty seconds. Should someone try to log in with an email address and the wrong password five times within a minute, that email address will be locked. From the time of the fifth login until one minute passes, no logins will succeed, even with the correct password. (As a result, an attacker can lock another user out of their account by triggering failed login attempts using their email address.)
 
 Further login attempts during the lockout duration, with or without the correct password, will not extend the duration of the lockout. Once a minute has elapsed, a user can log in again with the correct password. The lockout duration effectively clears failed login attempts because it is the same length as the sliding window of duration in which to check for failed logins. In other words, once the lockout period has passed, the user has up to five new attempts to enter the correct password. Entering an incorrect password won't trigger another lockout period immediately, even if the user had been trying unsuccessfully to log in during the lockout period.
 
@@ -84,7 +84,7 @@ The CIMD client registration limit caps how many new [CIMD clients](/docs/authen
 
 Only an attempt to register a new client counts toward the limit. A login with a client that is already registered doesn't count, whether FusionAuth uses its cached document or fetches the document again. When a user exceeds the limit, the login fails and FusionAuth doesn't register the client. FusionAuth writes an Information entry and an Error entry to the Event Log.
 
-See the [Tenant API](/docs/apis/tenants) for the `rateLimitConfiguration.cimdClientRegistration` fields.
+See the [Tenant API](/docs/apis/tenants/) for the `rateLimitConfiguration.cimdClientRegistration` fields.
 
 ### Before User Creation
 
@@ -94,7 +94,7 @@ Rate limiting is also utilized for cases before a user is created, like pre-veri
 
 In security, it is good practice to give as little information to potential attackers as possible. This is why a website will tell you vaguely on failed login that the username or password is incorrect, rather than admitting that the user is not registered. Similarly, with rate limiting in FusionAuth, the user (or potential attacker) is not notified that rate-limiting restrictions have been triggered.
 
-For example, when the number of incorrect login attempts is exceeded, any further *correct* login attempts within the duration will still fail — but the user won't be told why. Below is an example.
+For example, when the number of incorrect login attempts is exceeded, any further *correct* login attempts within the duration will still fail, but the user won't be told why. Below is an example.
 
 <Screenshot id="operate-rate-limit-login-failed" url="/oauth2/authorize?client_id=e9fdb985-9173-4e01-9d73-ac2d60d1dc8e&redirect_uri=https%3A%2F%2Fexample.com&response_type=code&scope=openid" height={800} alt="The hosted login page showing the generic Invalid login credentials error." />
 
@@ -117,7 +117,7 @@ To include a bit more information in the message, as below.
 
 To balance security with usability, you need to decide how much information to reveal to users based on the usage patterns of your system and its security risks.
 
-You can also use CSS and JavaScript to customize your theme and provide more information to users. For more information, please see the [theme customization documentation](/docs/theme).
+You can also use CSS and JavaScript to customize your theme and provide more information to users. For more information, please see the [theme customization documentation](/docs/theme/).
 
 ### Best Practices
 
@@ -130,11 +130,11 @@ For these reasons, you should enable rate limiting on all six functions in your 
 
 Some systems provide adaptive rate limiting, where limits change dynamically based on the load of the system. FusionAuth does not provide adaptive rate limiting, so you need to adjust your rates manually if you see an increase in attacks on your application.
 
-Note that even if you enable rate limiting, FusionAuth will still receive every request sent to it. An overload of requests will cause a denial of service attack. You need to prevent this attack at the network layer of your system, not in FusionAuth itself.
+Even if you enable rate limiting, FusionAuth will still receive every request sent to it. An overload of requests will cause a denial of service attack. You need to prevent this attack at the network layer of your system, not in FusionAuth itself.
 
 ## CAPTCHA
 
-CAPTCHA stands for Completely Automated Public Turing test to tell Computers and Humans Apart, and can provide additional security. If you enable CAPTCHA, FusionAuth will use it on the login and registration pages.
+CAPTCHA stands for Completely Automated Public Turing test to tell Computers and Humans Apart, and can provide additional security. When you enable CAPTCHA, FusionAuth uses CAPTCHA on the hosted login, registration, passwordless login, passkey login, forgot password, change password, and verification pages. FusionAuth doesn't challenge every request. For more information, see [When FusionAuth Skips CAPTCHA](#when-fusionauth-skips-captcha).
 
 FusionAuth supports:
 - Google reCAPTCHA v2 (puzzle or one-click).
@@ -156,6 +156,23 @@ At the beginning of 2024, hCaptcha seems to be the better choice for number of c
 <Aside type="note">
 "reCAPTCHA scores run from 0.0 (bot) to 1.0 (person). hCaptcha Enterprise scores are risk scores, and thus they run from 0.0 (no risk) to 1.0 (confirmed threat)." - [hCaptcha documentation](https://docs.hcaptcha.com/switch/)
 </Aside>
+
+### When FusionAuth Skips CAPTCHA
+
+When a user passes a CAPTCHA challenge on a hosted page, FusionAuth trusts the browser for that user. FusionAuth stores the trust in a `fusionauth.trusted-device.*` cookie, with one cookie for each user. While the trust lasts, FusionAuth skips CAPTCHA for that user in that browser, with the following rules:
+
+* The registration page always shows CAPTCHA, because the user is new.
+* The login page skips CAPTCHA only when the user passed CAPTCHA on the login page or the registration page.
+* The other pages skip CAPTCHA when the user passed CAPTCHA on any hosted page.
+
+The trust lasts for the **Device trust duration** on the <Breadcrumb>Security</Breadcrumb> tab of the Tenant. The default is `31536000` seconds, which is one year.
+
+Some pages, such as the login page, don't know the user until the user submits the form. When the browser has trust for any user, those pages hide CAPTCHA. When the user submits the form and the trust belongs to a different user, FusionAuth shows CAPTCHA with a `Required` error. The user then completes the challenge and submits the form again.
+
+To change when users see CAPTCHA:
+
+* To challenge users more often, lower **Device trust duration**. FusionAuth uses the setting only for CAPTCHA trust.
+* To see CAPTCHA while you test, delete the `fusionauth.trusted-device.*` cookies or use a private browser window.
 
 ### How To Set Up reCAPTCHA
 
@@ -217,7 +234,7 @@ Below is what the user will see when logging in.
 
 FusionAuth collects location information for requests. We use this information to secure user accounts in the following configurable ways:
 
-* When a suspicious login events occurs, FusionAuth can emit a webhook event or send a message to the user directly.
+* When a suspicious login event occurs, FusionAuth can emit a webhook event or send a message to the user directly.
 * Logins from different locations around the globe calculate "impossible travel" to see if the user could realistically log in from these locations in a reasonable time frame.
 * Logins from unexpected IP addresses send notification emails to the user containing an approximate location of the IP address.
 
@@ -273,24 +290,24 @@ Emails can be configured separately for tenants and applications. Webhooks can b
 
 ### Emails
 
-Emails can be sent to the user when an event involving their account occurs. You can add your [own email templates](/docs/email). A sample ["Threat Detected" email template](/docs/email/template-reference/security/threat-detected) documents available variables. Security-related emails may be localized, like any other email template.
+Emails can be sent to the user when an event involving their account occurs. You can add your [own email templates](/docs/email/). A sample ["Threat Detected" email template](/docs/email/template-reference/security/threat-detected) documents available variables. Security-related emails may be localized, like any other email template.
 
 If you need help setting up email in FusionAuth for the first time, please see the [guide to SMTP](/docs/email/configure-email).
 
 Here are the security events for which you can send emails:
 
-- Email update — When a user's email address changes. This email is sent to the new and old addresses.
-- Forgot password — When a user starts the "Forgot password" workflow.
-- Login Id duplicate on create — When a user attempts to create a new user with an existing user's email address.
-- Login Id duplicate on update — When a user attempts to change their email address to an existing user's email address.
-- Login with new device — When a user logs in with a device not previously used.
-- Suspicious login — When a login is flagged by FusionAuth as suspicious. FusionAuth fires this event whenever any enabled [risk signals](/docs/security/account-protection/risk-signals) return a `HIGH` value.
-- Password reset success — When a user completes a "Forgot password" flow successfully.
-- Password update — When a user's password is updated.
-- Passwordless login — When a user requests a login link to be sent to their email address.
-- Setup password — When a new account is created for a user and they are asked to set a password.
-- Two-factor method added — When a two-factor authentication method is added to a user's account.
-- Two-factor method removed — When a two-factor authentication method is removed from a user's account.
+- Email update: When a user's email address changes. This email is sent to the new and old addresses.
+- Forgot password: When a user starts the "Forgot password" workflow.
+- Login Id duplicate on create: When a user attempts to create a new user with an existing user's email address.
+- Login Id duplicate on update: When a user attempts to change their email address to an existing user's email address.
+- Login with new device: When a user logs in with a device not previously used.
+- Suspicious login: When a login is flagged by FusionAuth as suspicious. FusionAuth fires this event whenever any enabled [risk signals](/docs/security/account-protection/risk-signals) return a `HIGH` value.
+- Password reset success: When a user completes a "Forgot password" flow successfully.
+- Password update: When a user's password is updated.
+- Passwordless login: When a user requests a login link to be sent to their email address.
+- Setup password: When a new account is created for a user and they are asked to set a password.
+- Two-factor method added: When a two-factor authentication method is added to a user's account.
+- Two-factor method removed: When a two-factor authentication method is removed from a user's account.
 
 You can configure emails for tenants in <Breadcrumb>Tenants -> Your Tenant -> Identities -> Template settings</Breadcrumb> or for Applications in <Breadcrumb>Applications -> Your Application -> Identities</Breadcrumb>.
 
@@ -302,7 +319,7 @@ The easiest way to test security emails is to trigger the "Login with new device
 
 ### Webhooks
 
-A webhook is an outbound HTTP request that carries a message to an endpoint. A webhook is used to inform an external system of some event in FusionAuth. The webhook/API terminology can be confusing. Note that most web applications, including FusionAuth, call a trigger to send data a "webhook", but when receiving data, the term "API" is used. So if you're looking for a destination for a FusionAuth webhook in an external system, you won't find it under the webhook documentation; you'll find it under [API documentation](/docs/apis/webhooks). This is why webhooks are sometimes known as "reverse APIs". However, some companies, like Slack in their documentation, also call incoming requests "incoming webhooks".
+A webhook is an outbound HTTP request that carries a message to an endpoint. A webhook is used to inform an external system of some event in FusionAuth. The webhook/API terminology can be confusing. Most web applications, including FusionAuth, call a trigger to send data a "webhook", but when receiving data, the term "API" is used. So if you're looking for a destination for a FusionAuth webhook in an external system, you won't find it under the webhook documentation; you'll find it under [API documentation](/docs/apis/webhooks/). This is why webhooks are sometimes known as "reverse APIs". However, some companies, like Slack in their documentation, also call incoming requests "incoming webhooks".
 
 Webhooks can be sent to any IP address. Your security information and event management (SIEM) or other analytics systems may need to process security-related events, such as when MFA has been disabled for a user or when a user has requested a password reset.
 
@@ -310,7 +327,7 @@ Here's the full list of Advanced Threat Detection webhooks:
 
 <WebhookList/>
 
-For a comprehensive explanation of using webhooks in FusionAuth, please read [the guide](/docs/events). If you want to send webhooks programmatically, you can do so using the [FusionAuth API](/docs/apis/webhooks).
+For a comprehensive explanation of using webhooks in FusionAuth, please read [the guide](/docs/events/). If you want to send webhooks programmatically, you can do so using the [FusionAuth API](/docs/apis/webhooks/).
 
 If you want to see an example webhook, the easiest way is to browse to https://public.requestbin.com/r and paste the random link they give you, such as `https://enxy8i2pfzcy9.x.pipedream.net`, into the **URL** of a new webhook you create on the <Breadcrumb>Settings -> Webhooks</Breadcrumb> page.
 

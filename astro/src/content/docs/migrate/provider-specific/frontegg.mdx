@@ -14,7 +14,7 @@ import WhatNext from 'src/content/docs/migrate/provider-specific/_what-next.mdx'
 
 This document will help you migrate users from Frontegg to FusionAuth.
 
-This guide is a low-level, technical tutorial focusing on calling APIs and preparing data when migrating users from Frontegg. To understand how to plan a migration at a higher level, please read the [FusionAuth migration guide](/docs/migrate).
+This guide is a low-level, technical tutorial focusing on calling APIs and preparing data when migrating users from Frontegg. To understand how to plan a migration at a higher level, please read the [FusionAuth migration guide](/docs/migrate/).
 
 ## Prerequisites
 
@@ -30,16 +30,16 @@ While the Frontegg platform allows you to export your user data using its API, i
 
 Here is how a bulk migration process might work:
 1. Export all user data from the Frontegg API, except password hashes.
-2. Convert the user data into FusionAuth-compatible objects and import the data into FusionAuth.
-3. Have your users use the forgot password flow to change their passwords.
+1. Convert the user data into FusionAuth-compatible objects and import the data into FusionAuth.
+1. Have your users use the forgot password flow to change their passwords.
 
-If you are willing to perform a slow migration, also known as a slow migration, you can allow your users to log in to Frontegg via FusionAuth, and have FusionAuth transparently migrate their data. Slow migrations in FusionAuth use [Connectors](/docs/users/provision/connectors), a paid feature.
+If you are willing to perform a slow migration, also known as a slow migration, you can allow your users to log in to Frontegg via FusionAuth, and have FusionAuth transparently migrate their data. Slow migrations in FusionAuth use [Connectors](/docs/users/provision/connectors/), a paid feature.
 
 A slow migration would look like this:
 1. Export all user data from the Frontegg API, except password hashes.
-2. Configure a FusionAuth Connector to call an intermediary web service whenever a user logs in.
-3. Write the intermediary web service that will call Frontegg with the user's credentials and save the password to FusionAuth.
-4. Once you have migrated a large enough portion of your users, you can switch off the Connector and cancel your Frontegg subscription.
+1. Configure a FusionAuth Connector to call an intermediary web service whenever a user logs in.
+1. Write the intermediary web service that will call Frontegg with the user's credentials and save the password to FusionAuth.
+1. Once you have migrated a large enough portion of your users, you can switch off the Connector and cancel your Frontegg subscription.
 
 This tutorial will cover all the bulk and slow migration steps.
 
@@ -59,7 +59,7 @@ This tutorial will cover all the bulk and slow migration steps.
 
 * In Frontegg, a [role](https://developers.frontegg.com/ciam/guides/authorization/rbac/roles) is a collection of permissions that can be assigned to a user or application. FusionAuth has [roles](/docs/concepts/types/roles) that are configured on an application-by-application basis and made available in a token after successful authentication.
 * With Frontegg, you can use [groups](https://developers.frontegg.com/ciam/guides/admin-portal/workspace-modules) to organize a collection of user identities to manage access to applications. FusionAuth also has [Groups](/docs/concepts/types/groups).
-* Frontegg uses [tenants](https://developers.frontegg.com/ciam/api/tenants) to define sets of users and help you manage users. You can also manage a set of users via a [Tenant](/docs/concepts/types/tenants) in FusionAuth.
+* Frontegg uses [tenants](https://developers.frontegg.com/ciam/api/tenants) to define sets of users and help you manage users. You can also manage a set of users via a [Tenant](/docs/concepts/types/tenants/) in FusionAuth.
 
 
 #### Identifiers
@@ -74,7 +74,7 @@ Frontegg has customers (that's you) called vendors. Each vendor has customers ca
 
 ![Frontegg user structure](/img/docs/lifecycle/migrate-users/provider-specific/frontegg/users.png)
 
-Note that tenants are called accounts in the Frontegg web portal. FusionAuth also uses tenants to group users.
+Tenants are called accounts in the Frontegg web portal. FusionAuth also uses tenants to group users.
 
 Permissions work slightly differently in the two systems. FusionAuth and Frontegg both group permissions into roles, and assign roles to users. A user then has all the permissions associated with that user's roles.
 
@@ -157,7 +157,7 @@ If you look at `exampleData/1_fronteggExport/users.json`, you'll see the users h
                         "name": "Read Only",
 ```
 
-You need to add these role names in your FusionAuth Application. Users will be linked to an application through a registration object, which includes the role. If the users in your exported data have different role names to the ones in the example data, change them in the script `frontegg/src/2_addRoles.mjs`. The role UUIDs are random in this script — you can use any Ids you like, including the ones matching the UUIDs of your roles in Frontegg.
+You need to add these role names in your FusionAuth Application. Users will be linked to an application through a registration object, which includes the role. If the users in your exported data have different role names to the ones in the example data, change them in the script `frontegg/src/2_addRoles.mjs`. The role UUIDs are random in this script. You can use any Ids you like, including the ones matching the UUIDs of your roles in Frontegg.
 
 To use this script, you need an instance of FusionAuth running. Start a local instance of FusionAuth running in Docker by running the commands below in a new terminal.
 
@@ -196,7 +196,7 @@ The `getFaUserFromUser()` function does a few things:
 
 Carefully read this function and make sure that the user information you need is imported correctly. If any information is not needed, you can comment out the related lines.
 
-If you are uncertain about what a user attribute in FusionAuth does, read more in the [user guide](/docs/apis/users), as linked in the [general migration guide](/docs/migrate) recommended earlier.
+If you are uncertain about what a user attribute in FusionAuth does, read more in the [user guide](/docs/apis/users/), as linked in the [general migration guide](/docs/migrate/) recommended earlier.
 
 In a terminal in the `fusionauth-import-scripts/frontegg/src` directory, run the script with the following command.
 
@@ -365,7 +365,7 @@ Save the changes by clicking the save icon at the top right.
 The next step is to write the small service available on port 6252 that forwards the user's login Id and password to Frontegg and returns the user details that will be saved to FusionAuth if the login is successful.
 
 <Aside type='note'>
- Documentation on the inputs and outputs a Connector expects is [here](/docs/users/provision/connectors/generic-connector).
+ For the inputs and outputs a Connector expects, see [Generic Connector](/docs/users/provision/connectors/generic-connector).
 </Aside>
 
 The Connector makes a POST request to the URL you specify, and expects a JSON object back containing a `user`.
@@ -405,7 +405,7 @@ Log in with the username and password you entered earlier, such as `myemail+test
 <Aside type="note">
   After a successful test login, the user will be redirected to a URL like `https://example.com/?code=2aUqU0ZhQCjtz0fnrFL_i7wxhIAh7cTfxAXEIpJE-5w&locale=en&userState=AuthenticatedNotRegistered`.
 
-  This occurs because you haven't set up a web application to handle the authorization code redirect yet. This is an important next step, but it's beyond the scope of this document. For an example of how to do this, follow a [quickstart](/docs/quickstarts).
+  This occurs because you haven't set up a web application to handle the authorization code redirect yet. This is an important next step, but it's beyond the scope of this document. For an example of how to do this, follow a [quickstart](/docs/quickstarts/).
 </Aside>
 
 If you log out and log in again with the same user, you'll notice that `Request received` will not show in the web service console. This is because FusionAuth is now using its own authentication service as the original user password has been hashed and saved in the FusionAuth database.

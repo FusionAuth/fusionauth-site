@@ -6,6 +6,7 @@ import { satteri } from '@astrojs/markdown-satteri';
 import tailwindcss from '@tailwindcss/vite';
 import indexPages from "./src/integrations/astro-index-pages/index.js";
 import contentChecks from "./src/integrations/content-checks.mjs";
+import llmsRoot from "./src/integrations/llms-root.mjs";
 import genMarkdownPages from 'astro-better-gen-markdown-pages';
 import { mermaidSSR, mermaidTitle } from 'astro-better-mermaid/satteri';
 import linkChecker, { markdownLinkSyntaxChecker } from 'astro-better-link-checker';
@@ -38,6 +39,12 @@ const ogLogo = readFileSync(new URL('./src/components/FusionAuthLogo.astro', imp
   .replace(/^---[\s\S]*?---\s*/, '')
   .replace(/\s+class=\{[^}]*\}/, '')
   .replaceAll('currentColor', '#ffffff');
+
+// CRM pages aren't in the build, so match sitemap-io.xml paths exactly (with or without trailing slash)
+const crmPaths = [...readFileSync(new URL('./public/sitemap-io.xml', import.meta.url), 'utf-8')
+  .matchAll(/<loc>https:\/\/fusionauth\.io([^<]*)<\/loc>/g)]
+  .map(m => m[1].trim().replace(/\/$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+const crmPagePattern = new RegExp(`^(?:${crmPaths.join('|')})/?$`);
 
 function buildSitemap() {
   let siteUrl: string;
@@ -74,34 +81,17 @@ function buildSitemap() {
   };
 }
 
-const mdxComponentImports =
-  "import APIField from 'src/components/api/APIField.astro';\n" +
-  "import APIBlock from 'src/components/api/APIBlock.astro';\n" +
-  "import API from 'src/components/api/API.astro';\n" +
-  "import AvailableSince from 'src/components/api/AvailableSince.astro';\n" +
-  "import DeprecatedSince from 'src/components/api/DeprecatedSince.astro';\n" +
-  "import RemovedSince from 'src/components/api/RemovedSince.astro';\n" +
-  "import JSON from 'src/components/JSON.astro';\n" +
-  "import Breadcrumb from 'src/components/Breadcrumb.astro';\n" +
-  "import Aside from 'src/components/Aside.astro';\n" +
-  "import LocalValue from 'src/components/LocalValue/LocalValue.astro';\n" +
-  "import PlanBlurb from 'src/components/plan/PlanBlurb.astro';\n" +
-  "import PlanBlurbApi from 'src/components/plan/PlanBlurbApi.astro';\n" +
-  "import If from 'src/components/If.astro';\n" +
-  "import Icon from 'src/components/icon/Icon.astro';\n" +
-  "import IconButton from 'src/components/IconButton.astro';\n" +
-  "import ChildCards from 'astro-better-cards/ChildCards.astro';\n" +
-  "import Card from 'astro-better-cards/Card.astro';\n" +
-  "import CardGrid from 'astro-better-cards/CardGrid.astro';\n" +
-  "import ExtractedCode from 'astro-better-code-snippet-extractor/ExtractedCode.astro';\n" +
-  "import Tabs from 'astro-better-tabs/Tabs.astro';\n" +
-  "import TabItem from 'astro-better-tabs/TabItem.astro';\n" +
-  "import Details from 'astro-better-details/Details.astro';\n" +
-  "import { Steps } from 'astro-better-steps';\n" +
-  "import Table from 'astro-better-tables/Table.astro';\n" +
-  "import Screenshot from 'astro-better-declarative-screenshots/Screenshot.astro';\n" +
-  "import Highlight from 'astro-better-declarative-screenshots/Highlight.astro';\n" +
-  "import MarkdownOnly from 'astro-better-gen-markdown-pages/MarkdownOnly.astro';\n\n";
+// build import lines from the `Name: typeof import('path').export;` entries in src/mdx-components.ts
+const mdxComponentsSrc = readFileSync(new URL('./src/mdx-components.ts', import.meta.url), 'utf8');
+const mdxComponentEntries = [...mdxComponentsSrc.matchAll(/^\s*(\w+): typeof import\('([^']+)'\)\.(\w+);$/gm)];
+const mdxComponentLines = mdxComponentsSrc.match(/type Components = \{\n([\s\S]*?)\n\};/)?.[1].split('\n').filter(line => line.trim()) ?? [];
+if (mdxComponentLines.length === 0 || mdxComponentEntries.length !== mdxComponentLines.length) {
+  throw new Error(`[mdx-component-importer] src/mdx-components.ts has ${mdxComponentLines.length} lines in Components but ${mdxComponentEntries.length} match \`Name: typeof import('path').export;\``);
+}
+const mdxComponentImports = mdxComponentEntries.map(([, name, path, exp]) => exp === 'default'
+  ? `import ${name} from '${path}';`
+  : `import { ${exp === name ? name : `${exp} as ${name}`} } from '${path}';`,
+).join('\n') + '\n\n';
 
 // inject imports into MDX source before the MDX compiler runs, so that component
 // references compile to direct variable lookups rather than _components map lookups
@@ -240,6 +230,7 @@ const config = defineConfig({
       ignore: [
         'node_modules', 'vendor', '.gitignore', '.DS_Store',
         'package*.json', '*.lock', 'repositoryUrl.txt',
+        'frontend_steps/**/.angular/',
         'tests/test.sh', 'LICENSE', 'SECURITY.md', 'publishGithubDirectory.txt',
       ],
       // same state export-extractedcode.sh publishes to the artifact repos
@@ -278,7 +269,8 @@ const config = defineConfig({
     astroToc({ articleSelector: ['article.fusion-article section', 'article.fusion-article', 'article', 'main'] }),
     genMarkdownPages({
       pageFilter: (url) => !url.startsWith('/articles/') && url !== '/articles.md' && !url.startsWith('/blog/'),
-      indexFilter: (url) => url.startsWith('/docs/') || url === '/docs.md',
+      // the download widget is an iframe for the marketing site, not a docs page
+      indexFilter: (url) => (url.startsWith('/docs/') || url === '/docs.md') && !url.startsWith('/docs/download-widget'),
       categorize: (url) => {
         if (url === '/docs.md') return 'overview';
         const seg = url.split('/')[2]?.replace(/\.md$/, '') ?? '';
@@ -288,6 +280,8 @@ const config = defineConfig({
         const lower = key.toLowerCase();
         if (lower === 'sdks') return 'SDKs';
         if (lower === 'api') return 'API';
+        if (lower === 'apis') return 'APIs';
+        if (lower === 'quickstarts') return 'QuickStarts';
         if (lower === 'ciam') return 'CIAM';
         if (lower === 'oauth') return 'OAuth';
         return key.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
@@ -348,11 +342,15 @@ const config = defineConfig({
       llmsTxtDescription: 'News, tutorials, comparisons, and technical content from the FusionAuth team. For technical API and integration documentation, see the [FusionAuth Docs index](https://fusionauth.io/docs/llms.txt).',
       trimTitleSuffix: ' | FusionAuth Blog',
     }),
+    // after genMarkdownPages, which writes the docs.md and spoke files this reads
+    llmsRoot(),
     openapiSummary(),
     // only run link validators when not in a preview/deploy build
     process.env.PROD !== 'true' && markdownLinkSyntaxChecker(),
     process.env.PROD !== 'true' && linkChecker({
       failOnBrokenLinks: true,
+      // folder index pages deploy as <folder>/index.html, so links to them need the trailing slash
+      trailingSlash: 'directory',
       verbose: false,
       // Pages whose content we don't want to crawl (URL path, prefix string or RegExp)
       excludeSourcePages: [
@@ -364,22 +362,9 @@ const config = defineConfig({
       excludeDestinations: [
         // Routes that only exist at runtime (auth, Flask examples in code blocks)
         '/login', '/logout', '/register', '/user/login', '/user/logout',
-        // Pages that live outside the Astro build (marketing site, external tools)
-        // No trailing slash — prefix match covers /community and /community/foo
-        '/platform', '/cdn', '/dev-tools', '/tech-papers', '/feature', '/features',
-        '/webinar', '/community', '/forum', '/compare', '/industry', '/license',
-        '/partners', '/video', '/event', '/ebooks', '/glossary', '/guides',
-        '/permify-docs',
-        '/buildvsbuy', '/auth0-migration', '/aws-reinvent22', '/aws-reinvent23',
-        '/lp/state-of-ai-and-identity',
-        // Standalone marketing / legal pages not in the Astro build
-        '/pricing', '/download', '/contact', '/get-started', '/passwordless',
-        '/direct-download', '/jobs', '/careers', '/password-history',
-        '/partners-form', '/resource/all', '/sso', '/kubernetes',
-        '/compare-fusionauth', '/security', '/customers-partners',
-        '/license-faq', '/feature-list', '/product-privacy-policy', '/passkeys',
-        '/legal/data-processing-addendum.pdf',
-        '/auth0-migration',
+        // separate apps on fusionauth.io, prefix match
+        '/community/forum', '/permify-docs',
+        crmPagePattern,
       ],
     })
   ],

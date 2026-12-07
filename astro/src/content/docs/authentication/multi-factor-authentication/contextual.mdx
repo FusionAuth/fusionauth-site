@@ -14,7 +14,7 @@ At each login, FusionAuth decides whether to ask the user for a second factor. T
 
 FusionAuth considers the following conditions for each login:
 
-* Whether the user logged in through an Identity Provider, such as Google or OIDC. By default, FusionAuth doesn't ask for MFA after an Identity Provider login.
+* Whether the user logged in through an Identity Provider, such as Google or OIDC. FusionAuth doesn't ask for MFA after an Identity Provider login.
 * The MFA policy of the Application, or of the Tenant when the Application has no policy.
 * Whether the user has an MFA method that the Tenant turns on.
 * For a risk-based policy, the risk of the login.
@@ -64,7 +64,7 @@ graph TD
     style challengeTrustNone stroke:#FF0000,stroke-width:4px
 ```
 
-A risk-based policy skips the contextual checks, so a trusted device doesn't skip the challenge when the risk reaches the policy level. An [MFA requirement lambda](#mfa-requirement-lambda) can change the outcome. For example, a lambda can challenge a user after an Identity Provider login, or under a risk-based policy when the risk is below the policy level.
+A risk-based policy skips the contextual checks, so a trusted device doesn't skip the challenge when the risk reaches the policy level. An [MFA requirement lambda](#mfa-requirement-lambda) can change the outcome. For example, a lambda can enforce a challenge when the risk is below the policy level.
 
 ### Contextual Checks
 
@@ -146,8 +146,6 @@ The following features work on every plan:
 
 FusionAuth doesn't ask for MFA after a login through an Identity Provider, such as Google or OIDC. FusionAuth trusts the Identity Provider to run its own MFA challenge. For more information, see [Account Security](/docs/authentication/identity-providers/#account-security).
 
-To challenge Identity Provider logins anyway, add an [MFA requirement lambda](/docs/lambdas/login/mfa-requirement) that checks the `authenticationType` parameter.
-
 ## Intelligent MFA
 
 <AvailableSince since="1.68.0"/>
@@ -181,9 +179,11 @@ Intelligent MFA aims to challenge fewer legitimate users, while still challengin
 
 When your plan includes Intelligent MFA, the Tenant debug log shows the risk of every login without changing the MFA decision. Each log entry starts with `MFA challenge debug` and contains the user Id, the action, whether FusionAuth required a challenge, the composite risk, and the level of each risk signal. Use the log to measure first, then enforce:
 
+<Steps>
+
 1. Collect a baseline:
     * Turn on the `user.two-factor.challenge`, `user.two-factor.success`, and `user.two-factor.failed-attempt` webhooks, and count MFA challenges.
-    * Calculate your current challenge rate, the number of MFA challenges per daily active user or per login. Get the daily active users from the [Reports API](/docs/apis/reports), or the logins from the [Login API](/docs/apis/login/export).
+    * Calculate your current challenge rate, the number of MFA challenges per daily active user or per login. Get the daily active users from the [Reports API](/docs/apis/reports/), or the logins from the [Login API](/docs/apis/login/export).
     * Count the MFA-related support requests.
 1. Gather risk without changing behavior. Turn on **Debug Enabled** on the Tenant's <Breadcrumb>Multi-Factor</Breadcrumb> tab, and keep your current policy.
 1. Capture the logs. Add an [event log create webhook](/docs/events/reference/event-log-create), keep only the `MFA challenge debug` entries, and store the user Id and the composite risk in a database.
@@ -205,6 +205,8 @@ When your plan includes Intelligent MFA, the Tenant debug log shows the risk of 
     * Keep calculating the challenge rate and the challenge success rate.
     * After a Tenant has a risk-based policy, the Intelligent MFA dashboard counts failed, successful, and total challenges. To open the dashboard, navigate to <Breadcrumb>Plan & Features</Breadcrumb> and click <Breadcrumb>View dashboard</Breadcrumb> next to the Intelligent MFA dashboard.
     * Watch the **`threatsDetected`** value in the suspicious login webhook for trends.
+
+</Steps>
 
 To roll back, set the policy or the lambda back to the previous value.
 
