@@ -123,6 +123,7 @@ export default function llmsRoot() {
           ...spokes,
           link('FusionAuth Articles', `${site}/articles/llms.txt`, 'Articles on CIAM, authentication, and OAuth.'),
           link('FusionAuth Blog', `${site}/blog/llms.txt`, 'News, tutorials, and comparisons.'),
+          link('OpenAPI Specification', `${site}/docs/openapi.yaml`, 'The OpenAPI 3.0 specification for the FusionAuth REST APIs.'),
           '',
           sitePages,
           '',
