@@ -223,7 +223,7 @@ The build writes the root `llms.txt` and `.well-known/llms.txt` with [`astro/src
 * The version line in the intro names the `fusionauth/fusionauth-app` image. `scripts/update_fusionauth_version.sh` updates the line with the other version pins.
 * The highlighted docs pages come from [`astro/src/llms/highlights.json`](astro/src/llms/highlights.json). Each group lists page Ids, and each link takes its title and description from the page. When you move a highlighted page, the build fails until you update the Id.
 * The section indexes come from the `llms-*.txt` files that `astro-better-gen-markdown-pages` writes for the docs.
-* The marketing pages come from [`astro/src/llms/site-pages.md`](astro/src/llms/site-pages.md). The build fails when a `fusionauth.io` link in this file is neither an Astro page nor an entry in `sitemap-io.xml`, so `sitemap-io.xml` stays the single list of marketing pages.
+* The marketing pages come from [`astro/src/llms/site-pages.md`](astro/src/llms/site-pages.md). Keep every non-docs link in the file's single `## Optional` section, which the [llms.txt spec](https://llmstxt.org/) marks as safe for agents to skip. Leave out marketing pages that duplicate a docs page. The build fails when a `fusionauth.io` link in this file is neither an Astro page nor an entry in `sitemap-io.xml`, so `sitemap-io.xml` stays the single list of marketing pages.
 
 The `astro-better-gen-markdown-pages` integration also writes the docs, articles, and blog `llms.txt` files.
 
