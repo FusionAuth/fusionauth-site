@@ -7,6 +7,7 @@ tags: fusionauth api, rest api, http api, identity verification, document verifi
 import StandardPostResponseCodes from 'src/content/docs/apis/_shared/_standard-post-response-codes.mdx';
 import XFusionauthTenantIdHeaderScopedOperation from 'src/content/docs/apis/_shared/_x-fusionauth-tenant-id-header-scoped-operation.mdx';
 import EventInfoRequestBody from 'src/content/docs/apis/_shared/_event-info-request-body.mdx';
+import XFusionauthTenantIdRequired from 'src/content/docs/apis/_shared/_x-fusionauth-tenant-id-required.mdx';
 
 <AvailableSince since="1.59.0"/>
 
@@ -16,6 +17,8 @@ An identity verification workflow involves the following steps:
 1. Starting the verification process, which generates a verification code
 1. Delivering the code to a user in a way that is specific to the identity (e.g. sending an email to an email address, or an SMS message to a phone number)
 1. Having the user complete the verification workflow by presenting the code
+
+To mark an identity verified without sending the user a code, use the [Verify an Identity](#verify-an-identity) API instead.
 
 In general, you will not need to call these APIs directly, as most identity verification is handled automatically by FusionAuth. The main verification use cases and the applicability of the API are shown below.
 
@@ -216,3 +219,51 @@ Complete identity verification by providing the verification Id and the code.
 <JSON title="Example Response JSON" src="identity/verify/complete-response-body.json" />
 
 <JSON title="Example Response JSON with state" src="identity/verify/complete-response-body-state.json" />
+
+## Verify an Identity
+
+This API marks a User's email address or phone number as verified without a verification code. FusionAuth sets **user.identities\[x].verifiedReason** to `Administrative`. The Admin UI calls this API when you verify an identity.
+
+When the identity is already verified, FusionAuth returns a `200` and leaves the identity unchanged.
+
+### Request
+
+Verify an identity by providing the login identifier and its type.
+
+<API method="POST" uri="/api/identity/verify" authentication={["api-key"]}
+     title="Verify an identity" />
+
+#### Request Headers
+
+<XFusionauthTenantIdRequired />
+
+#### Request Body
+
+<APIBlock>
+  <APIField name="loginId" type="String" required>
+    The email address or phone number to verify.
+
+    For **email**, the match is case-insensitive.
+
+    For **phoneNumber**, **loginId** can be any valid phone number (in E.164, national, or international format) and FusionAuth will canonicalize the value. The User will be resolved if the User's E.164 formatted phone number matches the canonical E.164 phone number from **loginId**. If no country code is provided, a US/NANP country code of 1 is assumed.
+  </APIField>
+  <APIField name="loginIdType" type="String" required>
+    The identity type of the **loginId**.
+
+    The possible values are:
+
+    * `email`
+    * `phoneNumber`
+  </APIField>
+
+  <EventInfoRequestBody />
+</APIBlock>
+
+<JSON title="Example Request JSON" src="identity/verify/verify-request-body.json" />
+
+### Response
+
+<StandardPostResponseCodes never_search_error
+                           success_code="200"
+                           success_message="The request was successful. The response will be empty."
+                           missing_message="No User in the Tenant matches the **loginId** and **loginIdType**. The response will be empty." />
