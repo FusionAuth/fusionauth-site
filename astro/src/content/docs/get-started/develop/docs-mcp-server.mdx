@@ -1,26 +1,95 @@
 ---
 title: Docs MCP Server
-description: Learn how to use the FusionAuth Docs MCP Server.
-tags: mcp server, docs mcp, ai integration, claude, llm integration, developer tools, documentation api
+htmlTitle: FusionAuth Docs MCP Server
+description: Learn how to search and ask questions about the FusionAuth docs from an AI agent with the Docs MCP server.
+tags: mcp server, model context protocol, docs mcp, ai integration, claude, llm integration, developer tools, documentation api
 ---
 
-FusionAuth has a [[model context protocol]] (MCP) server which allows you to query the the FusionAuth documentation using any MCP compatible client.
+The FusionAuth Docs [[Model Context Protocol]] (MCP) server answers questions about FusionAuth from any MCP client. The Docs MCP server searches the FusionAuth documentation, the FusionAuth YouTube channel, the community forum, the GitHub issues repository, and the Terraform provider code.
 
-This server queries not only the technical FusionAuth documentation but other related material such as the FusionAuth Youtube channel, the GitHub issues repository, and the Terraform provider code.
-
-You can use this MCP server to interact with the FusionAuth docs using natural language to:
-
-* verify defaults and limitations
-* find video or other resources for FusionAuth features
-* learn about workarounds for known issues
-
-The MCP server is located at:
-
+```mermaid title="The MCP client connects to the hosted Docs MCP server, and the Docs MCP server searches public FusionAuth content."
+flowchart LR
+    Client[MCP client] -->|Streamable HTTP| Server["Docs MCP server (ai.fusionauth.io)"]
+    Server --> Sources[Public FusionAuth content]
 ```
+
+Ask your agent questions in natural language to:
+
+* Verify defaults and limitations.
+* Find videos and other resources for FusionAuth features.
+* Learn about workarounds for known issues.
+
+The Docs MCP server only reads public content and never connects to your FusionAuth instance. To manage an instance from an agent, use the [Local API MCP Server](/docs/get-started/develop/mcp-server) instead.
+
+## Connect Your MCP Client
+
+The Docs MCP server uses the Streamable HTTP transport at the following URL:
+
+```plaintext
 https://ai.fusionauth.io/mcp/docs
 ```
 
-The MCP server is accessed with the Streamable HTTP transport. No authentication is required to use this MCP server.
+The Docs MCP server requires no authentication. Add the server to your MCP client:
 
-Please consult your MCP client documentation to configure this remote MCP server.
+<Tabs>
+  <TabItem label="Claude Code">
+    Run the following command:
 
+    ```shell-session
+    claude mcp add --transport http fusionauth-docs https://ai.fusionauth.io/mcp/docs
+    ```
+
+    Add `--scope user` to use the server in every project.
+  </TabItem>
+  <TabItem label="Codex">
+    Run the following command:
+
+    ```shell-session
+    codex mcp add fusionauth-docs --url https://ai.fusionauth.io/mcp/docs
+    ```
+  </TabItem>
+  <TabItem label="Cursor">
+    Add the server to `.cursor/mcp.json` in your project, or to `~/.cursor/mcp.json` to use the server in every project:
+
+    ```json title=".cursor/mcp.json"
+    {
+      "mcpServers": {
+        "fusionauth-docs": {
+          "url": "https://ai.fusionauth.io/mcp/docs"
+        }
+      }
+    }
+    ```
+  </TabItem>
+  <TabItem label="VS Code">
+    Add the server to `.mcp.json` in your workspace root:
+
+    ```json title=".mcp.json"
+    {
+      "mcpServers": {
+        "fusionauth-docs": {
+          "type": "http",
+          "url": "https://ai.fusionauth.io/mcp/docs"
+        }
+      }
+    }
+    ```
+  </TabItem>
+</Tabs>
+
+For other clients, add a remote MCP server with the URL above. For the exact steps, see your client's documentation.
+
+## Tools
+
+The Docs MCP server provides the following tools:
+
+* **`ask_fusionauth_question`** returns a written answer with links to the sources. Use this tool when you want an answer to read.
+* **`search_fusionauth_sources`** returns matching passages, each with a source URL and source type. Use this tool when your agent needs to reason over the source text, such as while the agent writes code.
+
+Each tool takes one parameter, **`query`**, with your question or search terms.
+
+## Example Prompts
+
+* "What is the default access token lifetime in FusionAuth?"
+* "Is there a video that shows how to set up passkeys in FusionAuth?"
+* "Are there known issues or workarounds for FusionAuth emails not sending?"
