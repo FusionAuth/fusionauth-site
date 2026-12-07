@@ -1,7 +1,9 @@
 ---
 import APIAuthenticationIcon from "src/components/api/APIAuthenticationIcon.astro";
 import Aside from "src/components/Aside.astro";
-import ScalarClient from "src/components/ScalarClient.astro";
+import { getCollection } from "astro:content";
+import { recordMissing } from "src/plugins/openapi-summary.js";
+import { isApiPath, operationId } from "src/tools/docs/openapi";
 import { Content as PatchMethodNote } from "src/components/api/_patch-method-note.mdx";
 
 interface Props {
@@ -90,6 +92,16 @@ const methodColors = {
   DELETE: 'text-red-400'
 };
 
+// the request panel only exists on API reference pages; hosted login docs omit the method
+const tryIt = !!(method && uri) && isApiPath(Astro.url.pathname);
+let specId: string | undefined;
+if (method && uri) {
+  const id = operationId(method, uri);
+  const endpoints = await getCollection('api-endpoints');
+  if (endpoints.some(e => e.id === id)) specId = id;
+  else recordMissing(method, uri, Astro.url.pathname);
+}
+
 const uniqueId = `${method.toLowerCase()}-${uri.replace(/[^a-zA-Z0-9]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')}`;
 ---
 {(authentication || title) &&
@@ -117,20 +129,22 @@ const uniqueId = `${method.toLowerCase()}-${uri.replace(/[^a-zA-Z0-9]/g, '-').re
   data-toc-type="api"
   data-toc-method={method}
   data-toc-text={uri}
+  data-api-method={tryIt ? method : undefined}
+  data-api-uri={tryIt ? uri : undefined}
+  data-api-op={tryIt ? specId : undefined}
 >
-  <div class="dark:bg-gray-800 bg-gray-100 border border-slate-200 dark:border-slate-600 my-0 py-2 px-4 rounded">
+  <div class="flex items-baseline dark:bg-gray-800 bg-gray-100 border border-slate-200 dark:border-slate-600 my-0 py-2 px-4 rounded">
     <span class:list={[methodColors[method], "font-semibold pr-2 text-sm leading-5 tracking-normal"]}>{ method }</span>
-    <span class="font-mono text-white text-sm">
+    <span class="min-w-0 font-mono text-white text-sm">
       { uri &&
         parts.map(part =>
           <span class:list={[ part.type === 'segment' ? 'dark:text-blue-300 text-blue-700 font-semibold spellcheck-ignore' : 'font-normal', 'break-words leading-5 tracking-normal spellcheck-ignore']}>{ part.value }</span>
         )
       }<!-- Note: This comment is removing white space... -->{ parameters && <span class="dark:text-blue-300 text-blue-600 break-words leading-5 tracking-normal spellcheck-ignore">{ parameters }</span> }
     </span>
+    { tryIt && <button type="button" class="api-try-it ml-auto shrink-0 pl-3 text-xs font-semibold text-indigo-600 hover:text-indigo-500 dark:text-indigo-300 dark:hover:text-indigo-200" data-markdown-ignore>Try it<span class="sr-only"> {method} {uri}</span></button> }
   </div>
 </div>
-
-<ScalarClient method={method} path={uri} />
 
 { showPatch && method == 'PUT' &&
   <div class="mb-14">
