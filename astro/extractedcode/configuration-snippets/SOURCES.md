@@ -4,7 +4,7 @@ These are snapshots of the files displayed on a few documentation pages. The ext
 
 | Local directory | Upstream source | Revision |
 | --- | --- | --- |
-| `containers/` | https://github.com/FusionAuth/fusionauth-containers/tree/631e1aed1d62106dc92327211d57a2dfb49f6ed8 | `631e1aed1d62106dc92327211d57a2dfb49f6ed8` |
+| `containers/` | https://github.com/FusionAuth/fusionauth-containers/tree/538987ea4f0faedcb8a69cce114d59daa3e4563b | `538987ea4f0faedcb8a69cce114d59daa3e4563b` |
 | `contrib/` | https://github.com/FusionAuth/fusionauth-contrib/tree/9b9691f7890265d972a0dbf781b8b80f7d6e6607 | `9b9691f7890265d972a0dbf781b8b80f7d6e6607` |
 | `example-docker-compose/` | https://github.com/FusionAuth/fusionauth-example-docker-compose/tree/7f87c0343ae88e51439b9ee91f753d69872ff872 | `7f87c0343ae88e51439b9ee91f753d69872ff872` |
 
