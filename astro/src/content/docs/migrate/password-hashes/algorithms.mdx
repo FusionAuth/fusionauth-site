@@ -10,7 +10,9 @@ For new passwords, use `salted-pbkdf2-hmac-sha512-512` or `bcrypt` with a high f
 
 Quantum computers don't change this advice. Grover's algorithm speeds up brute-force guessing by at most a square root, and the speedup is hard to run in parallel, so a slow hash with a high factor still protects passwords. Quantum computers threaten public-key algorithms such as RSA and ECDSA instead. For more information, see [Post-Quantum Cryptography](/docs/security/compliance/post-quantum-cryptography).
 
-Treat the factors on this page as a starting point. Set the factor as high as your login times allow. A factor that is too high can make each login take seconds or minutes, especially with bcrypt.
+The recommended factors on this page follow the [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html). Some FusionAuth defaults are lower than the OWASP recommendations. Set the factor as high as your login times allow. A higher factor costs more CPU on every login, so test the factor under load before you change it in production. A factor that is too high can make each login take seconds or minutes, especially with bcrypt.
+
+A new factor applies only to new hashes. To rehash existing passwords at the next login, enable **`tenant.passwordEncryptionConfiguration.modifyEncryptionSchemeOnLogin`**.
 
 Each section lists the value to send to the FusionAuth API, and pseudocode for the algorithm. Compare the pseudocode with your current hashing scheme to decide whether you can import your existing hashes.
 
@@ -146,7 +148,7 @@ hash(password, salt, factor) {
 
 ## Salted PBKDF2 HMAC SHA-256
 
-PBKDF2 (Password-Based Key Derivation Function 2) applies HMAC to the salted password, and repeats the HMAC as many times as the factor. Use a factor between `5,000` and `100,000`, depending on the CPU performance of your system.
+PBKDF2 (Password-Based Key Derivation Function 2) applies HMAC to the salted password, and repeats the HMAC as many times as the factor. Use a factor of at least `600,000`. The default factor is `24,000`.
 
 FusionAuth implements this algorithm with a 256-bit derived key and with a 512-bit derived key. Request the 256-bit and 512-bit versions with the following API values:
 
@@ -174,7 +176,7 @@ hash(password, salt, factor) {
 
 <AvailableSince since="1.43.0"/>
 
-PBKDF2 (Password-Based Key Derivation Function 2) applies HMAC to the salted password, and repeats the HMAC as many times as the factor. Use a factor between `5,000` and `100,000`, depending on the CPU performance of your system.
+PBKDF2 (Password-Based Key Derivation Function 2) applies HMAC to the salted password, and repeats the HMAC as many times as the factor. Use a factor of at least `220,000`. The default factor is `24,000`.
 
 Request this algorithm, with a 512-bit derived key, with the following API value:
 
@@ -199,7 +201,7 @@ hash(password, salt, factor) {
 
 ## Salted Bcrypt
 
-Bcrypt is a password hashing function based on the Blowfish cipher. Use a factor between `8` and `14`. Unlike the other algorithms on this page, bcrypt doesn't use the factor as an iteration count. Bcrypt runs 2 to the power of the factor rounds, so each increase of one doubles the work. For example, a factor of `12` runs 4,096 rounds, and a factor of `13` runs 8,192 rounds.
+Bcrypt is a password hashing function based on the Blowfish cipher. Use a factor of at least `10`. The default factor is `12`. Unlike the other algorithms on this page, bcrypt doesn't use the factor as an iteration count. Bcrypt runs 2 to the power of the factor rounds, so each increase of one doubles the work. For example, a factor of `12` runs 4,096 rounds, and a factor of `13` runs 8,192 rounds.
 
 Request this algorithm with the following API value:
 
