@@ -6,6 +6,7 @@ import RegistrationVerificationIdsFieldsResponse from 'src/content/docs/apis/_sh
 import UserMembershipFieldsResponse from 'src/content/docs/apis/_shared/_user-memberships-response.mdx';
 import UserTokenFieldsResponse from 'src/content/docs/apis/_shared/_user-token-response.mdx';
 import UserLoginFieldsResponse from 'src/content/docs/apis/_shared/_user-login-response.mdx';
+import RegistrationFieldsResponse from 'src/content/docs/apis/_shared/_registration-fields-response.mdx';
 
 { (props.login_response || props.passwordless_login_response) &&
 <UserLoginFieldsResponse {...props}/>
@@ -46,6 +47,16 @@ subsequent login requests to bypass the Two-Factor challenge.
 
 <APIField name={props.base_field_name + '.breachedPasswordLastCheckedInstant'} type="Long">
   The [instant](/docs/apis/data-types#instants) this user's password was last checked to determine if it is compromised.
+</APIField>
+
+<APIField name={props.base_field_name + '.breachedPasswordStatus'} type="String">
+  The result of the last check of the User's password against the set of known breached credentials. The possible values are:
+
+  * `None`: the password isn't in the set of known breached passwords.
+  * `CommonPassword`: the password is a common password that appears many times in the set of known breached passwords, such as `12345`.
+  * `PasswordOnly`: the password is in the set of known breached passwords, but not with this User's username or email address.
+  * `ExactMatch`: this exact login Id and password pair is in the set of known breached credentials.
+  * `SubAddressMatch`: the password is in the set of known breached credentials with a [subaddress](https://datatracker.ietf.org/doc/html/rfc5233) of the User's email address, such as `myemail+subaddress@example.org`.
 </APIField>
 
 <APIField name={props.base_field_name + '.connectorId'} type="UUID" since="1.18.0">
@@ -189,7 +200,7 @@ subsequent login requests to bypass the Two-Factor challenge.
   This value is immutable after the user is created and is unique within the tenant when non-null.
 </APIField>
 
-{!props.create_user &&
+{!(props.create_user || props.registration_create_response) &&
 <UserMembershipFieldsResponse base_field_name={props.base_field_name} />
 }
 
@@ -234,81 +245,10 @@ subsequent login requests to bypass the Two-Factor challenge.
 </APIField>
 
 <APIField name={props.base_field_name + '.registrations'} type="Array">
-  The list of registrations for the User. This will include registrations for inactive applications.
+  The list of registrations for the User, including registrations for inactive Applications.
 </APIField>
 
-<APIField name={props.base_field_name + '.registrations[x].applicationId'} type="UUID">
-  The Id of the Application that this registration is for.
-</APIField>
-
-<APIField name={props.base_field_name + '.registrations[x].authenticationToken'} type="String">
-  The Authentication Token for this registration (if one exists).
-</APIField>
-
-<APIField name={props.base_field_name + '.registrations[x].cleanSpeakId'} type="UUID">
-  This Id is used by FusionAuth when the User's username for this registration is sent to CleanSpeak to be moderated (filtered and potentially sent to the approval queue). It is the **content Id** of the username inside CleanSpeak.
-</APIField>
-
-<APIField name={props.base_field_name + '.registrations[x].data'} type="Object">
-  An object that can hold any information about the User for this registration that should be persisted.
-</APIField>
-
-<APIField name={props.base_field_name + '.registrations[x].id'} type="UUID">
-  The Id of this registration.
-</APIField>
-
-<APIField name={props.base_field_name + '.registrations[x].insertInstant'} type="Long">
-  The [instant](/docs/apis/data-types#instants) that this registration was created.
-</APIField>
-
-<APIField name={props.base_field_name + '.registrations[x].lastLoginInstant'} type="Long">
-  The [instant](/docs/apis/data-types#instants) that the User last logged into the Application for this registration.
-</APIField>
-
-<APIField name={props.base_field_name + '.registrations[x].preferredLanguages'} type="Array<String>">
-  An array of locale strings that give, in order, the User's preferred languages for this registration. These are important for email templates and other localizable text.
-</APIField>
-
-<APIField name={props.base_field_name + '.registrations[x].roles'} type="Array<String>">
-  The list of roles that the User has for this registration. The string is the role's `Name` not the role's `Id`, e.g. `admin` or `user-role`.
-</APIField>
-
-<APIField name={props.base_field_name + '.registrations[x].timezone'} type="String">
-  The User's preferred timezone for this registration. The string will be in an [IANA](https://www.iana.org/time-zones) time zone format.
-</APIField>
-
-<APIField name={props.base_field_name + '.registrations[x].tokens'} type="Map<String,String" deprecated>
-  A map that contains tokens returned from identity providers.
-
-  For example, if this user has authenticated using the Facebook Identity Provider, the Facebook access token will be available in this map, keyed by name `Facebook`. For an OpenID Connect Identity provider, or other generic providers, if a token is stored it will be keyed by the Identity Provider unique Id.
-
-  <RemovedSince since="1.28.0">
-    The token returned and stored from the Identity Provider is now stored in the IdP link and is retrievable using the Identity Provider [Link API](/docs/apis/identity-providers/links).
-  </RemovedSince>
-</APIField>
-
-<APIField name={props.base_field_name + '.registrations[x].username'} type="String">
-  The username of the User for this registration only. This is for display purposes and cannot be used to log in.
-</APIField>
-
-<APIField name={props.base_field_name + '.registrations[x].usernameStatus'} type="String">
-  <ModerationStatusResponse />
-</APIField>
-
-<APIField name={props.base_field_name + '.registrations[x].verified'} type="Boolean">
-  Whether the User has verified this registration. When the Application has **application.verifyRegistration** set to `true`, a new registration starts as `false` and changes to `true` after the User completes registration verification. Otherwise, a new registration starts as `true`.
-
-  Registration verification is separate from email verification. **{props.base_field_name}.verified** reports email verification. Verifying a registration also verifies the User's primary email address when FusionAuth sent the registration verification email and the Tenant has **tenant.emailConfiguration.implicitEmailVerificationAllowed** set to `true`.
-
-  For additional information, see these tutorials:
-
-  * [Email Verification](/docs/users/verify/gate-accounts-until-user-email-verified)
-  * [Registration Verification](/docs/users/verify/registration-gate-accounts-until-verified)
-</APIField>
-
-<APIField name={props.base_field_name + '.registrations[x].verifiedInstant'} type="Long" since="1.48.0">
-  The [instant](/docs/apis/data-types#instants) that this registration was verified.
-</APIField>
+<RegistrationFieldsResponse base_field_name={props.base_field_name + '.registrations[x]'} />
 
 <APIField name={props.base_field_name + '.tenantId'} type="UUID">
   The Id of the Tenant that this User belongs to.
