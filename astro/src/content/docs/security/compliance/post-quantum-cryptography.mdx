@@ -1,0 +1,132 @@
+---
+title: Post-Quantum Cryptography
+htmlTitle: Post-Quantum Cryptography in FusionAuth
+description: Learn which FusionAuth features quantum computers affect, and which algorithms to use until FusionAuth supports post-quantum signatures.
+tags: post-quantum, pqc, quantum-resistant, cryptography, ml-dsa, ml-kem, cnsa, tls, signing keys, jwt signing, saml, compliance, security
+relatedPinFirst: security/tokens-and-keys/signing-key-rotation, security/tokens-and-keys/key-master
+---
+
+A large quantum computer could break the public-key algorithms that most software uses today, including RSA and elliptic curve algorithms. The NSA's [[CNSA]] 2.0 guidance asks organizations to move to [[Post-Quantum Cryptography::post-quantum algorithms]] as fast as they can. This page lists where FusionAuth uses cryptography, which uses a quantum computer threatens, and the settings to use until FusionAuth supports post-quantum signatures.
+
+This page covers self-hosted FusionAuth. For the status of FusionAuth Cloud, contact [FusionAuth support](https://account.fusionauth.io).
+
+## How Quantum Computers Affect Cryptography
+
+Quantum computers threaten public-key algorithms and symmetric algorithms differently:
+
+* Shor's algorithm breaks RSA, ECDSA, EdDSA, and elliptic curve key exchange at every key size. A larger RSA key doesn't help against a quantum computer.
+* Grover's algorithm speeds up brute-force attacks on symmetric keys and hashes, but only by a square root. AES-256, [[HMAC]] with a 256-bit or longer key, and slow password hashes such as [[PBKDF2]] and [[bcrypt]] keep a safe margin.
+
+The risk also depends on how long the protected data matters. A forged signature requires a quantum computer while the signature is still valid. A JWT that expires in five minutes, signed by a key that you rotate, gives an attacker no time to forge the token later. Encrypted data is different. An attacker can record encrypted traffic today and decrypt the traffic when a quantum computer exists. This attack is called [[Harvest Now, Decrypt Later]].
+
+```mermaid title="Decide whether a cryptographic operation needs to resist quantum attacks today."
+flowchart TD
+    A[Cryptographic operation] --> B{Public-key algorithm such as RSA or ECDSA?}
+    B -- No: AES, HMAC, or a password hash --> C[Resists quantum attacks]
+    B -- Yes --> D{Protects encrypted data?}
+    D -- Yes: TLS key exchange or SAML assertion encryption --> E[Harvest now, decrypt later risk. Fix first.]
+    D -- No: a signature --> F{Does the signature stay valid for years?}
+    F -- No: short-lived tokens --> G[Low risk today. Plan to move to ML-DSA.]
+    F -- Yes --> H[Higher risk. Rotate keys and shorten lifetimes.]
+```
+
+Fix encrypted channels first, because recorded traffic stays exposed. Then plan the move to post-quantum signatures.
+
+## Where FusionAuth Uses Cryptography
+
+The following table lists the places where FusionAuth uses cryptography and what to do about each one today:
+
+| Feature | Algorithms today | Quantum risk | What to do now |
+|---|---|---|---|
+| Inbound TLS, when FusionAuth terminates TLS | TLS 1.3 with the `X25519MLKEM768` hybrid group in FusionAuth `1.71.0` and later | Resists quantum attacks | Update to `1.71.0` or later. See [TLS](#tls). |
+| Inbound TLS through a proxy or load balancer | Depends on the proxy | Depends on the proxy | Enable a hybrid group on the proxy. See [TLS](#tls). |
+| Outbound TLS, such as webhooks, generic messengers, lambda HTTP requests, and Identity Providers | TLS 1.3 offers `X25519MLKEM768` in FusionAuth `1.71.0` and later | Resists quantum attacks when the receiving server supports a hybrid group | Enable a hybrid group on the receiving servers. |
+| Database, search engine, SMTP, and Kafka connections | Depends on the server | Depends on the server | Enable a hybrid group on each server, and use TLS for each connection. |
+| JWT signing | RSA, ECDSA, EdDSA, or HMAC | A future quantum computer could forge RSA, ECDSA, and EdDSA signatures. HMAC resists quantum attacks. | Use HMAC with introspection, or RSA 3072 or longer. See [Token Signing](#token-signing). |
+| SAML response and request signing | RSA or ECDSA | A future quantum computer could forge the signatures | Use RSA 3072 or longer, or ECDSA P-384. |
+| SAML assertion encryption | AES for the assertion, RSA for the key transport | Harvest now, decrypt later | See [SAML Assertion Encryption](#saml-assertion-encryption). |
+| Webhook signing | RSA, ECDSA, EdDSA, or HMAC | A future quantum computer could forge RSA, ECDSA, and EdDSA signatures. HMAC resists quantum attacks. | Use an HS384 or HS512 key. See [Signing Webhooks](/docs/events/webhooks/signing). |
+| [[Passkeys]] | The authenticator picks the algorithm, such as ES256 or RS256 | A future quantum computer could forge the signatures | No action. FusionAuth plans to add post-quantum algorithms as authenticators support them. |
+| [[DPoP]] proofs | The client picks the algorithm | A future quantum computer could forge the signatures | No action. FusionAuth plans to add post-quantum algorithms as browsers support them. |
+| Data that FusionAuth encrypts internally, such as cookies | AES | Resists quantum attacks | No action. |
+| Password hashing | PBKDF2, bcrypt, and others | Resists quantum attacks | Use a slow hash. See [Password-Hashing Algorithms](/docs/migrate/password-hashes/algorithms). |
+
+## Harvest Now, Decrypt Later
+
+An attacker who records traffic today can decrypt the traffic later only when a public-key algorithm protects the traffic. In FusionAuth, two channels fit that description: TLS connections without a hybrid group, and encrypted SAML assertions. TLS with a hybrid group such as `X25519MLKEM768` protects recorded traffic, because an attacker must break both the classical and the post-quantum key exchange.
+
+When a SAML assertion travels over TLS with a hybrid group, an attacker can't record the assertion in the first place. The browser carries the assertion from FusionAuth to the service provider, so check both legs of that path.
+
+## Interim Algorithms
+
+FusionAuth doesn't support post-quantum signature algorithms yet. Until it does, follow the CNSA 1.0 algorithm list, which the NSA allows while organizations move to CNSA 2.0. The CNSA 1.0 algorithms aren't quantum resistant. They give a larger margin against classical attacks and meet the compliance requirements that ask for CNSA 1.0.
+
+Choose Key Master keys as follows:
+
+* For asymmetric signing keys, use RS384 or RS512 with a 3072-bit or 4096-bit key, or use ES384.
+* Avoid RSA 2048-bit keys, ES256, and Ed25519, which fall below CNSA 1.0.
+* For HMAC keys, use HS384 or HS512. HMAC resists quantum attacks, and CNSA 2.0 lists SHA-384 and SHA-512.
+
+The default signing key that FusionAuth creates during installation uses HS256. HS256 resists quantum attacks, but CNSA 2.0 asks for SHA-384 or longer, so switch to an HS384 or HS512 key when you need CNSA compliance.
+
+To change the algorithm of an existing signing key, see [Change the Signing Algorithm](/docs/security/tokens-and-keys/signing-key-rotation#change-the-signing-algorithm).
+
+## TLS
+
+FusionAuth `1.71.0` and later bundle a Java runtime that supports the `X25519MLKEM768` hybrid group from [RFC 10024](https://datatracker.ietf.org/doc/html/rfc10024). The bundled runtime doesn't support the `SecP256r1MLKEM768` or `SecP384r1MLKEM1024` groups. When you run FusionAuth on a different Java runtime, support depends on that runtime.
+
+When FusionAuth terminates TLS, FusionAuth negotiates `X25519MLKEM768` with every TLS 1.3 client that offers the group, with no configuration. For the HTTPS settings, see [Terminate TLS at FusionAuth](/docs/deploy/production/proxy-setup#terminate-tls-at-fusionauth). FIPS mode replaces the Java TLS provider with the Bouncy Castle provider, so confirm the negotiated group when FIPS mode is enabled.
+
+When a proxy or load balancer terminates TLS, the proxy's TLS library decides the groups. OpenSSL `3.5` and later offer `X25519MLKEM768` by default. For other proxies and managed load balancers, consult the vendor documentation.
+
+FusionAuth `1.71.0` and later also offer `X25519MLKEM768` on outbound TLS 1.3 connections, such as webhooks. The receiving server decides whether to accept the group.
+
+To confirm the negotiated group, connect with OpenSSL `3.5` or later:
+
+```shell-session
+openssl s_client -connect auth.example.com:443 -tls1_3 -groups X25519MLKEM768 < /dev/null 2>&1 | grep "Negotiated TLS1.3 group"
+```
+
+The command prints `Negotiated TLS1.3 group: X25519MLKEM768` when the server supports the hybrid group.
+
+## Token Signing
+
+FusionAuth signs access tokens and Id tokens with the keys that you set on the Tenant or the Application. You can reduce the quantum risk of token signatures today in the following ways:
+
+* Keep token lifetimes short and rotate signing keys, so a future quantum computer has no valid signature to forge. See [Signing Key Rotation](/docs/security/tokens-and-keys/signing-key-rotation).
+* Sign access tokens with an HMAC key, and have your APIs validate tokens with the [Introspect endpoint](/docs/apis/oauth/introspect). HMAC resists quantum attacks, and introspection keeps the secret inside FusionAuth. Each validation adds a network request, so test the effect on latency and on FusionAuth load.
+* Validate Id tokens over TLS. When your application receives an Id token directly from the Token endpoint over TLS, [OpenID Connect Core](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation) allows the application to rely on TLS server validation instead of the token signature. With a hybrid TLS group, the channel resists quantum attacks.
+* When you sign with an asymmetric key, use one of the [interim algorithms](#interim-algorithms).
+
+## SAML Assertion Encryption
+
+FusionAuth encrypts SAML assertions with AES, and protects the AES key with the service provider's RSA key. A quantum computer could recover the AES key from a recorded assertion. To limit the exposure:
+
+* Treat the attributes in your encrypted assertions as the exposed data set.
+* Send fewer attributes. Put an identifier in the assertion, and have the service provider fetch other attributes over an API.
+* Set **`samlv2Configuration.assertionEncryptionConfiguration.encryptionAlgorithm`** to `AES256GCM`.
+* Set **`samlv2Configuration.assertionEncryptionConfiguration.keyTransportAlgorithm`** to `RSA_OAEP`, and set **`samlv2Configuration.assertionEncryptionConfiguration.maskGenerationFunction`** to `MGF1_SHA256` or stronger. Avoid `RSAv15` and `TripleDES`.
+* Ask the service provider for an encryption certificate with an RSA key of 3072 bits or longer.
+* Make sure every leg of the assertion's path uses TLS with a hybrid group. See [Harvest Now, Decrypt Later](#harvest-now-decrypt-later).
+
+For the assertion encryption fields, see the [Applications API](/docs/apis/applications/).
+
+## Restrict Key Algorithms
+
+FusionAuth doesn't stop you from generating or importing keys with any supported algorithm. FIPS mode enforces a 2048-bit minimum for RSA keys, which is below CNSA 1.0. To enforce your own policy:
+
+* Limit who can create and import keys. Give the `/api/key` endpoints only to the API keys that need them, and limit Admin UI roles.
+* Run a scheduled script against the [Key Search API](/docs/apis/keys/search-for-keys) that flags every key whose algorithm or length isn't on your approved list.
+* Check that every Tenant, Application, Identity Provider, and webhook points at an approved key. For the fields to check, see [Find Every Use of a Key](/docs/security/tokens-and-keys/signing-key-rotation#find-every-use-of-a-key).
+* Configure an allowlist of `alg` values in every library that verifies FusionAuth tokens, so a token signed with an unapproved key fails verification.
+
+## Prepare for Post-Quantum Signatures
+
+FusionAuth is evaluating support for [[ML-DSA]] signatures and other post-quantum algorithms. [RFC 9964](https://datatracker.ietf.org/doc/html/rfc9964) defines how JWTs carry ML-DSA signatures, with the `alg` values `ML-DSA-44`, `ML-DSA-65`, and `ML-DSA-87` and the `AKP` key type. Watch the [release notes](/docs/release-notes) for support.
+
+You can prepare your applications now:
+
+* Practice [[Crypto Agility::crypto agility]]. Move a test Application to a key with a different algorithm, and confirm that every client still verifies the tokens. See [Change the Signing Algorithm](/docs/security/tokens-and-keys/signing-key-rotation#change-the-signing-algorithm).
+* Check that your JWT libraries plan to support ML-DSA and the `AKP` key type in the JWKS response.
+* Plan for larger tokens. An ML-DSA-44 signature is 2,420 bytes, and an ML-DSA-87 signature is 4,627 bytes, before base64url encoding. An RSA 3072 signature is 384 bytes. Tokens stored in cookies can exceed the 4 KB browser limit. For storage options, see [Token Storage](/docs/security/tokens-and-keys/token-storage).
+* Measure verification performance in your APIs, because post-quantum verification has a different cost than RSA or ECDSA verification.
