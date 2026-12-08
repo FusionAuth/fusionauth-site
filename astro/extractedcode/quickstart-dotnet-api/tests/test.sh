@@ -3,96 +3,70 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
-
-LOGS_PID=""
-
-# Seconds to wait for a service to come up before giving up. Without this the
-# readiness loops below can hang until the CI job's own time limit.
-READINESS_TIMEOUT=300
+WORK_DIR="$(mktemp -d)"
+FA_DIR="$WORK_DIR/fusionauth"
+API_DIR="$WORK_DIR/api"
+DOTNET_IMAGE=mcr.microsoft.com/dotnet/sdk:11.0.100
+API_CONTAINER=""
+BROWSER_CONTAINER=""
 
 cleanup() {
-  echo "Cleaning up..."
-  [ -n "$LOGS_PID" ] && kill "$LOGS_PID" 2>/dev/null || true
-  docker stop dotnet-api 2>/dev/null || true
-  cd "$PROJECT_DIR" && docker compose down -v 2>/dev/null || true
+  if [ -n "$API_CONTAINER" ]; then
+    docker rm -f "$API_CONTAINER" >/dev/null || true
+  fi
+  if [ -n "$BROWSER_CONTAINER" ]; then
+    docker rm -f "$BROWSER_CONTAINER" >/dev/null || true
+  fi
+  if [ -d "$FA_DIR" ]; then
+    (cd "$FA_DIR" && docker compose down -v) || true
+  fi
+  # The containers write files as root, so delete them from a container first.
+  docker run --rm -v "$WORK_DIR:/work" alpine find /work -mindepth 1 -delete || true
+  rm -rf "$WORK_DIR"
 }
 trap cleanup EXIT
 
-# wait_for <description> <command...> - poll until the command succeeds or the
-# timeout expires, failing loudly rather than hanging.
-wait_for() {
-  local description="$1"; shift
-  local deadline=$(( SECONDS + READINESS_TIMEOUT ))
-  until "$@" > /dev/null 2>&1; do
-    if [ "$SECONDS" -ge "$deadline" ]; then
-      echo "Timed out after ${READINESS_TIMEOUT}s waiting for ${description}." >&2
-      return 1
-    fi
-    echo "  Waiting for ${description}..."
-    sleep 5
-  done
-  echo "${description} is ready."
-}
+cp -R "$PROJECT_DIR/fusionauth" "$FA_DIR"
+# Give each run its own Compose resources and expose FusionAuth only
+# inside its container network namespace.
+export COMPOSE_PROJECT_NAME="dotnet-api-test-$(basename "$WORK_DIR" | tr '[:upper:].' '[:lower:]-')"
+cat > "$FA_DIR/docker-compose.override.yml" <<'YAML'
+services:
+  db:
+    container_name: !reset null
+    ports: !reset []
+  fusionauth:
+    container_name: !reset null
+    ports: !reset []
+YAML
+(cd "$FA_DIR" && docker compose pull && docker compose up -d)
+FA_CONTAINER="$(cd "$FA_DIR" && docker compose ps -q fusionauth)"
 
-echo "Validating docker compose config..."
-cd "$PROJECT_DIR"
-docker compose -f docker-compose.yml config > /dev/null
+BROWSER_CONTAINER="$(docker run -d --network "container:$FA_CONTAINER" \
+  -v "$SCRIPT_DIR:/tests:ro" -w /tests -e NODE_PATH=/opt/quickstart-test/lib/node_modules \
+  mcr.microsoft.com/playwright:v1.63.0-noble sleep infinity)"
+docker exec "$BROWSER_CONTAINER" npm install -g --prefix /opt/quickstart-test @playwright/test@1.63.0
 
-echo "Building complete-application..."
-docker run --rm -v "$PROJECT_DIR/complete-application:/app" -w /app mcr.microsoft.com/dotnet/sdk:10.0 dotnet build
+# Build the API the way the guide does.
+mkdir "$API_DIR"
+docker run --rm -v "$API_DIR:/api" -w /api "$DOTNET_IMAGE" bash -c \
+  'dotnet new web && dotnet add package Microsoft.AspNetCore.Authentication.JwtBearer --version 11.0.0'
+# Copy inside a container because the api folder belongs to the containers' root user.
+docker run --rm -v "$PROJECT_DIR/complete-application/Program.cs:/src/Program.cs:ro" -v "$API_DIR:/api" alpine cp /src/Program.cs /api/Program.cs
 
-echo "Pulling latest FusionAuth image..."
-docker compose pull
+# The admin login page only appears once Kickstart has finished.
+docker exec "$BROWSER_CONTAINER" timeout 480 bash -c \
+  'until curl -fsSL http://localhost:9011/admin/ 2>/dev/null | grep -q "<title>Login"; do sleep 3; done'
 
-echo "Starting FusionAuth..."
-docker compose up -d
+API_CONTAINER="$(docker run -d --network "container:$FA_CONTAINER" \
+  -v "$API_DIR:/api" -w /api "$DOTNET_IMAGE" dotnet run)"
+if ! docker exec "$BROWSER_CONTAINER" timeout 300 bash -c \
+  'until curl -sS -o /dev/null http://localhost:3000/read 2>/dev/null; do sleep 2; done'; then
+  docker logs "$API_CONTAINER"
+  exit 1
+fi
 
-echo "Starting .NET API app..."
-docker run --network host --name dotnet-api --rm -v "$PROJECT_DIR/complete-application":/app -w /app mcr.microsoft.com/dotnet/sdk:10.0 dotnet run &
-until docker inspect dotnet-api > /dev/null 2>&1; do
-  sleep 1
-done
-docker logs -f dotnet-api &
-LOGS_PID=$!
-
-# FusionAuth answers on its root URL before Kickstart has finished creating the
-# application, so both conditions have to be waited on separately.
-fusionauth_ready() {
-  curl -sfL http://localhost:9011/admin/ 2>/dev/null | grep "<title>Login" > /dev/null
-}
-
-kickstart_done() {
-  curl -sf http://localhost:9011/api/application/e9fdb985-9173-4e01-9d73-ac2d60d1dc8e \
-    -H "Authorization: this_really_should_be_a_long_random_alphanumeric_value_but_this_still_works"
-}
-
-# The API is protected, so an unauthenticated request returning 401 is what
-# tells us it is up and enforcing authentication.
-dotnet_ready() {
-  [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:5001/Panic 2>/dev/null)" = "401" ]
-}
-
-echo "Waiting for FusionAuth to be ready..."
-wait_for "FusionAuth" fusionauth_ready
-
-echo "Waiting for Kickstart to finish (application to exist)..."
-wait_for "Kickstart" kickstart_done
-
-# Wait until FusionAuth is serving signing keys in the JWKS. The kickstart creates
-# an application-specific signing key; the OIDC discovery endpoint needs a moment
-# after kickstart to serve it before the first JWT validation attempt.
-jwks_ready() {
-  curl -sf http://localhost:9011/.well-known/jwks.json 2>/dev/null | grep '"kty"' > /dev/null
-}
-wait_for "JWKS signing keys" jwks_ready
-
-echo "Waiting for .NET API app to be ready..."
-wait_for ".NET API app" dotnet_ready
-
-echo "Running login/authorization tests..."
-"$SCRIPT_DIR/login-test.sh"
-TEST_EXIT_CODE=$?
-
-kill $LOGS_PID 2>/dev/null || true
-
-exit $TEST_EXIT_CODE
+if ! docker exec "$BROWSER_CONTAINER" /opt/quickstart-test/bin/playwright test integration.spec.js --output=/tmp/test-results; then
+  docker logs "$API_CONTAINER"
+  exit 1
+fi
