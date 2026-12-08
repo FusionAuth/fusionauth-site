@@ -6,6 +6,8 @@ import DeviceTypeList from 'src/content/docs/_shared/_device-type-list.mdx';
   </APIField>
   <APIField name="refreshTokens[x].applicationId" type="UUID" required>
     The unique Application Id that corresponds to the User Registration for this refresh token.
+
+    In `1.72.0` and later, this field is required even when **`validateDbConstraints`** is `false`.
   </APIField>
   <APIField name="refreshTokens[x].metaData.device.description" type="String" optional>
     A human readable description of the device represented by the `device` parameter.
@@ -40,11 +42,38 @@ import DeviceTypeList from 'src/content/docs/_shared/_device-type-list.mdx';
     The unique user Id of the refresh token owner.
   </APIField>
   <APIField name="validateDbConstraints" type="Boolean" optional defaults="false">
-    Set this value to `true` in order to perform additional validation of the request. This validation includes, among other things, confirming that a user exists and is registered for the application which this **refreshToken** was created for.
+    Set this value to `true` to check the request against existing data before the import starts.
 
-    If this is `false`, any errors such as duplicated refresh token values will return a `500` error without any additional messages.  If this is `true`, additional validation will be performed on the input request and a `400` response will be returned with a JSON body indicating duplicate values or other error conditions encountered.
+    When this value is `false`, FusionAuth doesn't check the database first. When a refresh token conflicts with existing data, such as a token value that already exists, the whole request fails with a `400` response and a `[RefreshTokenImportRequestFailed]` general error that doesn't name the conflict.
 
-    Setting this value to `true` will dramatically decrease the performance of this request. If importing large numbers of tokens in a single request you may need to increase request timeouts to ensure this request does not timeout before it has completed.
+    When this value is `true`, FusionAuth returns a `400` response with a field error for each of the following problems:
+
+    * A **`refreshTokens[x].token`** value that already exists.
+    * A **`refreshTokens[x].applicationId`** that doesn't match an Application.
+    * A **`refreshTokens[x].userId`** that doesn't match a user.
+    * A user who isn't registered for the Application.
+
+    For example, when the user isn't registered for the Application, FusionAuth returns the following response:
+
+    ```json title="Example Response JSON When validateDbConstraints is true"
+    {
+      "fieldErrors": {
+        "refreshTokens[0].userId": [
+          {
+            "code": "[missingRegistration]refreshTokens.userId",
+            "message": "The user with Id [00000000-0000-0000-0000-000000000001] is not registered for the application with Id [85a03867-dccf-4882-adde-1a79aeec50df]."
+          }
+        ]
+      },
+      "generalErrors": []
+    }
+    ```
+
+    FusionAuth always requires **`refreshTokens[x].applicationId`** and a **`refreshTokens[x].startInstant`** in the past, whatever this value is.
+
+    The database check doesn't compare tokens within the request. When the request contains the same **`refreshTokens[x].token`** value twice, the request fails with the `[RefreshTokenImportRequestFailed]` general error even when this value is `true`.
+
+    Setting this value to `true` slows the import considerably. When you import many refresh tokens in one request, increase your request timeout so the request can finish.
   </APIField>
 </APIBlock>
 

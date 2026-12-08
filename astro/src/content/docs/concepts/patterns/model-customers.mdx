@@ -1,0 +1,83 @@
+---
+title: Choose a Customer Model
+htmlTitle: Choose How to Model B2B Customers
+description: Learn about the trade-offs between Tenants, Groups, Entities, and fine-grained authorization when you model the customers of a B2B application.
+tags: b2b, multi-tenant, organization modeling, tenants, groups, entity management, fine-grained authorization, permify, scim, saas
+relatedPinFirst: concepts/patterns/modeling-organizations, concepts/patterns/multi-tenant
+---
+
+A B2B application needs to represent each customer organization and decide what each user can do for that customer. FusionAuth offers the following ways to model customers:
+
+* A [[Tenant]] for each customer separates the customer's users and configuration from every other customer.
+* A [[Group]] for each customer collects the customer's users in one Tenant and gives the users the same [[Role::Roles]].
+* An [[Entity]] for each customer represents the customer as an object. [[Entity Grant::Entity Grants]] give users permissions to the customer.
+* [[Fine-Grained Authorization]] with Permify stores relationships and permissions for any resource in a separate authorization server.
+
+You can combine the options. For example, a Tenant for each customer can hold Groups that give Roles to the customer's users.
+
+## Compare the Options
+
+The following table compares the options:
+
+| | Tenants | Groups | Entities | Fine-grained authorization |
+|---|---|---|---|---|
+| One user in several customers | No. A User belongs to one Tenant. The same email address in two Tenants belongs to two separate Users. | Yes, within one Tenant. | Yes. A User can have Entity Grants to many Entities, with different permissions for each. | Yes. |
+| Customer-specific settings, such as password rules, email, webhooks, and MFA methods | Yes. Every Application in a Tenant shares the Tenant's settings. | No. | No. | No. |
+| Customer-specific SSO | Yes, with tenant-scoped Identity Providers and managed domains. | No. | No. | No. |
+| What the access token holds | The user's Roles for the Application, in the **`roles`** claim. | The Roles that the Group gives, when the User also has a [[Registration]] for the Application. | No user permissions. Your app calls the Entity Grants search API. | No permissions. Your app asks Permify. |
+| Plan | Any plan. | Any plan. | Starter. | Permify is free and open source. FusionAuth support for Permify, and Permify hosting on FusionAuth Cloud, require Enterprise. |
+
+For the features in each plan, see [Plans and Features](/docs/concepts/plans-and-limits/plans-features).
+
+The following flowchart gives a starting point for the choice:
+
+```mermaid title="The customer model depends on whether customers need their own settings and whether users belong to several customers."
+flowchart TD
+    Settings{Does each customer need its own settings, SSO, or SCIM?}
+    Settings -->|Yes| Tenants[A Tenant for each customer]
+    Settings -->|No| Many{Do users belong to several customers?}
+    Many -->|No| Groups[A Group for each customer]
+    Many -->|Yes| Resources{Do you need permissions on individual resources or deep hierarchies?}
+    Resources -->|No| Entities[An Entity for each customer]
+    Resources -->|Yes| FGA[Fine-grained authorization with Permify]
+```
+
+When each customer needs separate settings, use a Tenant for each customer. Otherwise, the choice depends on whether a user works for more than one customer, and on how detailed the permissions are.
+
+## Tenants
+
+Use a Tenant for each customer when customers need different password rules, email servers, themes, webhooks, or SSO. A tenant-scoped Identity Provider, available in FusionAuth `1.62.0` and later, serves only the users of one Tenant. For more information, see [Identity Provider Scope](/docs/authentication/identity-providers/identity-provider-scope).
+
+Tenants fit SCIM provisioning. SCIM requires an Enterprise plan, and you configure SCIM for each Tenant. FusionAuth recommends at most one SCIM client for each Tenant. For more information, see [SCIM](/docs/users/provision/scim/).
+
+Tenants have the following limits:
+
+* A User can't belong to more than one Tenant. For ways to give one person access to several Tenants, see [Multi-tenancy](/docs/concepts/patterns/multi-tenant/).
+* An Application belongs to one Tenant. A [[Universal Application]] works in every Tenant, so you don't keep a copy of the Application in each Tenant.
+* The Admin UI can't limit an admin to one Tenant. The [Tenant Manager](/docs/users/tenant-manager), an Enterprise feature, lets each customer manage the users in the customer's own Tenant.
+* Login records, audit logs, and CORS settings apply to the whole instance, not to one Tenant.
+
+Tenants are lightweight. Several production instances run about ten thousand Tenants, and FusionAuth has tested instances with tens of thousands.
+
+## Groups
+
+Use a Group for each customer when every user works for one customer, and when the users of a customer share the same Roles. A Group gives the Group's Roles to each member for every Application the member has a Registration for. A user can belong to many Groups.
+
+Groups have the following limits:
+
+* A Group can't contain another Group, so Groups don't model hierarchies.
+* A Group can't span Tenants.
+* Groups have no types and no permissions of their own.
+* The access token doesn't include Group names. For ways to add Group information to the token, see [Groups](/docs/concepts/types/groups).
+
+## Entities
+
+Use an Entity for each customer when one user works for several customers with different permissions, such as a contractor who serves many clients. An [[Entity Type]] defines the permissions, and an Entity Grant gives a user permissions to one Entity. For a full example, see [Modeling Organizations](/docs/concepts/patterns/modeling-organizations).
+
+FusionAuth doesn't add Entity Grants to the access token when a user logs in. Your app calls the [Entity Grants search API](/docs/apis/entities/grants#search-for-grants) to find the user's permissions. Entities don't contain other Entities. To model a hierarchy with Entity Grants, see [Modeling Hierarchies](/docs/concepts/patterns/modeling-hierarchies).
+
+## Fine-Grained Authorization
+
+Use fine-grained authorization with Permify when permissions apply to individual resources, such as documents or accounts, or when you model relationship-based or attribute-based access control. Permify answers questions such as "which resources can this user access?"
+
+Permify runs as a separate authorization server, so you run and update both FusionAuth and Permify. Your app keeps Permify's data in sync with FusionAuth, for example with webhooks for user events. For more information, see [Fine-Grained Authorization](/docs/authorization/fine-grained-authorization).

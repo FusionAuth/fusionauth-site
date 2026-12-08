@@ -1,0 +1,125 @@
+---
+title: Local API MCP Server
+htmlTitle: FusionAuth Local API MCP Server
+description: Learn how to manage a FusionAuth instance from an AI agent with the local API MCP server.
+tags: mcp server, model context protocol, ai integration, developer tools, llm tools, fusionauth mcp
+---
+
+The FusionAuth API MCP server is an npm package, `@fusionauth/mcp-api`, that lets any [[Model Context Protocol]] (MCP) client manage a FusionAuth instance. The API MCP server runs on your machine and exposes each FusionAuth API operation as an MCP tool. Each tool calls your instance's APIs with an API key that you provide.
+
+```mermaid title="The MCP client starts the API MCP server locally, and the API MCP server calls the FusionAuth APIs."
+flowchart LR
+    Client[MCP client] -->|stdio| Server["API MCP server (@fusionauth/mcp-api on your machine)"]
+    Server -->|API requests with an API key| FA[Your FusionAuth instance]
+```
+
+The API MCP server uses the stdio transport, so your MCP client starts the server as a local process. The local process pairs well with a FusionAuth instance on your machine. To search the FusionAuth docs from an agent instead, use the [Docs MCP Server](/docs/get-started/develop/docs-mcp-server).
+
+You can use the API MCP server to interact with FusionAuth using natural language to:
+
+* Set up FusionAuth features quickly: "set up a custom registration form for the Pied Piper application. require email address and password, but allow first name and favorite color to be optional. put them all on one page"
+* Explore an existing instance's configuration: "is [[PKCE]] enforced for all my applications"
+* Export configuration as a kickstart or Terraform file: "please export the configuration for the Pied Piper application to a kickstart file"
+
+<Aside type="danger">
+Your MCP client configuration stores the FusionAuth API key that the API MCP server uses. Scope the API key appropriately.
+
+FusionAuth is not responsible for potentially leaking sensitive information.
+</Aside>
+
+{/* Snapshot from FusionAuth/fusionauth-mcp-api README.md at d03f3e21eec1a27edaecd3c002ed7263a49a21e7. The MCP server remains maintained in its own repository. */}
+
+## Prerequisites
+
+You need the following:
+
+* A running FusionAuth instance.
+* Node.js.
+
+## Configuration
+
+First, create an API key in the FusionAuth instance, and limit the API key to the permissions your agent needs. For more information, see [Create an API Key](/docs/apis/authentication#create-an-api-key) and [API Key Permissions](/docs/apis/authentication#api-key-permissions).
+
+Next, add the API MCP server to your MCP client. For example, to add the API MCP server to Claude Desktop, add the `fusionauth-mcp-api` key to `~/Library/Application Support/Claude/claude_desktop_config.json`. When you have no other MCP servers installed, the file looks like the following:
+
+```json title="claude_desktop_config.json"
+{
+  "mcpServers": {
+      "fusionauth-mcp-api": {
+      "command": "npx",
+      "args": [
+        "@fusionauth/mcp-api"
+      ],
+      "env": {
+        "API_KEY_APIKEYAUTH": "<your fusionauth api key>",
+        "API_BASE_URL": "http://localhost:9011",
+        "USE_TOOLS": "retrieve,search"
+      }
+    }
+  }
+}
+```
+
+The `USE_TOOLS` environment variable above restricts the available tools to read-only operations. To allow full access, omit `USE_TOOLS`. Full access requires a model with a context window of about 200k tokens.
+
+For the steps to add an MCP server to other clients, see your client's documentation.
+
+## Example Prompts
+
+* "which tools do you have access to?" lists all the FusionAuth API tools.
+* "how many fusionauth applications do I have?"
+* "how many users do I have in my fusionauth instance?"
+* "add a user with an email address of test@example.com and a password of 'password'" requires write tools, so leave out `USE_TOOLS` or include `create`.
+
+## Restricting Tools
+
+By default, the API MCP server has a tool for every FusionAuth API endpoint, which comes to over 300 tools. The tools, descriptions, requests, and responses add up to nearly 200k tokens. Many MCP clients have a smaller context window.
+
+To restrict the tools that the API MCP server makes available, set the `USE_TOOLS` environment variable as shown above. Each tool belongs to a group by the tool's prefix. The prefixes are:
+
+* `create`
+* `delete`
+* `patch`
+* `update`
+* `retrieve`
+* `search`
+
+The `other` group contains every tool with another prefix. The `all` group contains all tools and is the default value.
+
+When you don't need any `delete` or `patch` methods, use the following setting to reduce the tool list by 20%:
+
+```shell
+USE_TOOLS="create,update,retrieve,search,other"
+```
+
+To allow only read-only operations, use the following setting to reduce the tool list by 66%:
+
+```shell
+USE_TOOLS="retrieve,search"
+```
+
+## Securing Your MCP Server
+
+Combine the following approaches to give your agent the access the agent needs and no more. The list runs from coarse to fine-grained:
+
+* Point the API MCP server at the correct instance.
+* Enable only the tools the agent needs. Fewer tools use less context and limit the requests your LLM can make. For instance, when you don't enable the `delete` tools, the LLM can't "help" you by deleting FusionAuth configuration.
+* Lock down the API key. API key permissions give finer control than tool groups. For instance, you can limit the API key to Tenants, Applications, and Users. For more information, see [API Key Permissions](/docs/apis/authentication#api-key-permissions).
+
+## Troubleshooting
+
+Verify that your API key has the permissions for the operation your MCP client attempts.
+
+Check your MCP client logs. The log location varies by MCP client and platform. For example, Claude Desktop on macOS writes to `$HOME/Library/Logs/Claude/mcp-server-fusionauth-api-server.log`. For the location in other clients, see your client's documentation.
+
+To find out whether a problem comes from the API MCP server or from your MCP client, run the MCP Inspector:
+
+```shell-session
+npx @modelcontextprotocol/inspector
+```
+
+The MCP Inspector can't change `USE_TOOLS` after the API MCP server starts. To test a different `USE_TOOLS` value, pass the value on the command line:
+
+```shell-session
+npx @modelcontextprotocol/inspector npx @fusionauth/mcp-api -e API_KEY_APIKEYAUTH=... -e USE_TOOLS=create
+```
