@@ -266,7 +266,7 @@ import ReleaseNotification from 'src/content/docs/_shared/_release-notification.
 
 #### Request and Response Examples
 
-The request panel on API pages offers the page's JSON examples. Readers can insert a request example into the request body, and view a response example before sending a request. The panel only lists examples that set **`example`** on the [JSON component](astro/src/components/JSON.astro):
+When a reader clicks Try it on an operation, the request panel offers the JSON examples for that operation. Readers can insert a request example into the request body, and view a response example before sending a request. The panel only lists examples that set **`example`** on the [JSON component](astro/src/components/JSON.astro). Each operation gets the tagged examples after the operation, up to the next operation that follows an example. Adjacent operations, such as create with and without an Id, share the examples after them:
 
 ```jsx
 <JSON title="Example Request JSON" src="users/create-request.json" example="request" />

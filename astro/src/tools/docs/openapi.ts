@@ -1,8 +1,5 @@
 // shared by the API component and the per-operation JSON endpoint
 
-// build pathnames end in .html, and the API index renders as /docs/apis.html
-export const isApiPath = (pathname: string) => /^\/docs\/apis(\/|$)/.test(pathname.replace(/\.html$/, ''));
-
 // strip the query and trailing slash; params become {p} so {logId} in MDX matches {auditLogId} in the spec
 export function operationId(method: string, path: string): string {
   const clean = path.split('?')[0].replace(/\/+$/, '').replace(/\{[^}]+\}/g, '{p}');

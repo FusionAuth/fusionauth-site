@@ -3,7 +3,8 @@ import APIAuthenticationIcon from "src/components/api/APIAuthenticationIcon.astr
 import Aside from "src/components/Aside.astro";
 import { getCollection } from "astro:content";
 import { recordMissing } from "src/plugins/openapi-summary.js";
-import { isApiPath, operationId } from "src/tools/docs/openapi";
+import { operationId } from "src/tools/docs/openapi";
+import { docsSection } from "src/components/nav/sections";
 import { Content as PatchMethodNote } from "src/components/api/_patch-method-note.mdx";
 
 interface Props {
@@ -93,7 +94,7 @@ const methodColors = {
 };
 
 // the request panel only exists on API reference pages; hosted login docs omit the method
-const tryIt = !!(method && uri) && isApiPath(Astro.url.pathname);
+const tryIt = !!(method && uri) && docsSection(Astro.url.pathname).root === 'apis';
 let specId: string | undefined;
 if (method && uri) {
   const id = operationId(method, uri);
@@ -124,7 +125,7 @@ const uniqueId = `${method.toLowerCase()}-${uri.replace(/[^a-zA-Z0-9]/g, '-').re
 }
 
 <div 
-  class="mt-4 mb-8 scroll-mt-32" 
+  class="mt-4 mb-8 scroll-mt-32 rounded data-active:ring-2 data-active:ring-indigo-500 data-active:ring-offset-2 dark:data-active:ring-indigo-400 dark:ring-offset-slate-900" 
   id={uniqueId}
   data-toc-type="api"
   data-toc-method={method}
@@ -142,7 +143,12 @@ const uniqueId = `${method.toLowerCase()}-${uri.replace(/[^a-zA-Z0-9]/g, '-').re
         )
       }<!-- Note: This comment is removing white space... -->{ parameters && <span class="dark:text-blue-300 text-blue-600 break-words leading-5 tracking-normal spellcheck-ignore">{ parameters }</span> }
     </span>
-    { tryIt && <button type="button" class="api-try-it ml-auto shrink-0 pl-3 text-xs font-semibold text-indigo-600 hover:text-indigo-500 dark:text-indigo-300 dark:hover:text-indigo-200" data-markdown-ignore>Try it<span class="sr-only"> {method} {uri}</span></button> }
+    { tryIt &&
+      <button type="button" aria-expanded="false" aria-controls="api-panel" class="api-try-it ml-auto shrink-0 self-center inline-flex items-center gap-1 rounded border border-indigo-600 bg-indigo-600 px-2.5 py-1 text-xs font-semibold leading-4 text-white hover:bg-indigo-500 aria-expanded:bg-white aria-expanded:text-indigo-700 dark:border-indigo-400 dark:aria-expanded:bg-slate-900 dark:aria-expanded:text-indigo-300" data-markdown-ignore>
+        <svg aria-hidden="true" viewBox="0 0 16 16" class="size-3 fill-current"><path d="M4 2.5v11l9-5.5z" /></svg>
+        Try it<span class="sr-only"> {method} {uri}</span>
+      </button>
+    }
   </div>
 </div>
 
