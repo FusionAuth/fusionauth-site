@@ -127,7 +127,7 @@ To make a smoothie:
 * When the target is a folder index page, end the path with a trailing slash: `[Users API](/docs/apis/users/)`. A folder index page is an `index.mdx` file listed in `indexPaths` in [redirects.json](redirects.json), and the site serves the page at the trailing-slash URL. Every other page takes no trailing slash. The link checker fails the build when a link breaks either rule.
 * Link to RFCs and IETF drafts on `datatracker.ietf.org/doc/html`, not `tools.ietf.org` or `rfc-editor.org`: `[RFC 6749](https://datatracker.ietf.org/doc/html/rfc6749#section-4.1)`. Link to the published RFC instead of a draft when one exists.
 * Make link text describe the destination. Write "see [Account Lockout](/docs/security/account-protection/account-lockout)", not "click [here](...)".
-* Describe the subject first, and put the link in a separate sentence at the end: "For more information, see [Account Lockout](/docs/security/account-protection/account-lockout)." When a link points to a list of fields, write "For a full list of fields, see the [Graph API User reference](https://developers.facebook.com/docs/graph-api/reference/user)." Don't write "See X for the fields."
+* Describe the subject first, and put the link in a separate sentence at the end. Start the sentence with what the reader gets from the link: "For other ways to reject access tokens, see [Revoking JWTs](/articles/tokens/revoking-jwts)." When nothing more specific fits, write "For more information, see [Account Lockout](/docs/security/account-protection/account-lockout)." When a link points to a list of fields, write "For a full list of fields, see the [Graph API User reference](https://developers.facebook.com/docs/graph-api/reference/user)." Don't write "See X for the fields."
 
 ### Asides
 
@@ -263,6 +263,20 @@ import ReleaseNotification from 'src/content/docs/_shared/_release-notification.
 * Version pins in the Docker Compose files and the production Docker examples follow `fusionauth-version`. Don't edit the pins by hand. See "Update the docs for a new FusionAuth release" in the [README](README.md).
 * When an API returns the same object singly and in arrays, reuse the `-base` partial pattern from the tenant and application APIs.
 * When a field is only required while another feature is enabled, mark the field optional and explain in the description: ``This field is required when **`theOtherField.enabled`** is set to true.``
+
+#### Request and Response Examples
+
+When a reader clicks Try it on an operation, the request panel offers the JSON examples for that operation. Readers can insert a request example into the request body, and view a response example before sending a request. The panel only lists examples that set **`example`** on the [JSON component](astro/src/components/JSON.astro). Each operation gets the tagged examples after the operation, up to the next operation that follows an example. Adjacent operations, such as create with and without an Id, share the examples after them:
+
+```jsx
+<JSON title="Example Request JSON" src="users/create-request.json" example="request" />
+<JSON title="Example Response JSON" src="users/create-response.json" example="response" />
+```
+
+* When a JSON example shows a complete request body, set **`example`** to `request`. When the example shows a complete response body, set **`example`** to `response`.
+* Leave out **`example`** for partial JSON, such as a single field value or an Elasticsearch query string.
+* Give every tagged example a `title`. The panel lists examples by title, and the build fails when a tagged example has no title.
+* Write API examples with the JSON component, not a fenced code block. A fenced block can't set **`example`**.
 
 ### Code Examples
 

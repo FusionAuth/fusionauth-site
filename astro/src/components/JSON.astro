@@ -7,9 +7,18 @@ import { parseInline } from 'marked';
 interface Props {
   title?: string;
   src: string;
+  since?: string;
+  // offers the example in the API request panel, labeled by the title
+  example?: 'request' | 'response';
 }
 
-const { title, src, since }: Props = Astro.props;
+const { title, src, since, example }: Props = Astro.props;
+if (example && !['request', 'response'].includes(example)) {
+  throw new Error(`JSON ${src}: example must be "request" or "response", not "${example}"`);
+}
+if (example && !title) {
+  throw new Error(`JSON ${src}: an example needs a title, because the API request panel lists examples by title`);
+}
 
 const json = await getEntry('json', src.replace('.json', '')) as CollectionEntry<DataCollectionKey>;
 if (!json || !json.data) {
@@ -22,7 +31,7 @@ const content = JSON.stringify(json.data, null, 2);
 {since && <AvailableSince since={since}/>}
 {title
   ? (
-    <figure class="code-figure">
+    <figure class="code-figure" data-api-example={example}>
       <figcaption class="code-title">{title}</figcaption>
       <Prism code={content} lang="json"/>
     </figure>

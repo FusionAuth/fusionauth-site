@@ -17,6 +17,8 @@ interface Props {
   canonicalUrl?: string;
   isIndexPage?: boolean;
   applyTheme?: boolean;
+  // false for pages with no markdown version, such as the API explorer
+  markdownSource?: boolean;
 }
 
 const {
@@ -32,6 +34,7 @@ const {
   canonicalUrl,
   applyTheme = true,
   isIndexPage = false,
+  markdownSource = true,
 } = Astro.props;
 
 // the card shows the page title without the site suffix
@@ -116,13 +119,13 @@ const slug = Astro.params.slug;
   <meta name="algolia-site-verification" content="857638C054AD182F" />
   <link rel="sitemap" href="/sitemap.xml">
   <link rel="alternate" type="text/plain" title="LLM Index" href={llmsTxtHref} />
-  <link 
+  {markdownSource && <link 
     id="llm-md-link" 
     rel="alternate" 
     type="text/markdown" 
     title="Page Markdown Source" 
     href={Astro.url.pathname + "?format=md"} 
-  />
+  />}
   <link rel="preconnect" href="https://www.googletagmanager.com" />
   <link rel="dns-prefetch" href="https://www.google-analytics.com" />
   <link rel="preconnect" href="https://CEDVXLJPHK-dsn.algolia.net" crossorigin />
@@ -134,7 +137,9 @@ const slug = Astro.params.slug;
   </style>
 {applyTheme && <script is:inline>
     const getTheme = () => {
-      const theme = localStorage?.getItem('theme');
+      // reading localStorage throws when site data is blocked
+      let theme = null;
+      try { theme = localStorage.getItem('theme'); } catch {}
       if (theme && theme !== 'system') {
         return theme;
       }

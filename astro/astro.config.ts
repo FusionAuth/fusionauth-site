@@ -6,6 +6,7 @@ import { satteri } from '@astrojs/markdown-satteri';
 import tailwindcss from '@tailwindcss/vite';
 import indexPages from "./src/integrations/astro-index-pages/index.js";
 import contentChecks from "./src/integrations/content-checks.mjs";
+import llmsRoot from "./src/integrations/llms-root.mjs";
 import genMarkdownPages from 'astro-better-gen-markdown-pages';
 import { mermaidSSR, mermaidTitle } from 'astro-better-mermaid/satteri';
 import linkChecker, { markdownLinkSyntaxChecker } from 'astro-better-link-checker';
@@ -272,7 +273,8 @@ const config = defineConfig({
     astroToc({ articleSelector: ['article.fusion-article section', 'article.fusion-article', 'article', 'main'] }),
     genMarkdownPages({
       pageFilter: (url) => !url.startsWith('/articles/') && url !== '/articles.md' && !url.startsWith('/blog/'),
-      indexFilter: (url) => url.startsWith('/docs/') || url === '/docs.md',
+      // the download widget is an iframe for the marketing site, not a docs page
+      indexFilter: (url) => (url.startsWith('/docs/') || url === '/docs.md') && !url.startsWith('/docs/download-widget'),
       categorize: (url) => {
         if (url === '/docs.md') return 'overview';
         const seg = url.split('/')[2]?.replace(/\.md$/, '') ?? '';
@@ -282,6 +284,8 @@ const config = defineConfig({
         const lower = key.toLowerCase();
         if (lower === 'sdks') return 'SDKs';
         if (lower === 'api') return 'API';
+        if (lower === 'apis') return 'APIs';
+        if (lower === 'quickstarts') return 'QuickStarts';
         if (lower === 'ciam') return 'CIAM';
         if (lower === 'oauth') return 'OAuth';
         return key.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
@@ -342,6 +346,8 @@ const config = defineConfig({
       llmsTxtDescription: 'News, tutorials, comparisons, and technical content from the FusionAuth team. For technical API and integration documentation, see the [FusionAuth Docs index](https://fusionauth.io/docs/llms.txt).',
       trimTitleSuffix: ' | FusionAuth Blog',
     }),
+    // after genMarkdownPages, which writes the docs.md and spoke files this reads
+    llmsRoot(),
     openapiSummary(),
     // only run link validators when not in a preview/deploy build
     process.env.PROD !== 'true' && markdownLinkSyntaxChecker(),

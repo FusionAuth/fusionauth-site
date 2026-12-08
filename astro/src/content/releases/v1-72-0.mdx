@@ -1,0 +1,108 @@
+---
+version: "1.72.0"
+date: 2026-12-08
+description: "FusionAuth <code>1.72.0</code> fixes security issues in Identity Provider token validation, logout pages, and API key copies, updates the bundled Java runtime, and speeds up refresh token cleanup on large databases. Self-hosted operators should note that this version includes a <a href='https://fusionauth.io/docs/update/database-migrations'>database migration</a> and drops the <code>linux/ppc64le</code> and <code>linux/s390x</code> Docker images. We recommend that all customers update."
+---
+import Item from 'src/components/docs/release-notes/ReleaseNotesItem.astro';
+import ReleaseNotesDBMigrate from 'src/content/releases/_db-migrate.mdx';
+
+<ReleaseNotesDBMigrate>
+The migration deletes refresh tokens that have neither a Tenant nor an Application, including:
+
+* SSO refresh tokens created before FusionAuth `1.29.1`. When you update from FusionAuth `1.29.0` or earlier, users with these SSO sessions must log in again.
+* Refresh tokens imported with the [Import Refresh Tokens API](/docs/apis/users/import-refresh-tokens) without an **`applicationId`**. Users with these refresh tokens must log in again.
+
+The migration then adds a constraint to the `refresh_tokens` table that rejects such tokens.
+
+On PostgreSQL, the migration holds a brief lock on the `refresh_tokens` table, and older nodes can keep reading and writing refresh tokens during the migration. On MySQL, refresh token updates and issuance take longer during the migration, because MySQL doesn't support adding the constraint in phases with `NOT VALID`.
+</ReleaseNotesDBMigrate>
+
+<Item category="deprecated" impact="breaking">
+This release ends support for the Docker image for the `linux/ppc64le` and `linux/s390x` architectures. FusionAuth publishes the Docker image for `linux/amd64` and `linux/arm64`.
+</Item>
+
+<Item category="security" impact="caution">
+Fixed multiple issues in token validation for the Google, Facebook, Twitch, and Epic Games Identity Providers. The fixes change the following behavior of the `/api/identity-provider/login` endpoint, such as [Complete the Google Login](/docs/apis/identity-providers/google#complete-the-google-login):
+
+* FusionAuth now rejects a Google `id_token` when the token's `aud` claim is missing or doesn't match the **Client Id** configured on the Identity Provider for the Application.
+* FusionAuth now rejects a Twitch or Epic Games access token that the provider issued to a different client than the configured **Client Id**. The Epic Games check also applies to the `idp-link` scope on the [Device Authorize](/docs/apis/oauth/device#device-authorize) endpoint.
+* When the Google or Facebook Identity Provider uses the `UseRedirect` login method, a request that sends **`data.token`** must also send **`data.code`**.
+* When a request to the Google Identity Provider sends both **`data.code`** and **`data.token`**, FusionAuth now uses **`data.code`**.
+
+When your app sends tokens from a Google, Twitch, or Epic Games client other than the one configured in FusionAuth, set the configured **Client Id** to that client before you update. When your app sends only a token with `UseRedirect`, send the authorization code instead, or change the login method to `UseVendorJavaScript`.
+</Item>
+
+<Item category="fix" impact="caution">
+The [Import Refresh Tokens API](/docs/apis/users/import-refresh-tokens) now enforces the required **`refreshTokens[x].applicationId`** field when **`validateDbConstraints`** is `false`, the default. Previously, FusionAuth imported refresh tokens without an Application Id in that case. The database migration deletes refresh tokens imported this way, and users with those refresh tokens must log in again. To import SSO sessions, use access token bootstrap instead. For more information, see [Allow Access Token Bootstrap](/docs/authentication/sessions/enable-sso#allow-access-token-bootstrap).
+</Item>
+
+<Item category="enhancement">
+Changed the default **`tenant.rateLimitConfiguration.passwordlessLogin.timePeriodInSeconds`** from `60` to `180`. Tenants that you created or saved in FusionAuth `1.71.0` or `1.71.1` keep the stored value of `60`. To use the new default on those Tenants, set the value to `180`. For more information, see [Customizable Rate Limiting](/docs/security/account-protection/advanced-threat-detection#customizable-rate-limiting).
+</Item>
+
+<Item category="enhancement">
+The Docker image now sets `JDK_JAVA_OPTIONS` to `-XX:+ExitOnOutOfMemoryError`. When the Java runtime runs out of memory, FusionAuth exits, and a container orchestrator such as Kubernetes can restart the container. When you set `JDK_JAVA_OPTIONS` on the container, your value replaces the default, so add `-XX:+ExitOnOutOfMemoryError` to your value. For more information, see [Out-of-Memory Behavior](/docs/deploy/production/install/docker-configuration#out-of-memory-behavior).
+</Item>
+
+<Item category="fix">
+Fixed slow refresh token cleanup on databases with many refresh tokens. FusionAuth no longer runs the cleanup query for SSO refresh tokens created before FusionAuth `1.29.1`. The database migration deletes those tokens instead.
+</Item>
+
+<Item category="fix">
+Reduced table locking on PostgreSQL during the FusionAuth `1.70.0` database migration. The improvement applies when you update to this release from a version before `1.70.0`.
+</Item>
+
+<Item category="fix">
+The [User API](/docs/apis/users/) and the [Registration API](/docs/apis/registrations/) now return a `400` error when **`user.firstName`**, **`user.middleName`**, **`user.lastName`**, **`user.fullName`**, **`user.parentEmail`**, or **`registration.authenticationToken`** is longer than 255 characters. Previously, FusionAuth returned a `500` error.
+</Item>
+
+<Item category="fix">
+Fixed errors that FusionAuth logged on shutdown.
+</Item>
+
+<Item category="fix" since="1.70.0">
+Fixed an issue where you couldn't turn off a toggle on the Tenant add and edit pages in the Admin UI until you saved the Tenant and opened the page again.
+</Item>
+
+<Item category="fix">
+The [User API](/docs/apis/users/) now returns a `404` error instead of a `500` error when a PATCH or PUT request runs at the same time as a DELETE request for the same user.
+</Item>
+
+<Item category="fix">
+Fixed database deadlocks that could occur when FusionAuth recorded login counts under high login volume on PostgreSQL.
+</Item>
+
+<Item category="security">
+Fixed a cross-site scripting issue on the hosted OAuth2 and SAML v2 logout pages.
+</Item>
+
+<Item category="security">
+Fixed an issue where copying an API key with the [API Key API](/docs/apis/api-keys/) skipped the permission check that FusionAuth runs when creating a key. When the source key has more permissions than the API key that makes the request, FusionAuth now returns a `400` error.
+</Item>
+
+<Item category="security">
+FusionAuth now masks the registration **`authenticationToken`** in audit log entries.
+</Item>
+
+<Item category="security">
+Updated the bundled Java runtime to `25.0.5.1`, which fixes the Java runtime vulnerability that FusionAuth `1.71.1` mitigated on x86-64 systems.
+</Item>
+
+<Item category="internal">
+Updated the following dependencies:
+
+Java:
+
+* JVM `25.0.5_8` -> `25.0.5.1_2`
+* `org.primeframework:prime-mvc` `5.12.0` -> `5.13.0`
+
+Javascript:
+
+* `chart.js` **added** `2.9.4`
+* `chartjs-color` **added** `2.4.1`
+* `chartjs-color-string` **added** `0.6.0`
+* `color-convert` **added** `1.9.3`
+* `color-convert/node_modules/color-name` **added** `1.1.3`
+* `color-name` **added** `1.1.4`
+* `moment` **added** `2.31.0`
+</Item>
