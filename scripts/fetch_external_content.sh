@@ -25,6 +25,7 @@ source "$repo_root/scripts/lib/fusionauth-version.sh"
 snapshot_dir="$repo_root/astro/extractedcode/configuration-snippets"
 json_dir="$repo_root/astro/src/content/json/generated"
 templates_json="$repo_root/astro/src/content/json/themes/templates.json"
+template_variables_dir="$repo_root/astro/src/content/docs/theme/advanced-themes/template-variables"
 
 if [[ -n "$(find "$snapshot_dir" -name repositoryUrl.txt -print 2>/dev/null)" ]]; then
   printf 'Externally owned configuration snapshots must not be exported.\n' >&2
@@ -215,17 +216,30 @@ if [[ -z "$theme_fields" ]]; then
   printf 'Could not read fields from io.fusionauth.domain.Theme$Templates.\n' >&2
   exit 1
 fi
-documented_fields="$(sed -nE 's/^ *"fieldName": *"([^"]+)".*/\1/p' "$templates_json" | LC_ALL=C sort)"
+documented_fields="$(node -e 'for (const t of require(process.argv[1])) console.log(t.fieldName)' "$templates_json" | LC_ALL=C sort)"
 missing="$(LC_ALL=C comm -13 <(printf '%s\n' "$documented_fields") <(printf '%s\n' "$theme_fields"))"
 stale="$(LC_ALL=C comm -23 <(printf '%s\n' "$documented_fields") <(printf '%s\n' "$theme_fields"))"
 if [[ -n "$missing$stale" ]]; then
   changed=1
   theme_drift=1
-  printf '\nChanged theme templates (edit astro/src/content/json/themes/templates.json and template-variables.mdx by hand):\n'
+  printf '\nChanged theme templates (edit astro/src/content/json/themes/templates.json and the template-variables pages by hand):\n'
   {
     [[ -z "$missing" ]] || sed 's/^/+ /' <<< "$missing"
     [[ -z "$stale" ]] || sed 's/^/- /' <<< "$stale"
   } | tee -a "$drift"
+fi
+# every page template needs a page with <ThemeTemplate field="..."> in the variables folder
+unlisted="$(node -e '
+const fs = require("fs");
+const [json, dir] = process.argv.slice(1);
+const page = fs.readdirSync(dir, { recursive: true }).filter((f) => f.endsWith(".mdx")).map((f) => fs.readFileSync(`${dir}/${f}`, "utf8")).join("\n");
+for (const t of require(json)) if (!t.onlyAPI && !page.includes(`<ThemeTemplate field="${t.fieldName}"`)) console.log(t.fieldName);
+' "$templates_json" "$template_variables_dir")"
+if [[ -n "$unlisted" ]]; then
+  changed=1
+  theme_drift=1
+  printf '\nTheme templates without a page in the template-variables folder:\n'
+  sed 's/^/! /' <<< "$unlisted" | tee -a "$drift"
 fi
 
 # applies exactly what this run found; the version is unknown only when a zip was passed without one
@@ -246,7 +260,7 @@ if [[ "$mode" == check ]]; then
       printf 'Run this from the repo root, review the diff and affected guides, then open a PR:\n\n'
       printf '```bash\n%s\n```\n\n' "$reproduce"
       if [[ "$theme_drift" -eq 1 ]]; then
-        printf 'Theme template fields changed. Add (+) or remove (-) entries in `astro/src/content/json/themes/templates.json` by hand, and add or remove the matching section in `astro/src/content/docs/theme/advanced-themes/template-variables.mdx`.\n\n'
+        printf 'Theme template fields changed. Add (+) or remove (-) entries in `astro/src/content/json/themes/templates.json` by hand, and add or remove the matching page in `astro/src/content/docs/theme/advanced-themes/template-variables/`.\n\n'
       fi
       printf '<details><summary>Diff</summary>\n\n```diff\n'
       cat "$drift"
@@ -280,6 +294,6 @@ fi
 printf '\nContent refreshed. Review the diff and affected guides before committing.\n'
 run_locally "$reproduce"
 if [[ "$theme_drift" -eq 1 ]]; then
-  printf 'Theme template fields changed. Update astro/src/content/json/themes/templates.json by hand.\n' >&2
+  printf 'Theme template fields changed. Update astro/src/content/json/themes/templates.json and the pages in astro/src/content/docs/theme/advanced-themes/template-variables/ by hand.\n' >&2
   exit 1
 fi

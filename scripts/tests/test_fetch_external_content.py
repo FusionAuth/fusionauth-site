@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SNAPSHOTS = Path("astro/extractedcode/configuration-snippets")
 JSON_GEN = Path("astro/src/content/json/generated")
 THEME_TEMPLATES = Path("astro/src/content/json/themes/templates.json")
+TEMPLATE_VARIABLES = Path("astro/src/content/docs/theme/advanced-themes/template-variables")
 
 # An independent list verifies the whitelist and the two ignored-path mappings.
 SOURCES = {
@@ -120,6 +121,8 @@ class RefreshTests(unittest.TestCase):
         self.theme_templates = self.root / THEME_TEMPLATES
         self.theme_templates.parent.mkdir(parents=True)
         shutil.copy2(ROOT / THEME_TEMPLATES, self.theme_templates)
+        self.template_variables = self.root / TEMPLATE_VARIABLES
+        shutil.copytree(ROOT / TEMPLATE_VARIABLES, self.template_variables)
 
         self.script = self.root / "scripts/fetch_external_content.sh"
         self.script.parent.mkdir(parents=True)
@@ -169,7 +172,7 @@ class RefreshTests(unittest.TestCase):
         self.before = self.contents()
 
     def _tracked_files(self):
-        files = list(self.snapshots.rglob("*")) + list(self.json_dir.rglob("*")) + [self.theme_templates]
+        files = list(self.snapshots.rglob("*")) + list(self.json_dir.rglob("*")) + [self.theme_templates] + list(self.template_variables.rglob("*"))
         return [p for p in files if p.is_file()]
 
     def contents(self):
@@ -328,6 +331,14 @@ class RefreshTests(unittest.TestCase):
                 self.assertIn("- oauth2Wait", result.stdout)
                 self.assertEqual(self.contents(), self.before)
         self.assertIn("templates.json` by hand", (self.root / "summary.md").read_text())
+
+    def test_theme_template_without_page_fails(self):
+        (self.template_variables / "oauth/wait.mdx").unlink()
+        self.before = self.contents()
+        result = self.run_script("--check")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("! oauth2Wait", result.stdout)
+        self.assertEqual(self.contents(), self.before)
 
     def test_unreadable_theme_class_fails(self):
         self.fixture["theme_fields"] = []
