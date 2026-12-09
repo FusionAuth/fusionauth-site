@@ -221,7 +221,7 @@ stale="$(LC_ALL=C comm -23 <(printf '%s\n' "$documented_fields") <(printf '%s\n'
 if [[ -n "$missing$stale" ]]; then
   changed=1
   theme_drift=1
-  printf '\nChanged theme templates (edit astro/src/content/json/themes/templates.json by hand):\n'
+  printf '\nChanged theme templates (edit astro/src/content/json/themes/templates.json and template-variables.mdx by hand):\n'
   {
     [[ -z "$missing" ]] || sed 's/^/+ /' <<< "$missing"
     [[ -z "$stale" ]] || sed 's/^/- /' <<< "$stale"
@@ -246,7 +246,7 @@ if [[ "$mode" == check ]]; then
       printf 'Run this from the repo root, review the diff and affected guides, then open a PR:\n\n'
       printf '```bash\n%s\n```\n\n' "$reproduce"
       if [[ "$theme_drift" -eq 1 ]]; then
-        printf 'Theme template fields changed. Add (+) or remove (-) entries in `astro/src/content/json/themes/templates.json` by hand.\n\n'
+        printf 'Theme template fields changed. Add (+) or remove (-) entries in `astro/src/content/json/themes/templates.json` by hand, and add or remove the matching section in `astro/src/content/docs/theme/advanced-themes/template-variables.mdx`.\n\n'
       fi
       printf '<details><summary>Diff</summary>\n\n```diff\n'
       cat "$drift"
