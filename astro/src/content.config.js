@@ -119,6 +119,8 @@ const docsCollection = defineCollection({
     next: z.string().optional(),
     prev: z.string().optional(),
     relatedPinFirst: z.string().optional(),
+    // marks a theme template page; the Themes API lists one field per page
+    themeTemplate: z.object({ field: z.string(), since: z.string().optional() }).optional(),
   }),
 });
 
