@@ -1,16 +1,17 @@
 ---
 title: JWT Decoder
-description: Paste any JSON Web Token (JWT) to decode and inspect its header, payload, and signature in your browser.
-tags: jwt decoder, json web token, jwt debugger, token inspection, access token, refresh token, developer tools
+htmlTitle: JWT Decoder and Verifier With Post-Quantum ML-DSA Support
+description: Decode a JSON Web Token (JWT) and verify the signature in your browser, including post-quantum ML-DSA tokens.
+tags: jwt decoder, jwt verifier, json web token, jwt debugger, token inspection, access token, refresh token, jwk, post-quantum, pqc, ml-dsa, quantum-resistant, developer tools
+relatedPinFirst: security/compliance/post-quantum-cryptography
 faIcon: fa-brackets-curly
 color: blue
 ---
-import Textarea from "src/components/Textarea.astro";
 import JWTDebugger from 'src/components/dev-tools/Jwt-Debug.astro'
 import ModularCTA from 'src/components/cta/ModularCTA.astro'
 import BlogButton from 'src/components/BlogButton.astro'
 
-This tool allows you to inspect the metadata of a JSON Web Token (JWT) and confirm that it contains the properties you expect it to have.
+Paste a JSON Web Token (JWT) to read the header and the payload. To check the signature, enter the secret or public key that signed the token. The decoder verifies HMAC, RSA, ECDSA, EdDSA, and post-quantum ML-DSA signatures.
 
 <JWTDebugger />
 
@@ -36,38 +37,73 @@ This tool allows you to inspect the metadata of a JSON Web Token (JWT) and confi
 
 ## What Is a JWT?
 
-JSON Web Tokens (JWTs) are a widely adopted method for securely transmitting information between systems. They are compact, URL-safe tokens that consist of three parts: [a header, a payload, and a signature](/articles/tokens/jwt-components-explained). JWTs play a crucial role in enabling stateless communication between systems by allowing the exchange of authenticated and trusted information.
+A [[JWT]] is a compact, URL-safe token that carries [[Claim::claims]] about a user or a system. An application can check a signed JWT without contacting the issuer, so APIs and distributed systems use JWTs to pass identity between services.
 
 ![The components of a JWT.](/img/shared/json-web-token.png)
 
-One of the key benefits of JWTs is their ability to carry relevant user data in a self-contained format, eliminating the need for constant database or session checks. They are commonly used in modern web applications and APIs due to their simplicity, scalability, and compatibility with various programming languages and frameworks.
+A signed JWT has the following parts, separated by periods:
 
-JWTs provide a secure and efficient means of verifying the authenticity and integrity of data, making them an indispensable tool in ensuring reliable communication and enabling secure access control in distributed systems.
+* The header, a JSON object that names the signing algorithm in **`alg`** and often the signing key in **`kid`**.
+* The payload, a JSON object of claims, such as the subject in **`sub`** and the expiration time in **`exp`**.
+* The signature, which the issuer computes over the header and the payload.
 
-A signed JWT contains these 3 parts:
+Each part is base64url encoded, so the token is safe to put in HTTP headers, cookies, and URLs. For a closer look at each part, see [Components of JWTs Explained](/articles/tokens/jwt-components-explained).
 
-* **A header:** which contains metadata, including information about the key used to sign the JWT.
-* **A body:** which is a JSON object with an arbitrary payload; the keys of this JSON object are commonly called "claims".
-* **A signature:** which is built by performing a cryptographic operation over the header and the body.
+## Decode and Verify a JWT
 
-These are all Base64 URL encoded so the resulting string is safe to put in HTTP headers, cookies and elsewhere. Every signed JWT lets you verify the integrity of the JWT without contacting the signer.
+Base64url is an encoding, so anyone who has a JWT can decode the header and the payload. Verifying the signature proves that the holder of the signing key created the token, and that nobody changed the token afterward.
 
-## JWT Encoding and Decoding
+The decoder verifies the signature with the algorithm in the **`alg`** header. Enter the key that matches the algorithm:
 
-In the encoding and decoding process of a JWT, the algorithm plays a crucial role in ensuring the integrity and authenticity of the token. JWTs utilize cryptographic algorithms to create and verify the signature, which is a critical component of the token.
+| Algorithm | Type | Key to enter |
+|---|---|---|
+| `HS256`, `HS384`, `HS512` | [[HMAC]], symmetric | The shared secret. |
+| `RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512` | [[RSA]], asymmetric | The public key, as a PEM or a JWK. |
+| `ES256`, `ES384`, `ES512` | ECDSA, asymmetric | The public key, as a PEM or a JWK. |
+| `EdDSA`, `Ed25519` | EdDSA, asymmetric | The public key, as a JWK. |
+| `ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87` | [[ML-DSA]], asymmetric and post-quantum | The public key, as a JWK. |
 
-When encoding a JWT, the algorithm is selected and specified in the header of the token. Common algorithms used for signature generation include [HMAC (Hash-based Message Authentication Code)](/docs/migrate/password-hashes/algorithms#salted-hmac-sha-256) and [RSA (Rivest-Shamir-Adleman)](/docs/migrate/password-hashes/algorithms#salted-hmac-sha-256). The algorithm takes the header and payload of the token, combines them, and applies a secret key or private key to generate a unique signature. This signature is appended to the JWT, creating a tamper-proof token.
+With a symmetric algorithm, the same secret signs and verifies the token. With an asymmetric algorithm, a private key signs the token, and anyone with the matching public key can verify the token.
 
-During the decoding process, the algorithm specified in the JWT's header is used to verify the signature. The recipient of the token uses the corresponding secret key or public key associated with the algorithm to validate the signature. By re-computing the signature using the same algorithm, the recipient can compare it with the received signature. If they match, it indicates that the JWT has not been tampered with and that the data it contains can be trusted.
+You can enter a single [[JWK]] or a [[JWKS]] with a **`keys`** array. The decoder picks the key whose **`kid`** matches the token header. FusionAuth publishes the public keys of asymmetric signing keys as a JWKS. For more information, see the [JSON Web Key Set API](/docs/apis/oauth/jwks).
 
-Our online JWT decoder lets you examine the contents of any JWT by pasting it into the Token form field. The decoder automatically decodes the values and place the header and body into the respective fields.
+The decoder also rejects a token when the **`exp`** time has passed, or when the **`nbf`** time hasn't arrived yet.
 
-The choice of algorithm depends on the specific security requirements and constraints of the system. [[HMAC]] algorithms are symmetric, meaning the same secret key is used for both encoding and decoding. RSA algorithms, on the other hand, are asymmetric, utilizing a public key for verification and a private key for signing. The algorithm used should be strong enough to resist attacks and ensure the integrity and confidentiality of the data within the JWT.
+When you edit the header or the payload, the decoder encodes the new content into the token. The old signature doesn't match the new content, so verification fails.
+
+## Post-Quantum JWTs
+
+A large quantum computer could forge RSA and ECDSA signatures. [[ML-DSA]] is a post-quantum signature algorithm that NIST standardized in [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final). [RFC 9964](https://datatracker.ietf.org/doc/html/rfc9964) defines ML-DSA for JWTs, with the `ML-DSA-44`, `ML-DSA-65`, and `ML-DSA-87` algorithms. A higher number gives a larger security margin, with larger keys and signatures.
+
+To try a post-quantum token, click <Breadcrumb>ML-DSA-65 (post-quantum)</Breadcrumb> above the token field. The decoder loads a sample token and the matching public key.
+
+An ML-DSA public key uses the `AKP` key type from RFC 9964. The **`alg`** field names the parameter set, and the **`pub`** field holds the base64url-encoded public key:
+
+```json title="An ML-DSA-65 public key in JWK format, with the key shortened."
+{
+  "kty": "AKP",
+  "alg": "ML-DSA-65",
+  "kid": "pqc-sample",
+  "pub": "N1hKbkJ5rs...8bPN2JX1MQ"
+}
+```
+
+ML-DSA signatures are much larger than classical signatures. An `ML-DSA-65` signature takes 3,309 bytes, and an RSA signature with a 2048-bit key takes 256 bytes. The sample `ML-DSA-65` token is about 4,700 characters long. [RFC 6265](https://datatracker.ietf.org/doc/html/rfc6265#section-6.1) only requires browsers to store 4,096 bytes per cookie, so check the size limits of every cookie and header that carries an ML-DSA token.
+
+When the browser supports ML-DSA in the Web Crypto API, the decoder uses the browser's implementation. Otherwise, the decoder uses the [noble-post-quantum](https://github.com/paulmillr/noble-post-quantum) library.
+
+<Aside type="note">
+FusionAuth doesn't sign JWTs with ML-DSA yet. To choose signing keys until FusionAuth supports post-quantum signatures, see [Post-Quantum Cryptography](/docs/security/compliance/post-quantum-cryptography).
+</Aside>
 
 ## JWT Best Practices
 
-When handling JWTs, it's crucial to consider JWT security implications, especially because these tokens often hold sensitive data. One of the standard best practices for signed JWTs is to never store sensitive or personally identifiable information (PII) in the payload of a JWT. Since a keyholder can decode JWT data and then read it, storing sensitive information in the payload can expose this data if the JWT is intercepted. Always assume that your JWT can be compromised and only put non-sensitive data into its payload.
+Use the following practices when you issue and accept JWTs:
 
-In terms of the signing key used with JWTs, it should be kept secret and secure. When using symmetric algorithms like HMAC, the same key is used for signing and verification. This secret key must be kept confidential, and its exposure can lead to severe security risks as an attacker could forge tokens. When using asymmetric algorithms like RSA, a private key signs the token and a public key verifies it. While the public key can be openly shared, the private key must be stored securely. If the private key is compromised, attackers could impersonate the server and issue their own tokens.
+* Keep sensitive data out of the payload. Anyone who has the token can decode the payload, so leave out secrets and personally identifiable information (PII).
+* Protect the signing key. Anyone with an HMAC secret or a private key can create tokens that your applications accept. You can share a public key openly.
+* Set short expiration times. A short **`exp`** limits how long an attacker can use a stolen token. Use refresh tokens to issue new access tokens without asking the user to log in again.
+* Send tokens only over HTTPS, so nobody can read a token in transit.
+* Accept only the algorithms you expect in the **`alg`** header, and reject tokens that use `none`.
 
-Another important security measure is to set short expiration times for your tokens. Long-lived or non-expiring tokens can be a major security risk if they fall into the wrong hands. By setting short expiration times, you limit the time window in which an attacker can misuse a token. Therefore, it's recommended to implement token refresh strategies that issue new tokens as needed, providing continuous access without the need for re-authentication. It's also recommended to use HTTPS for all communications involving JWTs to prevent tokens from being intercepted during transmission. Implementing these practices can significantly improve the security of your application when using JWTs.
+For more practices, see [Building a Secure Signed JWT](/articles/tokens/building-a-secure-jwt).
