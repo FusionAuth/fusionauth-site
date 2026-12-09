@@ -150,6 +150,8 @@ const blogCollection = defineCollection({
     canonicalUrl: z.string().optional(),
     blurb: z.string().optional(),
     enableKapa: z.boolean().optional(),
+    // adds a robots noindex tag and drops the post from the sitemap and blog/llms.txt
+    noindex: z.boolean().optional(),
   }),
 });
 

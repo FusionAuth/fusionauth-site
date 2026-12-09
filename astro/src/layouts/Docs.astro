@@ -1,14 +1,20 @@
 ---
 import Default from './Default.astro';
 import DocsNav from '../components/nav/DocsNav.astro';
+import ApiRail from '../components/api/ApiRail.astro';
 import Sidebar from 'astro-better-docs-sidebar/Sidebar.astro';
 import { Category } from '../tools/docs';
+import { docsSection, inRootedSection } from '../components/nav/sections';
 import { getCollection } from 'astro:content';
 
 let { frontmatter, navContext, noSideNav } = Astro.props;
 
 const docsCollection = await getCollection('docs');
 const basePath = '/docs';
+// API Reference and Clients have their own sidebars, reached from the nav bar
+const section = docsSection(Astro.url.pathname);
+const hasApiRail = section.root === 'apis';
+const sidebarCollection = section.root ? docsCollection : docsCollection.filter(entry => !inRootedSection(entry.id));
 
 const breadcrumbs = [];
 breadcrumbs.push({href: Astro.url.pathname, title: frontmatter.title});
@@ -16,8 +22,10 @@ breadcrumbs.push({href: Astro.url.pathname, title: frontmatter.title});
 <Default {frontmatter}
          contribute={true}
          maxTocDepth={4}
-         {...Astro.props}>
+         {...Astro.props}
+         rail={hasApiRail}>
   <DocsNav {noSideNav} slot="nav" darkModeToggle={true} />
-  <Sidebar slot="sideNav" {frontmatter} collection={docsCollection} {basePath} folderBehavior="overview" />
+  <Sidebar slot="sideNav" {frontmatter} collection={sidebarCollection} {basePath} folderBehavior="overview" root={section.root} />
+  {hasApiRail && <ApiRail slot="rail" maxDepth={4} />}
   <slot></slot>
 </Default>
