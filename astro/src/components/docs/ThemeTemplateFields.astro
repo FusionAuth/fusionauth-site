@@ -1,0 +1,27 @@
+---
+import { getCollection } from 'astro:content';
+import APIField from 'src/components/api/APIField.astro';
+
+interface Props {
+  // field path before .templates, such as theme or themes[x]
+  prefix: string;
+  optional?: boolean;
+}
+
+const { prefix, optional = false } = Astro.props;
+
+// one field per page with themeTemplate front matter; fetch_external_content.sh compares the names to the release
+const templates = (await getCollection('docs', e => e.data.themeTemplate))
+  .map(e => ({
+    field: e.data.themeTemplate!.field,
+    since: e.data.themeTemplate!.since,
+    title: e.data.htmlTitle ?? e.data.title,
+    url: `/docs/${e.id.replace(/\/index$/, '/')}`,
+  }))
+  .sort((a, b) => a.field.localeCompare(b.field, 'en', { sensitivity: 'base' }));
+---
+{templates.map(t => (
+  <APIField name={`${prefix}.templates.${t.field}`} type="String" since={t.since} optional={optional}>
+    {`The FreeMarker source of the template. For more information, see [${t.title}](${t.url}).`}
+  </APIField>
+))}

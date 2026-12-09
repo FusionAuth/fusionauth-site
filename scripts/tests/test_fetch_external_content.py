@@ -11,7 +11,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 SNAPSHOTS = Path("astro/extractedcode/configuration-snippets")
 JSON_GEN = Path("astro/src/content/json/generated")
-THEME_TEMPLATES = Path("astro/src/content/json/themes/templates.json")
+THEME_PAGES = Path("astro/src/content/docs/theme")
 
 # An independent list verifies the whitelist and the two ignored-path mappings.
 SOURCES = {
@@ -117,9 +117,8 @@ class RefreshTests(unittest.TestCase):
         else:
             self.json_dir.mkdir()
 
-        self.theme_templates = self.root / THEME_TEMPLATES
-        self.theme_templates.parent.mkdir(parents=True)
-        shutil.copy2(ROOT / THEME_TEMPLATES, self.theme_templates)
+        self.theme_pages = self.root / THEME_PAGES
+        shutil.copytree(ROOT / THEME_PAGES, self.theme_pages)
 
         self.script = self.root / "scripts/fetch_external_content.sh"
         self.script.parent.mkdir(parents=True)
@@ -149,7 +148,8 @@ class RefreshTests(unittest.TestCase):
             if not path.exists():
                 path.write_text('{\n  "mock": "data"\n}')
             self.fixture["json"][json_file] = path.read_text()
-        self.fixture["theme_fields"] = [t["fieldName"] for t in json.loads(self.theme_templates.read_text())]
+        self.fixture["theme_fields"] = sorted({field for page in self.theme_pages.rglob("*.mdx")
+                                              for field in re.findall(r"^  field: (\w+)$", page.read_text(), re.M)})
 
         # Wire up mock tools
         fake_bin = self.root / "bin"
@@ -169,7 +169,7 @@ class RefreshTests(unittest.TestCase):
         self.before = self.contents()
 
     def _tracked_files(self):
-        files = list(self.snapshots.rglob("*")) + list(self.json_dir.rglob("*")) + [self.theme_templates]
+        files = list(self.snapshots.rglob("*")) + list(self.json_dir.rglob("*")) + list(self.theme_pages.rglob("*"))
         return [p for p in files if p.is_file()]
 
     def contents(self):
@@ -318,7 +318,7 @@ class RefreshTests(unittest.TestCase):
         self.assertIn("Empty upstream file", result.stderr)
         self.assertEqual(self.contents(), self.before)
 
-    def test_theme_template_drift_fails_both_modes_without_editing_templates_json(self):
+    def test_theme_template_drift_fails_both_modes_without_editing_theme_pages(self):
         self.fixture["theme_fields"] = [f for f in self.fixture["theme_fields"] if f != "oauth2Wait"] + ["newTemplate"]
         for arguments in (("--check",), ()):
             with self.subTest(arguments=arguments):
@@ -327,7 +327,7 @@ class RefreshTests(unittest.TestCase):
                 self.assertIn("+ newTemplate", result.stdout)
                 self.assertIn("- oauth2Wait", result.stdout)
                 self.assertEqual(self.contents(), self.before)
-        self.assertIn("templates.json` by hand", (self.root / "summary.md").read_text())
+        self.assertIn("`themeTemplate` front matter", (self.root / "summary.md").read_text())
 
     def test_unreadable_theme_class_fails(self):
         self.fixture["theme_fields"] = []

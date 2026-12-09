@@ -1,23 +1,19 @@
-import { StrictMode } from 'react';
-import ReactDOM from 'react-dom/client';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import Home from './home';
-import Account from './account';
+import './App.css'
 
-function App() {
-  return (
-    <Routes>
-      <Route path="/" element={<Home />} />
-      <Route path="/account" element={<Account />} />
-      <Route path="*" element={<Navigate to="/" />} />
-    </Routes>
-  );
-}
-  
-ReactDOM.createRoot(document.getElementById('root')!).render(
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
+import Home from './home'
+import Account from './account'
+
+const router = createBrowserRouter([
+  { path: '/', element: <Home /> },
+  { path: '/account', element: <Account /> },
+  { path: '*', element: <Navigate to="/" /> },
+])
+
+createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <BrowserRouter>
-      <App />
-    </BrowserRouter>
-  </StrictMode>
-);
+    <RouterProvider router={router} />
+  </StrictMode>,
+)

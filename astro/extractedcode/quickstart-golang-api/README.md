@@ -1,58 +1,34 @@
-# FusionAuth Quickstart: Golang API
+# FusionAuth QuickStart: Go API
 
 > [!WARNING]
-> This repository is generated from content that lives at [github.com/FusionAuth/fusionauth-site](https://github.com/FusionAuth/fusionauth-site/tree/main/astro/extractedcode/quickstart-golang-api). Changes to files here _will be overwritten by that automation_. File an issue or pull request with [fusionauth-site](https://github.com/FusionAuth/fusionauth-site) instead.
+> This repository is generated from content that lives at [github.com/FusionAuth/fusionauth-site](https://github.com/FusionAuth/fusionauth-site/tree/main/astro/extractedcode/quickstart-golang-api). Changes to files here will be overwritten by that automation. File an issue or pull request with [fusionauth-site](https://github.com/FusionAuth/fusionauth-site) instead.
 
-This repo holds an example Go API application that uses FusionAuth as the identity provider.
+This repository contains a locally hosted FusionAuth instance and a Go API. For full instructions, see the [FusionAuth Go API QuickStart](https://fusionauth.io/docs/quickstarts/api/quickstart-golang-api).
 
-This repository is documented at https://fusionauth.io/docs/quickstarts/quickstart-golang-api.
+## Dependencies
 
-## Project Contents
+* Go 1.25 or later.
+* Docker 23 or later.
 
-The `docker-compose.yml` file and the `kickstart` directory are used to start and configure a local FusionAuth server.
+## Start FusionAuth
 
-The `complete-application` directory contains a fully working version of the application.
+1. Navigate to the `fusionauth` directory.
+1. Start FusionAuth with Docker Compose:
+   ```shell-session
+   docker compose up -d
+   ```
+1. Open [http://localhost:9011/admin](http://localhost:9011/admin). Log in with `admin@example.com` and the password `password`.
 
-## Prerequisites
+## Start the API
 
-* [Go](https://go.dev/doc/install) 1.21 or later
-* [Docker](https://www.docker.com) version 20 or later.
-* On macOS and Windows, one of the following container management tools:
-  * [Docker desktop](https://www.docker.com/products/docker-desktop/)
-  * [OrbStack](https://docs.orbstack.dev/quick-start) (to use Orbstack for `docker compose` commands after install, run `docker context use orbstack`)
-  * [Podman](https://podman.io/docs/installation) (in the commands below, replace `docker` with `podman`)
+1. Open a new terminal in the repository root.
+1. Navigate to `complete-application`:
+   ```shell-session
+   cd complete-application
+   ```
+1. Start the API:
+   ```shell-session
+   go run .
+   ```
 
-## Running FusionAuth
-
-Clone the example repo and change into the project directory:
-
-```shell
-git clone https://github.com/FusionAuth/fusionauth-quickstart-golang-api.git
-cd fusionauth-quickstart-golang-api
-```
-
-Start the containers:
-
-```shell
-docker compose up -d
-```
-
-This will start containers for PostgreSQL, OpenSearch, and FusionAuth with the following settings:
-
-* application id: `e9fdb985-9173-4e01-9d73-ac2d60d1dc8e`
-* teller user: `teller@example.com` / `password`
-* customer user: `customer@example.com` / `password`
-* admin user: `admin@example.com` / `password`
-* FusionAuth base URL: `http://localhost:9011`
-
-Log into the [FusionAuth admin UI](http://localhost:9011/admin) to experiment with more configuration.
-
-## Running the Example Application
-
-```shell
-cd complete-application
-go mod tidy
-go run main.go
-```
-
-The API listens on port `9001`. See the [quickstart documentation](https://fusionauth.io/docs/quickstarts/quickstart-golang-api) for example requests.
+The API listens on port `3000`. Send access tokens in the `Authorization: Bearer <token>` header. The `free@example.com` user can call `GET /read`. The `premium@example.com` user can call `POST /write`.
