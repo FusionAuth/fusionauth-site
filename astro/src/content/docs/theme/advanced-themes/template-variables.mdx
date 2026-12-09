@@ -5,83 +5,89 @@ tags: theme template variables, freemarker variables, template customization, ad
 ---
 import ThemeTemplateVariables from 'src/content/docs/_shared/_theme_template_variables.astro';
 
-Template variables are provided to allow intelligent customization of theme templates. You can use Freemarker to display, hide, or otherwise logically modify what your end users sees based on these values.
+Theme templates receive variables that you can use to customize each page. Use FreeMarker to show, hide, or change content based on the values.
 
-Each template has different variables that are available to it. These variables can be used in the template to help with rendering the HTML. There are also a couple of common variables that are available in all of the pages. The common variables and the page specific variables are all listed below.
+Each template receives its own set of variables. Every template also receives the common variables. The following sections list the common variables, then the variables for each template.
 
-When the variable is FusionAuth specific, such as the tenant or application, the fields of the variable are the same as the JSON object described in the Retrieve section of the corresponding API documentation.
+When a variable is a FusionAuth object, such as a Tenant or an Application, the variable has the same fields as the JSON object in the Retrieve section of the matching API documentation.
 
-By default FusionAuth will provide HTML escaping on all values rendered in HTML, this protects you from script injection attacks. If you find a value that is being incorrectly escaped you may need to utilize the FreeMarker built in for no-escape `?no_esc`.
+FusionAuth HTML-escapes every value that a template renders in HTML. Escaping protects the page from script injection. When a value needs to render without escaping, use the FreeMarker `?no_esc` built-in.
 
 <Aside type="caution">
 Template variables have access to sensitive configuration data including tenant settings, JWT configuration, SMTP credentials, and user information. Avoid logging or exposing sensitive variables in custom themes.
 </Aside>
 
-{/*  don't update these variables directly. */}
-{/*  update site/_date/templates.yaml (further instructions there) */}
-{/*  update the JSON files in site/docs/src/json/themes/ with the new theme template key */}
-{/*  touch this file to regenerate (if in dev mode) */}
-{/*  that's it. the API and the theme form page will be automatically updated. */}
-
+{/* template specific variables come from astro/src/content/json/themes/templates.json; edit them there */}
 
 ## Common Variables
 
 <APIBlock>
   <APIField name="application" type="Application">
-    The application resolved by the provided **client_id** provided on the request. If the request was made without a **client_id** then this variable will be undefined. Ensure you reference it using a null safe strategy if you are using some of the themed pages without a **client_id**.
+    The Application that matches the **`client_id`** on the request. When the request has no **`client_id`**, **`application`** is undefined. When you use themed pages without a **`client_id`**, reference **`application`** with a null-safe check, such as `application??`.
 
-    For a [CIMD client](/docs/authentication/oauth/client-registration#client-id-metadata-documents), this is an application that FusionAuth builds from the client's [CIMD domain](/docs/concepts/types/cimd-domains). Its **id** is the CIMD domain Id, and its **name** is the `client_name` from the client's metadata document.
+    For a [CIMD client](/docs/authentication/oauth/client-registration#client-id-metadata-documents), FusionAuth builds the Application from the client's [CIMD domain](/docs/concepts/types/cimd-domains). The **`application.id`** is the CIMD domain Id, and the **`application.name`** is the `client_name` from the client's metadata document.
 
-    See the [Application API](/docs/apis/applications/) for details on this object.
+    For more information, see the [Application API](/docs/apis/applications/).
   </APIField>
   <APIField name="client_id" type="String">
-    The OAuth v2.0 `client_id` parameter. This is synonymous with FusionAuth's Application Id, except for a CIMD client, where it is the HTTPS URL of the client's metadata document.
+    The OAuth **`client_id`** parameter. The **`client_id`** is the Application Id. For a CIMD client, the **`client_id`** is the HTTPS URL of the client's metadata document.
   </APIField>
   <APIField name="currentUser" type="User" since="1.30.0">
-    When there is an active SSO session, this variable will contain the currently logged in user. When an SSO session does not yet exist, this variable will be `null`. If the user has not checked the `Keep me signed in` option, there is no SSO session and this variable will be `null`.
+    The logged in user. When the user has an active SSO session, **`currentUser`** holds the User. When no SSO session exists, **`currentUser`** is `null`. When the user doesn't select **Keep me signed in**, FusionAuth creates no SSO session, so **`currentUser`** is `null`.
 
-    See the [User API](/docs/apis/users/) for details on this object.
+    For more information, see the [User API](/docs/apis/users/).
   </APIField>
   <APIField name="errorMessages">
-    A list of error messages that were generated during the processing of the request.
+    The error messages that FusionAuth generated while processing the request.
   </APIField>
   <APIField name="fieldMessages">
-    A map of field messages (usually errors) that were generated during the processing of the request. The key into the map is the name of the form field and the value is a list that contains the errors for that form field.
+    A map of field messages, usually errors, that FusionAuth generated while processing the request. Each key is the name of a form field. Each value is a list of the messages for that field.
   </APIField>
   <APIField name="locale" type="Locale">
-    The locale used to localize messages.
+    The locale that FusionAuth uses to localize messages.
 
-    You can find the JavaDoc for this object available here: https://docs.oracle.com/javase/8/docs/api/java/util/Locale.html
+    For more information, see the [Locale JavaDoc](https://docs.oracle.com/javase/8/docs/api/java/util/Locale.html).
   </APIField>
   <APIField name="request" type="HttpServletRequest">
-    The HttpServletRequest object that is part of the Java Servlet specification.
+    The HTTP request, as a Java Servlet `HttpServletRequest` object.
 
-    You can find the JavaDoc for this object available here: https://docs.oracle.com/javaee/6/api/javax/servlet/http/HttpServletRequest.html
+    For more information, see the [HttpServletRequest JavaDoc](https://docs.oracle.com/javaee/6/api/javax/servlet/http/HttpServletRequest.html).
   </APIField>
   <APIField name="tenant" type="Tenant">
-    The tenant that has been resolved for this template. This value has either been specified on the request by providing the `tenantId` request parameter or it has been resolved by other request parameters such as the `client_id`.
+    The Tenant for the request. FusionAuth uses the **`tenantId`** request parameter when present. Otherwise, FusionAuth resolves the Tenant from other request parameters, such as **`client_id`**.
 
-    If you need to customize the look and feel for different tenants but desire to use the same theme to lower maintenance, store values in **tenant.data**.
-    For example, you could set **tenant.data.customElements.buttonText** and **tenant.data.customElements.buttonColor**, then retrieve values off these fields in the theme templates.
+    To customize the look of each Tenant from a single Theme, store values in **`tenant.data`**. For example, set **`tenant.data.customElements.buttonText`** and **`tenant.data.customElements.buttonColor`**, then read those fields in the theme templates.
 
-    See the [Tenant API](/docs/apis/tenants/) for details on this object.
+    For more information, see the [Tenant API](/docs/apis/tenants/).
   </APIField>
   <APIField name="tenantId" type="UUID">
-    The unique Tenant identifier, this is equivalent to `tenant.id`.
+    The Id of the Tenant, the same value as **`tenant.id`**.
   </APIField>
   <APIField name="theme" type="Theme">
-    The theme that has been resolved for this template. This could be resolved based on the tenant or the application.
+    The Theme for the request. FusionAuth resolves the Theme from the Tenant or the Application.
 
-    See the [Themes API](/docs/apis/themes) for details on this object.
+    For more information, see the [Themes API](/docs/apis/themes).
   </APIField>
   <APIField name="themeId" type="UUID">
-    The unique Theme identifier, this is equivalent to `theme.id`.
+    The Id of the Theme, the same value as **`theme.id`**.
+  </APIField>
+  <APIField name="version" type="Version">
+    The FusionAuth version, such as `1.72.0`. The value renders as the version number. The default templates append **`version`** to CSS and JavaScript URLs, so browsers load new files after an update.
+  </APIField>
+  <APIField name="zoneId" type="ZoneId" since="1.41.0">
+    The time zone FusionAuth uses to format dates and times for the user, such as `America/Denver`. To format a date the same way as the default templates, pass **`zoneId`** to `theme.formatZoneDateTime`. FusionAuth uses the first value available from the following sources:
+
+    * The timezone on the user's registration for the current Application.
+    * The timezone on the User.
+    * The timezone that the browser reports to the login page.
+    * The **Report timezone** in the System Configuration.
+
+    When FusionAuth knows no user, **`zoneId`** is the **Report timezone**. FusionAuth sets **`zoneId`** on the account pages, the verification required pages, and most OAuth pages, including the login, registration, logout, and MFA pages. On other pages, such as the forgot password and email verification pages, **`zoneId`** is null. Check for a value with `zoneId??` before you use **`zoneId`**.
   </APIField>
 </APIBlock>
 
 ## Template Specific Variables
 
-In addition to the common variables documented above, each template may have additional variables available to that only make sense in the context of this template. For example, the OAuth Authorize page (the login page) can access the `loginId` template variable, but this variable would make no sense on the email verification template.
+Each template also receives variables that apply only to that template. For example, the OAuth Authorize page (the login page) receives **`loginId`**, but the email verification page doesn't.
 
-{/* This displays all the page specific variables, pulled from the src/content/json/themes/templates.json file */}
 <ThemeTemplateVariables />
