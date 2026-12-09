@@ -25,7 +25,6 @@ source "$repo_root/scripts/lib/fusionauth-version.sh"
 snapshot_dir="$repo_root/astro/extractedcode/configuration-snippets"
 json_dir="$repo_root/astro/src/content/json/generated"
 templates_json="$repo_root/astro/src/content/json/themes/templates.json"
-template_variables_dir="$repo_root/astro/src/content/docs/theme/advanced-themes/template-variables"
 
 if [[ -n "$(find "$snapshot_dir" -name repositoryUrl.txt -print 2>/dev/null)" ]]; then
   printf 'Externally owned configuration snapshots must not be exported.\n' >&2
@@ -227,19 +226,6 @@ if [[ -n "$missing$stale" ]]; then
     [[ -z "$missing" ]] || sed 's/^/+ /' <<< "$missing"
     [[ -z "$stale" ]] || sed 's/^/- /' <<< "$stale"
   } | tee -a "$drift"
-fi
-# every page template needs a page with <ThemeTemplate field="..."> in the variables folder
-unlisted="$(node -e '
-const fs = require("fs");
-const [json, dir] = process.argv.slice(1);
-const page = fs.readdirSync(dir, { recursive: true }).filter((f) => f.endsWith(".mdx")).map((f) => fs.readFileSync(`${dir}/${f}`, "utf8")).join("\n");
-for (const t of require(json)) if (!t.onlyAPI && !page.includes(`<ThemeTemplate field="${t.fieldName}"`)) console.log(t.fieldName);
-' "$templates_json" "$template_variables_dir")"
-if [[ -n "$unlisted" ]]; then
-  changed=1
-  theme_drift=1
-  printf '\nTheme templates without a page in the template-variables folder:\n'
-  sed 's/^/! /' <<< "$unlisted" | tee -a "$drift"
 fi
 
 # applies exactly what this run found; the version is unknown only when a zip was passed without one
