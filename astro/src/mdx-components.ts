@@ -5,6 +5,7 @@ type Components = {
   API: typeof import('src/components/api/API.astro').default;
   AvailableSince: typeof import('src/components/api/AvailableSince.astro').default;
   DeprecatedSince: typeof import('src/components/api/DeprecatedSince.astro').default;
+  FusionAuthVersion: typeof import('src/components/FusionAuthVersion.astro').default;
   RemovedSince: typeof import('src/components/api/RemovedSince.astro').default;
   JSON: typeof import('src/components/JSON.astro').default;
   Breadcrumb: typeof import('src/components/Breadcrumb.astro').default;
