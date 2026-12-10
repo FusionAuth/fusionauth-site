@@ -56,6 +56,8 @@ const docsChangesCollection = defineCollection({
     title: z.string().max(100),
     category: z.enum(docsChangeCategoryIds),
     pr: z.number().int().positive().optional(),
+    // corrections a reader may have built on
+    impact: z.literal('review').optional(),
   }),
 });
 
