@@ -133,3 +133,31 @@ For example, a proxy that performs SSL acceleration serves a public `https` URL,
 ## Building Your Own Integration
 
 <LoginApiIntegration apiRef="/docs/apis/identity-providers/twitter#complete-the-twitter-login" identity_provider_name="Twitter" />
+
+Twitter uses OAuth 1.0a, so your application gets a request token from Twitter before the login starts. Twitter then sends the user back to your application with an `oauth_token` and an `oauth_verifier`. Send both values to FusionAuth in **`data.oauth_token`** and **`data.oauth_verifier`**, with the request token secret in **`data.oauth_token_secret`**. FusionAuth exchanges the request token for a Twitter access token. The following diagram shows the flow:
+
+```mermaid title="Your application gets a Twitter request token, and FusionAuth exchanges the request token for an access token."
+sequenceDiagram
+    participant User as User/Browser
+    participant App as Your Application
+    participant FusionAuth
+    participant Twitter
+
+    User ->> App : Click the Twitter button
+    App ->> Twitter : Request a request token
+    Twitter ->> App : Return oauth_token and oauth_token_secret
+    App ->> User : Redirect to Twitter
+    User ->> Twitter : Log in
+    Twitter ->> User : Redirect to your application with oauth_token and oauth_verifier
+    User ->> App : Follow the redirect
+    App ->> FusionAuth : Call Complete Login with oauth_token, oauth_token_secret, and oauth_verifier
+    FusionAuth ->> Twitter : Exchange the request token for an access token
+    Twitter ->> FusionAuth : Return the access token
+    FusionAuth ->> Twitter : Request the user's profile
+    Twitter ->> FusionAuth : Return the profile
+    FusionAuth ->> FusionAuth : Reconcile, link, and create the user and registration as needed
+    FusionAuth ->> App : Return FusionAuth tokens
+    App ->> User : Create a session
+```
+
+When your application already exchanged the request token for an access token, leave out **`data.oauth_verifier`**. Send the access token in **`data.oauth_token`** and **`data.oauth_token_secret`** instead, and FusionAuth skips the exchange.
