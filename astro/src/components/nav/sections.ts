@@ -8,7 +8,7 @@ export const siteSections = (current: 'Docs' | 'Articles' | 'Blog') =>
 
 // docs sections with a root get their own sidebar; the one without holds every other docs page
 export const DOCS_SECTIONS = [
-  { name: 'Developer Documentation', href: '/docs/', root: undefined },
+  { name: 'Dev Docs', href: '/docs/', root: undefined },
   { name: 'API Reference', href: '/docs/apis/', root: 'apis' },
   { name: 'Clients', href: '/docs/sdks/', root: 'sdks' },
 ];
