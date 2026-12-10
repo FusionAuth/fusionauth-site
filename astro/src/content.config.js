@@ -4,6 +4,7 @@ import { load as yamlLoad } from 'js-yaml';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import { docsChangeCategoryIds } from './tools/docs/docsChangeCategories';
 
 const CACHE_DIR = path.join(process.cwd(), '.content-cache');
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
@@ -43,6 +44,20 @@ async function fetchWithCache(url, cacheFile) {
     throw err;
   }
 }
+
+// one file per change, so parallel PRs don't conflict; the page groups the files by week
+const docsChangesCollection = defineCollection({
+  loader: glob({
+    pattern: ["**/*.mdx", "!**/_*.mdx"],
+    base: "./src/content/docs-changes",
+  }),
+  schema: z.object({
+    date: z.date(),
+    title: z.string().max(100),
+    category: z.enum(docsChangeCategoryIds),
+    pr: z.number().int().positive().optional(),
+  }),
+});
 
 const releasesCollection = defineCollection({
   loader: glob({
@@ -221,6 +236,7 @@ export const collections = {
   'docs': docsCollection,
   'articles': articlesCollection,
   'releases': releasesCollection,
+  'docs-changes': docsChangesCollection,
   'json': jsonCollection,
   'blog': blogCollection,
   'direct-download-versions': directDownloadVersions,

@@ -22,7 +22,7 @@ export const releaseUrl = (version: string) =>
   new URL(`/docs/release-notes#version-${version.replace(/\./g, '-')}`, import.meta.env.SITE).href;
 
 // feeds get read off-site, so make root-relative md links absolute
-const absolutizeLinks = (body: string) =>
+export const absolutizeLinks = (body: string) =>
   body.replace(/\]\((\/[^)\s]*)/g, (_, path) => `](${new URL(path, import.meta.env.SITE).href}`);
 
 export function parseReleaseItems(body: string): ReleaseItem[] {
