@@ -6,20 +6,17 @@
 @import "astro-better-nav-bar/style.css";
 @import "astro-better-glossary/styles.css";
 @import "astro-better-lightbox/styles.css";
+/* base layer, so the code title overrides in @layer base below still win */
+@import "astro-better-code-blocks/style.css" layer(base);
 @plugin "@tailwindcss/typography";
 @source "../../node_modules/astro-better-toc/src/index.js";
+@source "../../node_modules/astro-better-toc/src/process.js";
 @source "../../node_modules/astro-better-toc/src/InlineTOC.astro";
 @source "../../node_modules/astro-better-cards/PageNav.astro";
 @source "../../node_modules/astro-better-cards/ChildCards.astro";
 @source "../../node_modules/astro-better-cards/Card.astro";
 @source "../../node_modules/astro-better-cards/CardGrid.astro";
 
-/* nav-bar package strips the theme summary outline; nav is slate-900 in both themes */
-.nav-theme-details-summary:focus-visible,
-.nav-theme-mobile-btn:focus-visible {
-  outline: 2px solid var(--color-indigo-400);
-  outline-offset: 2px;
-}
 
 /* Restore Manual Dark Mode */
 @custom-variant dark (&:where(.dark, .dark *));
@@ -27,8 +24,6 @@
 @theme {
   /* --- Background Images --- */
   --background-image-hero: url("/img/heroes/dots-code.svg");
-  --background-image-articles: radial-gradient(circle 768px at top right, rgb(199,210,254,0.95) 0%, rgba(255,255,255,0.95) 80%, rgba(255,255,255,1.0) 100%), url("/img/texture/grid.svg");
-  --background-image-articles-dark: radial-gradient(circle 768px at top right, rgba(55,48,163,0.75) 0%, rgba(15,23,42,0.75) 80%, rgba(15,23,42,1.0) 100%), url("/img/texture/grid.svg");
   
   --background-position-pos-hero: right 0 bottom 150px;
 
@@ -46,6 +41,19 @@
   --color-green: var(--color-teal);
   --color-red: var(--color-rose);
   --color-rose: var(--color-pink);
+
+  /* brand blue (sky); plain sRGB, because Tailwind's oklch blues render violet on wide-gamut displays */
+  --color-brand-blue-50: #f0f9ff;
+  --color-brand-blue-100: #e0f2fe;
+  --color-brand-blue-200: #bae6fd;
+  --color-brand-blue-300: #7dd3fc;
+  --color-brand-blue-400: #38bdf8;
+  --color-brand-blue-500: #0ea5e9;
+  --color-brand-blue-600: #0284c7;
+  --color-brand-blue-700: #056ea5;
+  --color-brand-blue-800: #075985;
+  --color-brand-blue-900: #084163;
+  --color-brand-blue-950: #082f49;
 
   /* Custom Orange */
   --color-orange-50: #fff7ed;
@@ -69,6 +77,239 @@
   --max-width-8xl: 90rem;
 }
 
+
+/* --- Semantic color tokens, named by role. Dark values live in .dark. --- */
+:root {
+  /* clickable: blue means a link or control */
+  --color-link: #056ea5;
+  --color-link-hover: #075985;
+  --color-selected-text: #075985;
+  --color-current-text: #0284c7;
+  --color-interactive-bg: #e0f2fe;
+  --color-selected-bg: #bae6fd;
+  --color-hover-bg: rgb(186 230 253 / 0.6);
+  --color-sidebar-hover-bg: var(--color-interactive-bg);
+  --color-sidebar-current-text: var(--color-selected-text);
+  --color-details-border: #bae6fd;
+  --color-details-border-hover: #7dd3fc;
+  --color-sidebar-current-bg: var(--color-selected-bg);
+  --color-interactive-border: #0284c7;
+  --color-nav-text: #334155;
+
+  /* status and category roles (text variants meet 4.5:1 on white) */
+  --color-danger: #dc2626;
+  --color-caution: #cb440f;
+  --color-required: #cb440f;
+  --color-required-text: #9a3412;
+  --color-danger-text: #b91c1c;
+  --color-breaking: rgb(190 18 60);
+  --color-warning: #b45309;
+  --color-icon-muted: #64748b;
+  --color-warning-text: #854d0e;
+  --color-success: #15803d;
+  --color-success-text: #166534;
+  --color-info: #0284c7;
+  --color-info-text: #075985;
+  --color-neutral: #71717a;
+  --color-neutral-text: #3f3f46;
+  --color-security: #1f283b;
+
+  /* plan tiers: brand teal from subtle (starter) to strong (enterprise); licensed stays neutral */
+  --plan-licensed-border: #94a3b8;   --plan-licensed-bg: #f8fafc;   --plan-licensed-badge-bg: #f1f5f9; --plan-licensed-badge-text: #334155;
+  --plan-starter-border: #5eead4;    --plan-starter-bg: #f0fdfa;    --plan-starter-badge-bg: #ccfbf1;  --plan-starter-badge-text: #115e59;
+  --plan-essentials-border: #0dae9e; --plan-essentials-bg: #ccfbf1; --plan-essentials-badge-bg: #99f6e4; --plan-essentials-badge-text: #115e59;
+  --plan-enterprise-border: #107870; --plan-enterprise-bg: #99f6e4; --plan-enterprise-badge-bg: #107870; --plan-enterprise-badge-text: #ffffff;
+  /* link blue is 4.4:1 on the enterprise fill; the darker blue is 6:1 */
+  --plan-enterprise-link: var(--color-link-hover);
+
+  /* page background, and the glow at the top right of the page, behind the page TOC */
+  --page-bg: #ffffff;
+  --color-accent-wash: #bae6fd;
+  --page-wash-height: 520px;
+  --page-wash: radial-gradient(ellipse 38% var(--page-wash-height) at 88% 0, color-mix(in srgb, var(--color-accent-wash) 55%, transparent), transparent);
+  --color-footer-from: #ffffff;
+  --color-footer-via: #ffffff;
+  --color-footer-to: #ffffff;
+  --color-footer-border: rgb(15 23 42 / 0.12);
+  --footer-heading: #0f172a;
+  --footer-text: #475569;
+
+  /* glass nav bar */
+  --color-glass-bg: rgb(255 255 255 / 0.6);
+  --color-glass-border: rgb(15 23 42 / 0.1);
+  --color-glass-shadow: rgb(15 23 42 / 0.1);
+  --color-glass-highlight: rgb(255 255 255 / 0.6);
+  --nav-bg: transparent;
+  --nav-border: transparent;
+  --nav-border-width: 0;
+  /* floating glass bar; the scrim above it hides content that scrolls past the bar's top gap */
+  --nav-header-padding: 0.25rem 0.75rem;
+  --nav-bar-bg: var(--color-glass-bg);
+  --nav-bar-border: 1px solid var(--color-glass-border);
+  --nav-bar-radius: 1rem;
+  --nav-bar-shadow: 0 4px 24px var(--color-glass-shadow), inset 0 1px 0 var(--color-glass-highlight);
+  --nav-bar-backdrop: blur(16px) saturate(1.4);
+  --nav-desktop-padding: 0.625rem 1rem;
+  --nav-scrim: var(--page-bg);
+  --nav-scrim-inset: 0 0 -1rem 0;
+  --nav-scrim-mask: linear-gradient(to bottom, #000 1.25rem, transparent);
+  /* uppercase monospace labels */
+  --nav-label-font: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --nav-label-size: 0.75rem;
+  --nav-label-tracking: 0.04em;
+  --nav-label-transform: uppercase;
+  /* Resources: light blue fill on hover and open */
+  --nav-link-padding: 0.5rem 0.75rem;
+  --nav-link-radius: 0.375rem;
+  --nav-link-hover-text: var(--color-link-hover);
+  --nav-link-hover-bg: var(--color-hover-bg);
+  --nav-link-chevron-offset: 0.3rem;
+  --nav-link-chevron-offset-open: 0.05rem;
+  /* mobile Resources matches the desktop button: no pill border or fill */
+  --nav-mobile-item-text: var(--nav-text);
+  --nav-mobile-item-bg: transparent;
+  --nav-mobile-item-border-width: 0;
+  --nav-mobile-item-padding: 0.5rem 0.625rem;
+  --nav-mobile-item-radius: 0.375rem;
+  --nav-mobile-item-weight: 500;
+  --nav-mobile-item-hover-text: var(--color-link-hover);
+  --nav-mobile-item-hover-bg: var(--color-hover-bg);
+  --nav-mobile-item-open-text: var(--color-link-hover);
+  --nav-mobile-item-open-bg: var(--color-hover-bg);
+  /* outlined Log in, with the shared outlined-button hover */
+  --nav-login-border-width: 1px;
+  --nav-login-border-color: var(--nav-text);
+  --nav-login-radius: 0.375rem;
+  --nav-login-padding: 0.375rem 0.75rem;
+  --nav-login-hover-text: var(--color-link-hover);
+  --nav-login-hover-border-color: var(--color-link-hover);
+  --nav-login-hover-bg: var(--color-hover-bg);
+  --nav-cta-radius: 0.375rem;
+  --nav-cta-weight: 600;
+  --nav-icon-hover-bg: var(--color-interactive-bg);
+  --nav-search-icon: var(--search-icon);
+  --nav-search-icon-hover: var(--search-icon);
+  /* one-color logo; the section title beside it is regular weight */
+  --nav-brand-title-size: 1.125rem;
+  --nav-brand-title-weight: 400;
+  --nav-brand-sep-size: 1.25rem;
+  --nav-focus: var(--color-interactive-border);
+  --nav-text: #0f172a;
+  --nav-logo: #000000;
+  --nav-cta-bg: #056ea5;
+  --nav-cta-text: #ffffff;
+  --nav-cta-hover-bg: #075985;
+  --nav-text-muted: #64748b;
+  --nav-hover: var(--color-link);
+  --nav-dropdown-hover-bg: var(--color-interactive-bg);
+  --nav-dropdown-hover-text: var(--color-selected-text);
+
+  /* wire the package components to the tokens */
+  --rn-focus: var(--color-interactive-border);
+  --release-notes-link-color: var(--color-link);
+  --release-notes-link-hover-color: var(--color-link-hover);
+  --release-notes-link-color-dark: var(--color-link);
+  --release-notes-link-hover-color-dark: var(--color-link-hover);
+  /* step numbers in pale brand blue, not link blue, so they read as accent rather than as something to click */
+  --steps-circle-bg: #e0f2fe;
+  --steps-circle-border: #7dd3fc;
+  --steps-circle-color: #084163;
+  --steps-line-color: #bae6fd;
+  --tabs-hover-color: var(--color-link);
+  --abl-lightbox-focus: var(--color-interactive-border);
+  --abt-table-focus: var(--color-link);
+  --abt-sidebar-text: var(--color-nav-text);
+  --abt-sidebar-hover-bg: var(--color-sidebar-hover-bg);
+  --abt-sidebar-hover-text: var(--color-nav-text);
+  --abt-sidebar-ancestor-text: var(--color-nav-text);
+  --abt-sidebar-ancestor-weight: 700;
+  --abt-sidebar-current-text: var(--color-sidebar-current-text);
+  --abt-sidebar-current-bg: var(--color-sidebar-current-bg);
+  --abt-sidebar-current-weight: 700;
+  --abt-sidebar-current-radius: 0.375rem;
+  --abt-sidebar-chevron: var(--color-icon-muted);
+  --abt-sidebar-chevron-current: var(--color-nav-text);
+  --abt-sidebar-focus: var(--color-interactive-border);
+  --abt-details-border: var(--color-details-border);
+  --abt-details-border-hover: var(--color-details-border-hover);
+  --abt-details-separator: transparent;
+  --abt-details-summary-bg: var(--page-bg);
+  --abt-details-summary-hover-bg: var(--color-hover-bg);
+  --abt-details-summary-color: var(--color-link);
+  --abt-details-summary-hover-color: var(--color-link-hover);
+  --abt-details-chevron: currentColor;
+  --abt-details-title-weight: 400;
+  --abt-details-title-size: 1rem;
+  --abt-details-title-line-height: 1.5rem;
+     --ccb-btn-color: color-mix(in oklab, var(--color-white) 70%, transparent);
+     --ccb-btn-hover-bg: var(--color-brand-blue-800);
+     --ccb-btn-hover-color: var(--color-white);
+   
+}
+
+.dark {
+  --nav-hover: #38bdf8;
+  --color-link: #38bdf8;
+  --color-link-hover: #7dd3fc;
+  --color-selected-text: #7dd3fc;
+  --color-current-text: #7dd3fc;
+  --color-interactive-bg: rgb(14 165 233 / 0.2);
+  --color-selected-bg: rgb(56 189 248 / 0.14);
+  --color-hover-bg: rgb(14 165 233 / 0.14);
+  --color-sidebar-hover-bg: rgb(255 125 39 / 0.08);
+  --color-sidebar-current-text: #fdba74;
+  --color-details-border: rgb(56 189 248 / 0.25);
+  --color-details-border-hover: rgb(56 189 248 / 0.45);
+  --color-sidebar-current-bg: rgb(255 125 39 / 0.16);
+  --color-interactive-border: #38bdf8;
+  --color-nav-text: #cbd5e1;
+
+  --color-danger: #f87171;
+  --color-caution: #fb923c;
+  --color-required: #ff7d27;
+  --color-required-text: #fdba74;
+  --color-danger-text: #fca5a5;
+  --color-breaking: #fb7185;
+  --color-warning: #eab308;
+  --color-warning-text: #fde68a;
+  --color-success: #4ade80;
+  --color-success-text: #86efac;
+  --color-info: #38bdf8;
+  --color-info-text: #bae6fd;
+  --color-neutral: #a1a1aa;
+  --color-neutral-text: #d4d4d8;
+  --color-security: #cbd5e1;
+
+  --plan-licensed-border: #64748b;   --plan-licensed-bg: rgb(51 65 85 / 0.5);    --plan-licensed-badge-bg: #334155; --plan-licensed-badge-text: #e2e8f0;
+  --plan-starter-border: #107870;    --plan-starter-bg: rgb(8 69 66 / 0.45);     --plan-starter-badge-bg: #084542;  --plan-starter-badge-text: #ccfbf1;
+  --plan-essentials-border: #0dae9e; --plan-essentials-bg: rgb(17 94 89 / 0.6);  --plan-essentials-badge-bg: #107870; --plan-essentials-badge-text: #f4f5f7;
+  --plan-enterprise-border: #5eead4; --plan-enterprise-bg: rgb(16 120 112 / 0.6); --plan-enterprise-badge-bg: #0fc9b5; --plan-enterprise-badge-text: #084542;
+  /* link blue is 4.2:1 on the enterprise fill; the lighter blue is 5.4:1 */
+  --plan-enterprise-link: var(--color-link-hover);
+
+  --steps-circle-bg: #084163;
+  --steps-circle-border: #056ea5;
+  --steps-circle-color: #e0f2fe;
+  --steps-line-color: #075985;
+  --page-bg: #0f172a;
+  --color-accent-wash: #075985;
+  --color-footer-from: #0f172a;
+  --color-footer-via: #0c2a4d;
+  --color-footer-to: #172554;
+  --color-footer-border: rgb(255 255 255 / 0.15);
+  --footer-heading: #f1f5f9;
+  --footer-text: #cbd5e1;
+  --color-glass-bg: rgb(11 14 21 / 0.6);
+  --color-glass-border: rgb(255 255 255 / 0.08);
+  --color-glass-shadow: rgb(0 0 0 / 0.35);
+  --color-glass-highlight: transparent;
+  --nav-text: #f1f5f9;
+  --nav-logo: #ffffff;
+  --nav-text-muted: #94a3b8;
+  --nav-dropdown-hover-bg-dark: var(--color-interactive-bg);
+  --nav-dropdown-hover-text-dark: var(--color-selected-text);
+}
+
 @layer components {
   /* --- Sidebar Navigation --- */
   details[open] > summary .chevron-icon {
@@ -79,7 +320,7 @@
     @apply block border-l border-transparent pl-4 text-slate-700 text-sm -ml-px hover:border-slate-900/50 dark:text-slate-400 dark:hover:border-slate-400;
   }
   .nav-link-active {
-    @apply border-indigo-600 font-semibold text-indigo-600 dark:border-indigo-400 dark:text-indigo-400;
+    @apply border-(--color-interactive-border) font-semibold text-(--color-selected-text);
   }
 
   .sidebar-chevron-wrapper {
@@ -107,7 +348,7 @@
   }
 
   .sidebar-state-current {
-    @apply bg-indigo-50 text-indigo-700 font-semibold dark:bg-indigo-900/40 dark:text-indigo-300;
+    @apply bg-brand-blue-50 text-brand-blue-800 font-semibold dark:bg-brand-blue-900/40 dark:text-brand-blue-300;
   }
   
   .sidebar-state-ancestor {
@@ -125,15 +366,13 @@
       order-1 lg:order-2 col-start-1 row-start-1 lg:col-auto lg:row-auto
       /* Base */
       pb-24 prose prose-slate dark:prose-invert max-w-none min-w-0 w-full
-      /* Links */
-      prose-a:no-underline prose-a:border-b dark:prose-a:text-indigo-400 
-      dark:prose-a:border-b-indigo-400 prose-a:border-b-indigo-700 
-      prose-a:text-indigo-700 dark:prose-a:hover:text-orange-200 
-      dark:prose-a:hover:border-b-orange-200 prose-a:hover:text-orange-800 
-      prose-a:hover:border-b-orange-800
+      /* Links: blue and underlined means clickable */
+      prose-a:no-underline prose-a:border-b prose-a:text-(--color-link)
+      prose-a:border-b-(--color-link) prose-a:hover:text-(--color-link-hover)
+      prose-a:hover:border-b-(--color-link-hover)
       /* Code */
-      prose-code:font-normal dark:prose-code:bg-indigo-300/15 
-      prose-code:bg-indigo-500/10 prose-code:rounded-sm prose-code:break-words 
+      prose-code:font-normal dark:prose-code:bg-slate-700/80 
+      prose-code:bg-slate-200/80 prose-code:rounded-sm prose-code:break-words 
       prose-code:px-0.5 prose-code:py-0.5
       /* Headings */
       dark:prose-headings:text-slate-200 prose-headings:scroll-mt-24 
@@ -215,11 +454,11 @@
   .toc-inline {
     @apply mt-6 mb-4 xl:hidden rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden;
     &[hidden] { display: none; }
+    --abt-toc-item-gap: 0px;
+    --abt-toc-padding-top: 0px;
+    --abt-toc-nested-padding-top: 0px;
     a { border-bottom: none; }
-    /* override generated space-y-* (Tailwind v4 uses margin-block-start) and pt-* */
-    ul { padding-top: 0 !important; list-style: none; padding-left: 0; }
-    ul > * { margin-block: 0 !important; }
-    ul ul { margin-left: 0.5rem; padding-top: 0 !important; }
+    ul { list-style: none; padding-left: 0; }
   }
 
   .toc-inline-summary {
@@ -246,7 +485,7 @@
 
   /* Breadcrumb styling */
   .ui-step {
-    @apply font-bold py-0 px-1 border-[0.2px] border-current rounded break-words;
+    @apply font-bold break-words;
   }
 
 
@@ -286,9 +525,8 @@ pre[class*="language-"] {
 .token.comment,
 .token.prolog,
 .token.doctype,
-.token.cdata { color: #8b949e; font-style: italic; }
+.token.cdata { color: #adb7c2; font-style: italic; } /* 4.5:1 on code bg, highlights, and diff overlays */
 .token.punctuation { color: #c9d1d9; }
-.token.namespace { opacity: 0.7; }
 .token.boolean,
 .token.number,
 .token.constant,
@@ -319,100 +557,33 @@ pre[class*="language-"] {
 .token.bold { font-weight: bold; }
 .token.italic { font-style: italic; }
 /* Shell-session prompt: more specific than .token.important to override its orange color */
-.token.shell-symbol.important { color: #8b949e; user-select: none; }
-
-/* Diff line overlay — activated by the 'diff' meta keyword on any language */
-pre[data-has-line-meta] code .line.diff-inserted { background-color: rgba(63, 185, 80, 0.15); }
-pre[data-has-line-meta] code .line.diff-deleted  { background-color: rgba(248, 81, 73, 0.15); }
-
-/* --- Line-level code block features --- */
-
-/* Make code an inline-block sized to its content so .line backgrounds extend
-   across the full scroll width, not just the visible viewport. */
-pre[data-has-line-meta] code { display: inline-block; min-width: 100%; }
-
-/* Every wrapped line is display:block so backgrounds/borders span the full width */
-pre[data-has-line-meta] code .line { display: block; }
-
-/* Highlighted lines: yellow-tinted background + left accent bar.
-   padding-left: 1rem (not calc(1rem - 3px)) keeps text aligned with non-highlighted lines;
-   the 3px box-shadow bar renders inside the padding area so it never overlaps text. */
-pre[data-has-line-meta] code .line-highlighted {
-  background-color: rgba(255, 215, 0, 0.18);
-  box-shadow: inset 3px 0 0 0 rgba(255, 195, 0, 0.9);
-  margin-left: -1rem;
-  padding-left: 1rem;
-  margin-right: -1rem;
-  padding-right: 1rem;
-}
-.dark pre[data-has-line-meta] code .line-highlighted {
-  background-color: rgba(255, 230, 0, 0.08);
-  box-shadow: inset 3px 0 0 0 rgba(255, 210, 0, 0.6);
-}
-
-/* Collapsed lines are hidden until expanded */
-pre[data-has-line-meta] code .line-collapsed { display: none; }
-pre[data-has-line-meta] code .line-collapsed.expanded { display: block; }
-
-/* Toggle button that appears in the flow of the code block */
-pre[data-has-line-meta] code .line-collapse-toggle {
-  display: block;
-  color: #58a6ff;
-  cursor: pointer;
-  user-select: none;
-  font-style: italic;
-  opacity: 0.75;
-  padding: 0.25em 0 0.2em;
-  text-align: center;
-  border-top: 1px dashed rgba(88, 166, 255, 0.4);
-  border-bottom: 1px dashed rgba(88, 166, 255, 0.4);
-}
-pre[data-has-line-meta] code .line-collapse-toggle:hover { opacity: 1; }
-pre[data-has-line-meta] code .line-collapse-toggle::before {
-  content: "▶";
-  display: inline-block;
-  margin-right: 0.4em;
-  transition: transform 0.2s ease;
-}
-/* Faded preview of the first hidden line */
-pre[data-has-line-meta] code .line-collapse-toggle::after {
-  content: attr(data-preview);
-  display: block;
-  text-align: left;
-  font-style: normal;
-  color: #c9d1d9;
-  opacity: 0.45;
-  overflow: hidden;
-  white-space: pre;
-  text-overflow: ellipsis;
-  padding-top: 0.2em;
-  pointer-events: none;
-}
-pre[data-has-line-meta] code .line-collapse-toggle.expanded::before { transform: rotate(90deg); }
-pre[data-has-line-meta] code .line-collapse-toggle.expanded { font-style: normal; border-bottom: none; }
-pre[data-has-line-meta] code .line-collapse-toggle.expanded::after { display: none; }
-/* Bottom demarcation sits on the last expanded line, not the toggle header */
-pre[data-has-line-meta] code .line-collapsed.expanded:not(:has(~ .line-collapsed.expanded)) {
-  border-bottom: 1px dashed rgba(88, 166, 255, 0.4);
-  padding-bottom: 0.25em;
-}
+.token.shell-symbol.important { color: #adb7c2; }
 
 /* --- Fix Typography (Tildes/Backticks) & CSS Overrides --- */
 @layer base {
   html { color-scheme: light; }
   html.dark { color-scheme: dark; }
+  /* default thumbs fade into the light background; inherited by every scroll area */
+  html { scrollbar-color: var(--color-slate-500) transparent; }
+
+  /* the floating nav bar's height, and where sticky content starts below the bar */
+  :root { --nav-height: 3.5rem; --nav-offset: calc(var(--nav-height) + 0.25rem); }
+  @media (min-width: 1024px) {
+    :root { --nav-height: 4.375rem; }
+  }
 
   /* sticky offset + scroll margin for release notes */
+  /* the selector sticks just under the bar */
   html:has(.release-container) {
-    --release-notes-top: 2.75rem; /* 44px = mobile nav (top-11) */
-    --release-notes-scroll-margin: 7rem; /* 112px; sticky header ends at 100px on mobile */
+    --release-notes-top: var(--nav-height);
+    --rn-bg: var(--page-bg);
+    --release-notes-scroll-margin: 8.5rem; /* sticky header ends near 130px on mobile */
     scroll-behavior: smooth;
   }
 
   @media (min-width: 1024px) {
     html:has(.release-container) {
-      --release-notes-top: 3.5625rem; /* 57px = desktop nav (top-[57px]) */
-      --release-notes-scroll-margin: 15rem; /* 240px; sticky header ends at 226px on desktop */
+      --release-notes-scroll-margin: 16.5rem; /* sticky header ends near 255px on desktop */
     }
   }
 
@@ -428,18 +599,15 @@ pre[data-has-line-meta] code .line-collapsed.expanded:not(:has(~ .line-collapsed
     @apply mt-6 mb-0;
   }
   .code-figure .code-title {
-    @apply block w-full m-0 px-2 pt-1 pb-0! rounded-t-md border border-slate-700 bg-indigo-900 not-italic font-mono text-[0.7rem]! tracking-wide text-white!;
+    @apply block w-full m-0 px-2 pt-1 pb-0! rounded-t-md border border-brand-blue-800 bg-brand-blue-900 not-italic font-mono text-[0.7rem]! tracking-wide text-slate-200!;
   }
   .code-figure > .ccb-wrapper > pre[class*="language-"],
   .code-figure > pre[class*="language-"] {
-    @apply mt-0! m-0 rounded-t-none! border border-t-0 border-indigo-900;
+    @apply mt-0! m-0 rounded-t-none! border border-t-0 border-brand-blue-800;
   }
   .dark .code-figure > .ccb-wrapper > pre[class*="language-"],
   .dark .code-figure > pre[class*="language-"] {
-    @apply bg-slate-800 border-slate-700 text-slate-100;
-  }
-  .dark .code-figure .code-title {
-    @apply border-slate-700;
+    @apply bg-slate-800 text-slate-100;
   }
 
   /* Mermaid diagram titles */
@@ -452,24 +620,9 @@ pre[data-has-line-meta] code .line-collapsed.expanded:not(:has(~ .line-collapsed
   }
 }
 
-/* --- Copy-code button --- */
-.ccb-wrapper {
-  position: relative;
-}
-.ccb-btn {
-  @apply absolute top-1.5 right-1.5 opacity-0 transition-opacity duration-200 p-1.5 text-sm leading-none rounded text-white/50;
-}
-.ccb-wrapper:hover .ccb-btn,
-.ccb-wrapper.ccb-active .ccb-btn {
-  opacity: 1;
-}
-.ccb-btn:hover {
-  @apply bg-indigo-700;
-}
-
 /* --- Handle Article Background Logic --- */
-.bg-articles { background-image: var(--background-image-articles); }
-.dark .bg-articles { background-image: var(--background-image-articles-dark); }
+/* the glow sits at the top of the page and scrolls away with it */
+.bg-articles::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: var(--page-wash-height); z-index: -1; pointer-events: none; background-image: var(--page-wash); }
 
 /* --- Mermaid diagram styles --- */
 foreignObject { overflow: visible; }
@@ -484,7 +637,7 @@ foreignObject { overflow: visible; }
   /* stroke on > * is inherited by all descendants, setting the default line/border color */
   > * { stroke: #1e293b !important; }
   line { stroke: #cbd5e1 !important; fill: #cbd5e1 !important; }
-  .cluster > rect { fill: none !important; stroke: #94a3b8 !important; }
+  .cluster > rect { fill: none !important; stroke: #64748b !important; }
   .error-icon { fill: red !important; }
   .error-text { fill: red !important; stroke: red !important; }
 
@@ -504,7 +657,7 @@ foreignObject { overflow: visible; }
   .messageText, .labelText, .labelText > tspan, .noteText, .noteText > tspan { fill: #1e293b !important; stroke: none !important; }
   /* alt/loop conditions sit on the diagram background; else conditions are .sectionTitle */
   .loopText, .loopText > tspan, .sectionTitle { fill: #1e293b !important; stroke: none !important; }
-  .labelBox, .loopLine, .note { fill: #c7d2fe !important; stroke: #818cf8 !important; }
+  .labelBox, .loopLine, .note { fill: #f1f5f9 !important; stroke: #64748b !important; }
   .nodeLabel p { color: #1e293b !important; }
   .edgeLabel p { background-color: #e2e8f0 !important; color: #1e293b !important; }
   /* stroke: none prevents the inherited stroke from outlining label text */
@@ -518,9 +671,9 @@ foreignObject { overflow: visible; }
   .actor { stroke: #1e293b !important; fill: #e2e8f0 !important; }
   text.actor > tspan { fill: #1e293b !important; stroke: none !important; }
   .actor-line { stroke: #1e293b !important; }
-  .actor-man line { fill: #e2e8f0 !important; stroke: #94a3b8 !important; }
-  .actor-man circle { fill: #e2e8f0 !important; stroke: #94a3b8 !important; }
-  .activation0 { fill: #e2e8f0 !important; stroke: #94a3b8 !important; }
+  .actor-man line { fill: #e2e8f0 !important; stroke: #64748b !important; }
+  .actor-man circle { fill: #e2e8f0 !important; stroke: #64748b !important; }
+  .activation0 { fill: #e2e8f0 !important; stroke: #64748b !important; }
 
   /* Flowchart nodes */
   .node :is(rect, circle, ellipse, polygon, path) { stroke: #1e293b !important; fill: #e2e8f0 !important; }
@@ -541,7 +694,7 @@ foreignObject { overflow: visible; }
 .dark [id^="mermaid-"] {
   > * { stroke: #94a3b8 !important; }
   line { stroke: #64748b !important; fill: #64748b !important; }
-  .cluster > rect { fill: none !important; stroke: #475569 !important; }
+  .cluster > rect { fill: none !important; stroke: #94a3b8 !important; }
 
   /* Lines & arrow markers */
   .marker { fill: #e2e8f0 !important; stroke: #e2e8f0 !important; }
@@ -557,7 +710,7 @@ foreignObject { overflow: visible; }
   .messageText, .labelText, .labelText > tspan { fill: #f8fafc !important; stroke: none !important; }
   .loopText, .loopText > tspan, .sectionTitle { fill: #f8fafc !important; stroke: none !important; }
   .noteText, .noteText > tspan { fill: #f1f5f9 !important; stroke: none !important; }
-  .labelBox, .loopLine, .note { fill: #3730a3 !important; stroke: #818cf8 !important; }
+  .labelBox, .loopLine, .note { fill: #334155 !important; stroke: #94a3b8 !important; }
   .nodeLabel p { color: #FFF !important; }
   .edgeLabel p { background-color: #1e293b !important; color: #FFF !important; }
   .node .label text, .node .label tspan,
@@ -583,14 +736,14 @@ foreignObject { overflow: visible; }
     rx: 4px; ry: 4px;
   }
 
-  /* Cluster fills — purple tint for neutral groups, red for error/external groups */
-  .cluster > rect[data-fill-color="#999"] { fill: rgba(139, 92, 246, 0.18) !important; }
+  /* Cluster fills: slate tint for neutral groups, red for error/external groups */
+  .cluster > rect[data-fill-color="#999"] { fill: rgba(148, 163, 184, 0.18) !important; }
   .cluster > rect[data-fill-color="#944"] { fill: rgba(239, 68, 68, 0.2) !important; }
 }
 
 @layer utilities {
   /* --- API Field Documentation --- */
-  .api-field        { @apply border-t border-slate-300 dark:border-slate-800; }
+  .api-field        { @apply border-t border-slate-300 dark:border-slate-800 scroll-mt-24; }
   /* meta list wraps as a single unit, so badges never split partway under the name */
   .api-field-header { @apply flex flex-wrap items-baseline gap-x-3 gap-y-2 mt-6 mb-3; }
   .api-field-title  { @apply min-w-0; }
@@ -608,11 +761,11 @@ foreignObject { overflow: visible; }
   .api-field-meta > :is(.api-required, .api-optional, .api-immutable, .api-deprecated) {
     @apply inline-flex items-center px-1.5 py-0.5 rounded border text-xs leading-4 font-semibold uppercase tracking-wide;
   }
-  .api-required     { @apply text-orange-700 border-orange-600/50 bg-orange-500/5 dark:text-orange-300 dark:border-orange-400/50 dark:bg-orange-400/10; }
-  .api-optional     { @apply text-purple-700 border-purple-600/40 bg-purple-500/5 dark:text-purple-300 dark:border-purple-400/50 dark:bg-purple-400/10; }
+  .api-required     { @apply text-(--color-required-text) border-(--color-required)/60 bg-(--color-required)/10; }
+  .api-optional     { @apply text-(--color-neutral-text) border-slate-400/60 bg-transparent; }
   .api-immutable,
   .api-readonly     { @apply text-slate-700 border-slate-400/60 bg-slate-500/5 dark:text-slate-300 dark:border-slate-500/60 dark:bg-slate-400/10; }
-  .api-deprecated   { @apply text-red-700 border-red-600/50 bg-red-500/5 dark:text-red-300 dark:border-red-400/50 dark:bg-red-400/10; }
+  .api-deprecated   { @apply text-(--color-warning-text) border-(--color-warning) bg-(--color-warning)/10; }
 
   /* inline admonition badges: tight line box so mono version numbers sit centered */
   .admonition-badge      { @apply leading-4; }
@@ -626,45 +779,38 @@ foreignObject { overflow: visible; }
   .aside-icon      { @apply mb-2 pr-2; }
   .aside-content   { @apply prose-p:mt-0 prose-p:mb-5 last:prose-p:mb-0; }
 
-  /* --- Plan requirement callouts (page-level, purple tonal scale by tier) --- */
-  .aside-plan-starter       { @apply border-purple-300 bg-purple-50   dark:bg-purple-950/60; }
-  .aside-plan-essentials   { @apply border-purple-500 bg-purple-100  dark:bg-purple-900/70; }
-  .aside-plan-enterprise { @apply border-purple-700 bg-purple-200  dark:bg-purple-800/70; }
-  .aside-plan-licensed   { @apply border-slate-400  bg-slate-50    dark:bg-slate-700/50;  }
+  /* --- Plan requirement callouts (page-level): fill and border deepen by tier --- */
+  .aside-plan-licensed   { @apply border-(--plan-licensed-border) bg-(--plan-licensed-bg); }
+  .aside-plan-starter    { @apply border-(--plan-starter-border) bg-(--plan-starter-bg); }
+  .aside-plan-essentials { @apply border-(--plan-essentials-border) bg-(--plan-essentials-bg); }
+  .aside-plan-enterprise { @apply border-(--plan-enterprise-border) bg-(--plan-enterprise-bg); }
+  .aside-plan-enterprise a { color: var(--plan-enterprise-link); border-bottom-color: var(--plan-enterprise-link); }
 
   /* plan badges (inline API reference) */
   .plan-api-note             { @apply flex items-baseline gap-2 border-l-2 pl-2 my-2 text-sm; }
-  .plan-api-note-starter        { @apply border-purple-300; }
-  .plan-api-note-essentials    { @apply border-purple-500; }
-  .plan-api-note-enterprise  { @apply border-purple-700; }
-  .plan-api-note-licensed    { @apply border-slate-400; }
-  .plan-badge                { @apply shrink-0 inline-block px-1.5 py-0.5 rounded text-xs font-bold uppercase tracking-wide; }
-  .plan-badge-starter           { @apply bg-purple-100 text-purple-700 dark:bg-purple-900  dark:text-purple-200; }
-  .plan-badge-essentials       { @apply bg-purple-200 text-purple-800 dark:bg-purple-800  dark:text-purple-200; }
-  .plan-badge-enterprise     { @apply bg-purple-300 text-purple-900 dark:bg-purple-700  dark:text-purple-100; }
-  .plan-badge-licensed       { @apply bg-slate-100  text-slate-700  dark:bg-slate-700   dark:text-slate-200;  }
-  /* linked badges (glossary, event types) darken on hover instead of taking link styles */
+  .plan-api-note-licensed    { @apply border-(--plan-licensed-border); }
+  .plan-api-note-starter     { @apply border-(--plan-starter-border); }
+  .plan-api-note-essentials  { @apply border-(--plan-essentials-border); }
+  .plan-api-note-enterprise  { @apply border-(--plan-enterprise-border); }
+  .plan-badge                { @apply shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-bold uppercase tracking-wide; }
+  .plan-badge-licensed       { @apply bg-(--plan-licensed-badge-bg) text-(--plan-licensed-badge-text); }
+  .plan-badge-starter        { @apply bg-(--plan-starter-badge-bg) text-(--plan-starter-badge-text); }
+  .plan-badge-essentials     { @apply bg-(--plan-essentials-badge-bg) text-(--plan-essentials-badge-text); }
+  .plan-badge-enterprise     { @apply bg-(--plan-enterprise-badge-bg) text-(--plan-enterprise-badge-text); }
   a.plan-badge               { @apply transition-[filter] motion-reduce:transition-none hover:brightness-90 dark:hover:brightness-125; }
 
-  /* --- Details / Disclosure (uses astro-better-details) --- */
+  /* --- Details / Disclosure (uses astro-better-details; colors and title size are vars in :root) --- */
+  /* min-h keeps the closed row at 44px, over wcag 2.2's 24px min */
   .abt-details {
-    @apply mb-4 rounded-lg bg-inherit shadow-sm overflow-hidden min-h-[44px];
+    @apply bg-inherit min-h-[44px];
     transition: height 300ms ease-in-out;
     interpolate-size: allow-keywords;
-    --abt-details-border:     color-mix(in srgb, currentColor 10%, transparent);
-    --abt-details-separator:  transparent;
-    --abt-details-summary-bg: color-mix(in srgb, currentColor 6%, transparent);
-    --abt-details-chevron:    currentColor;
   }
   .abt-details[open]      { height: auto; }
   @starting-style {
     .abt-details[open]    { height: 44px; }
   }
-  /* 28px title + 16px pad = 44px row, over wcag 2.2's 24px min */
-  .abt-details-summary    { @apply flex w-full items-center justify-between px-3 py-2 text-left cursor-pointer list-none transition-colors select-none; }
-  .abt-details-summary:hover { --abt-details-summary-bg: color-mix(in srgb, currentColor 10%, transparent); }
-  .abt-details-chevron    { @apply h-5 w-5 opacity-50 transition-transform duration-300; }
-  .abt-details-title      { @apply text-lg font-semibold; }
+  .abt-details-summary    { @apply w-full text-left transition-colors; }
   /* drop prose edge margins so only the padding shows */
   /* no nested prose: a second prose would reset the article's link and code styles */
   .abt-details-body       { @apply px-3 py-2 [&>:first-child]:mt-0 [&>:last-child]:mb-0; }
@@ -674,12 +820,14 @@ foreignObject { overflow: visible; }
 
   /* --- Checklist --- */
   .checklist      { @apply list-none p-0 m-0; }
-  .checklist-item { @apply flex items-start gap-2 py-0.5; }
+  .checklist-item { @apply py-0.5; }
+  /* the label names the checkbox and makes the text clickable */
+  .checklist-label { @apply flex items-start gap-2 cursor-pointer; }
   .checklist-item input[type="checkbox"] {
     @apply shrink-0 w-4 h-4 mt-[3px] cursor-pointer rounded-sm;
-    accent-color: theme('colors.indigo.600');
+    accent-color: theme('colors.brand-blue.700');
   }
-  .dark .checklist-item input[type="checkbox"] { accent-color: theme('colors.indigo.400'); }
+  .dark .checklist-item input[type="checkbox"] { accent-color: theme('colors.brand-blue.400'); }
   .checklist-text { @apply flex-1 min-w-0; }
   .checklist-text > p:only-child { @apply m-0; }
 
@@ -695,9 +843,217 @@ foreignObject { overflow: visible; }
 
 #sidebar-toggle:checked ~ #layout-outer #side-nav { display: block; }
 
+
+/* heading and release note permalinks (#) keep the colors from main: indigo, orange on hover; the doubled class outranks the prose and package rules */
+html a.anchor-link.anchor-link { color: var(--color-indigo-700); }
+html a.anchor-link.anchor-link:hover { color: var(--color-orange-800); }
+html.dark a.anchor-link.anchor-link { color: var(--color-indigo-400); }
+html.dark a.anchor-link.anchor-link:hover { color: var(--color-orange-200); }
+
+/* the download widget's panel is dark in both modes, so its inactive tabs need light text (the light-mode tab gray is 1.9:1 there) */
+.download-widget .tab-bar .tab-input:not(:checked) + .tab-label,
+.download-widget .tab-bar .tab-input:not(:checked) + .tab-label span { color: #cbd5e1 !important; }
+
+/* related cards fade out at the right edge instead of cutting off; end padding lets the last card scroll clear of the fade */
+.related-scroller {
+  padding-right: 4rem;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 4rem), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 4rem), transparent);
+}
+
+/* release note bodies wrap long words, so only wide code scrolls */
+.rni-body { overflow-wrap: anywhere; }
+
 /* --- Glossary terms --- */
-/* the package styles load globally, because release notes reuse the tooltip */
-html.dark .glossary-tooltip-body { @apply ring-1 ring-white/10; }
-:is(.glossary-entry-term, .glossary-entry-definition, .glossary-entry-meta) a { @apply hover:text-orange-800 dark:hover:text-orange-200; }
-/* dl. outranks the package rule, which the component also loads later in the cascade */
-dl.glossary-list { @apply grid-cols-1 sm:grid-cols-2 xl:grid-cols-3; }
+:root {
+  --glossary-accent: var(--color-link);
+  --glossary-entry-link-hover: var(--color-link-hover);
+  --glossary-list-columns: repeat(1, minmax(0, 1fr));
+}
+/* dark tooltips get a faint ring instead of the drop shadow */
+.dark { --glossary-tooltip-shadow: 0 0 0 1px rgb(255 255 255 / 0.1); }
+@media (width >= 40rem) { :root { --glossary-list-columns: repeat(2, minmax(0, 1fr)); } }
+@media (width >= 80rem) { :root { --glossary-list-columns: repeat(3, minmax(0, 1fr)); } }
+
+
+/* --- Cards: hover is a blue border (1px plus a 1px ring so it reads as 2px without shifting layout), no fill; the title stays ink --- */
+a.group:is([class*="hover:border-indigo"], [class*="hover:border-brand-blue"]):hover {
+  border-color: var(--color-interactive-border);
+  box-shadow: inset 0 0 0 1px var(--color-interactive-border);
+}
+a.group:hover :is([class*="group-hover:text-indigo"], [class*="group-hover:text-brand-blue"]) { color: inherit; }
+/* fix67: the package cards (Card.astro) also set a gray fill on hover; keep the resting fill so only the border changes */
+a.group:is([class*="hover:border-indigo"], [class*="hover:border-brand-blue"])[class*="bg-white"]:hover { background-color: #ffffff; }
+.dark a.group:is([class*="hover:border-indigo"], [class*="hover:border-brand-blue"])[class*="bg-white"]:hover { background-color: #0f172a; }
+a.group:focus-visible { outline: 2px solid var(--color-interactive-border); outline-offset: 2px; }
+/* package cards (astro-better-cards): blue border plus 1px inset ring on hover, resting fill, title keeps its color */
+:root {
+  --abc-card-hover-border: var(--color-interactive-border);
+  --abc-card-hover-ring: inset 0 0 0 1px var(--color-interactive-border);
+  --abc-card-hover-bg: #ffffff;
+  --abc-card-hover-text: currentColor;
+}
+/* secondary text on dark cards reaches 4.5:1 */
+.dark {
+  --abc-card-hover-bg: #0f172a;
+  --abc-card-muted: #94a3b8;
+  --abc-card-arrow-hover: #94a3b8;
+}
+
+/* --- Callouts and inline badges take their color from role tokens --- */
+:root {
+  --admonition-note-color: var(--color-info);
+  --admonition-tip-color: var(--color-success);
+  --admonition-version-color: var(--color-success);
+  --admonition-caution-color: var(--color-warning);
+  --admonition-database-color: var(--color-warning);
+  --admonition-theme-color: var(--color-warning);
+  --admonition-deprecated-since-color: var(--color-warning);
+  --admonition-danger-color: var(--color-danger);
+  --admonition-removed-in-color: var(--color-danger);
+  --admonition-available-since-color: var(--color-neutral);
+  --admonition-before-version-color: var(--color-neutral);
+}
+/* darker text in light mode only; dark mode keeps the package's mixed text */
+:root:not(.dark) {
+  --admonition-note-text: var(--color-info-text);
+  --admonition-tip-text: var(--color-success-text);
+  --admonition-version-text: var(--color-success-text);
+  --admonition-caution-text: var(--color-warning-text);
+  --admonition-database-text: var(--color-warning-text);
+  --admonition-theme-text: var(--color-warning-text);
+  --admonition-deprecated-since-text: var(--color-warning-text);
+  --admonition-danger-text: var(--color-danger-text);
+  --admonition-removed-in-text: var(--color-danger-text);
+  --admonition-available-since-text: var(--color-neutral-text);
+  --admonition-before-version-text: var(--color-neutral-text);
+}
+
+/* --- Right "On this page" sidebar: the current item is bold, link blue, with a side accent (AA contrast) --- */
+/* scoped to the aside so the inline mobile TOC keeps the package look */
+[data-toc-aside] {
+  --abt-toc-link-padding: 0.125rem 0.5rem;
+  --abt-toc-accent-width: 3px;
+  --abt-toc-active-accent-color: var(--color-interactive-border);
+  --abt-toc-hover-color: var(--color-link);
+  --abt-toc-active-color: var(--color-selected-text);
+  --abt-toc-active-hover-color: var(--color-selected-text);
+  --abt-toc-active-weight: 700;
+}
+.dark [data-toc-aside] { --abt-toc-hover-color: var(--color-link-hover); }
+/* the sidebar clips overflow, so the bar stays inside the column; the heading lines up with the links */
+[data-toc-aside] > h3 { padding-left: calc(0.5rem + 3px); }
+
+/* without backdrop blur, the glass bar gets a nearly opaque fill */
+@supports not (backdrop-filter: blur(1px)) {
+  :root { --nav-bar-bg: rgb(248 250 252 / 0.96); }
+  .dark { --nav-bar-bg: rgb(11 14 21 / 0.96); }
+}
+
+/* release notes: the scrim stays solid down to the bar's bottom edge, so notes never show through the bar or above the selector */
+/* the selector's solid background sits right under the bar there, so the bar's drop shadow would show as a glow band */
+html:has(.release-container) {
+  --nav-bar-shadow: inset 0 1px 0 var(--color-glass-highlight);
+  --nav-scrim-mask: linear-gradient(to bottom, #000 calc(100% - 1rem), transparent);
+}
+
+/* the scrim's copy of the glow scrolls with the page; without scroll-driven animations the scrim stays plain */
+@supports (animation-timeline: scroll()) {
+  .bg-articles {
+    --nav-scrim: var(--page-wash) 0 0 / 100% var(--page-wash-height) no-repeat var(--page-bg);
+    --nav-scrim-animation: nav-wash-scroll linear both;
+    --nav-scrim-timeline: scroll(root);
+    --nav-scrim-range: 0 var(--page-wash-height);
+  }
+}
+@keyframes nav-wash-scroll {
+  to { background-position: 0 calc(-1 * var(--page-wash-height)); }
+}
+
+/* site markup in the nav slots: the menu icon path and the logo's orange dots follow the nav text color */
+.nav-header .text-white { color: var(--nav-text); }
+.nav-header svg [fill="#F58320"] { fill: currentColor; }
+
+
+
+
+/* fix63: outlined buttons (Edit, MD, Copy, mobile actions) share one hover: darker blue text and a 1px border, and a light blue fill; Log in gets the same through --nav-login-hover-* */
+[data-action-btn]:hover,
+.article-actions-menu > summary:hover {
+  color: var(--color-link-hover);
+  border-color: var(--color-link-hover);
+  background-color: var(--color-hover-bg);
+}
+
+
+/* fix70: icons and glyphs reach 3:1; secondary text on the dark cards reaches 4.5:1 */
+.dark { --color-icon-muted: #94a3b8; }
+
+/* collapsible titles take the summary color; prose colors spans and inline code directly */
+.abt-details-title, .abt-details-title * { color: inherit; }
+.abt-details-title * { font-weight: inherit; }
+.abt-details-title code { font-size: 0.875em; }
+
+/* fix79: diagram roles. Node text is themed by the rules above, so fills must be themed too; inline fills and strokes in MDX can't pass AA in both modes. */
+html [id^="mermaid-"] .node.d-client :is(rect,circle,ellipse,polygon,path) { fill: #bae6fd !important; stroke: #0369a1 !important; }
+html [id^="mermaid-"] .node.d-core :is(rect,circle,ellipse,polygon,path) { fill: #cbd5e1 !important; stroke: #475569 !important; }
+html [id^="mermaid-"] .node.d-external :is(rect,circle,ellipse,polygon,path) { fill: #ffffff !important; stroke: #475569 !important; }
+html [id^="mermaid-"] .node.d-active :is(rect,circle,ellipse,polygon,path) { fill: #bbf7d0 !important; stroke: #15803d !important; }
+html [id^="mermaid-"] .node.d-standby :is(rect,circle,ellipse,polygon,path) { fill: #f0fdf4 !important; stroke: #15803d !important; stroke-dasharray: 5 3; }
+html [id^="mermaid-"] .node.d-failed :is(rect,circle,ellipse,polygon,path) { fill: #fecaca !important; stroke: #b91c1c !important; }
+html [id^="mermaid-"] .node.d-allow :is(rect,circle,ellipse,polygon,path) { stroke: #15803d !important; stroke-width: 4px !important; }
+html [id^="mermaid-"] .node.d-challenge :is(rect,circle,ellipse,polygon,path) { stroke: #b91c1c !important; stroke-width: 4px !important; }
+html [id^="mermaid-"] .node.d-focus :is(rect,circle,ellipse,polygon,path) { stroke: #0369a1 !important; stroke-width: 3px !important; }
+html.dark [id^="mermaid-"] .node.d-client :is(rect,circle,ellipse,polygon,path) { fill: #0c4a6e !important; stroke: #38bdf8 !important; }
+html.dark [id^="mermaid-"] .node.d-core :is(rect,circle,ellipse,polygon,path) { fill: #475569 !important; stroke: #cbd5e1 !important; }
+html.dark [id^="mermaid-"] .node.d-external :is(rect,circle,ellipse,polygon,path) { fill: #1e293b !important; stroke: #cbd5e1 !important; }
+html.dark [id^="mermaid-"] .node.d-active :is(rect,circle,ellipse,polygon,path) { fill: #14532d !important; stroke: #4ade80 !important; }
+html.dark [id^="mermaid-"] .node.d-standby :is(rect,circle,ellipse,polygon,path) { fill: #052e16 !important; stroke: #4ade80 !important; }
+html.dark [id^="mermaid-"] .node.d-failed :is(rect,circle,ellipse,polygon,path) { fill: #7f1d1d !important; stroke: #f87171 !important; }
+html.dark [id^="mermaid-"] .node.d-allow :is(rect,circle,ellipse,polygon,path) { stroke: #4ade80 !important; }
+html.dark [id^="mermaid-"] .node.d-challenge :is(rect,circle,ellipse,polygon,path) { stroke: #f87171 !important; }
+html.dark [id^="mermaid-"] .node.d-focus :is(rect,circle,ellipse,polygon,path) { stroke: #38bdf8 !important; }
+
+/* code nodes: monospace, left-aligned lines; 85% size fits the box the renderer measured with a proportional font, and the 9% shift re-centers the shorter text */
+html [id^="mermaid-"] .node.d-code text {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+  font-size: 0.85em;
+  text-anchor: start !important;
+  transform-box: fill-box;
+  transform: translate(-50%, 9%);
+}
+
+/* fix102: the same roles on subgraph containers (monitoring diagrams) */
+html [id^="mermaid-"] .cluster.d-client rect { fill: #bae6fd !important; stroke: #0369a1 !important; }
+html [id^="mermaid-"] .cluster.d-core rect { fill: #e2e8f0 !important; stroke: #475569 !important; }
+html.dark [id^="mermaid-"] .cluster.d-client rect { fill: #0c4a6e !important; stroke: #38bdf8 !important; }
+html.dark [id^="mermaid-"] .cluster.d-core rect { fill: #334155 !important; stroke: #cbd5e1 !important; }
+
+/* Blue-green deployment: old and new version outlines (update/prod-instance.mdx). The generic cluster stroke would otherwise turn both slate. */
+html [id^="mermaid-"] .cluster.d-old-version > rect { stroke: #0369a1 !important; stroke-width: 2px !important; }
+html [id^="mermaid-"] .cluster.d-new-version > rect { stroke: #15803d !important; stroke-width: 2px !important; }
+html.dark [id^="mermaid-"] .cluster.d-old-version > rect { stroke: #38bdf8 !important; }
+html.dark [id^="mermaid-"] .cluster.d-new-version > rect { stroke: #4ade80 !important; }
+
+/* fix91: semver diagram text (update/index.mdx) takes themed colors; the inline #f57c00 was 2.5:1 and 16px green/red failed in dark mode.
+   Mermaid's classDef rules are scoped by the svg id, so :not(#x) is repeated to out-rank them. */
+html [id^="mermaid-"]:not(#x):not(#y) .node:is(.redText, .redDesc) :is(text, tspan) { fill: #c62828 !important; }
+html [id^="mermaid-"]:not(#x):not(#y) .node:is(.orangeText, .orangeDesc) :is(text, tspan) { fill: #b45309 !important; }
+html [id^="mermaid-"]:not(#x):not(#y) .node:is(.greenText, .greenDesc) :is(text, tspan) { fill: #15803d !important; }
+html.dark [id^="mermaid-"]:not(#x):not(#y) .node:is(.redText, .redDesc) :is(text, tspan) { fill: #f87171 !important; }
+html.dark [id^="mermaid-"]:not(#x):not(#y) .node:is(.orangeText, .orangeDesc) :is(text, tspan) { fill: #fb923c !important; }
+html.dark [id^="mermaid-"]:not(#x):not(#y) .node:is(.greenText, .greenDesc) :is(text, tspan) { fill: #4ade80 !important; }
+
+pre[tabindex]:focus-visible, table[tabindex]:focus-visible { outline: 2px solid var(--color-link); outline-offset: 2px; }
+/* keyboard focus on the (visually hidden) mobile menu checkbox shows on its hamburger label */
+body:has(#sidebar-toggle:focus-visible) label[for="sidebar-toggle"][slot="sidebar-toggle"],
+body:has(#sidebar-toggle:focus-visible) label[for="sidebar-toggle"] { outline: 2px solid var(--color-link); outline-offset: 2px; }
+
+
+/* fix120: skip link shows only on keyboard focus */
+.skip-link { position: absolute; left: -9999px; top: 0.5rem; z-index: 100; padding: 0.5rem 1rem; border-radius: 0.375rem; font-weight: 600; background: #ffffff; color: #0f172a; border: 2px solid var(--color-link); }
+.skip-link:focus { left: 0.5rem; }
+#main-content { scroll-margin-top: 5rem; }
+#main-content:focus { outline: none; }
+/* Keep keyboard focus clear of the sticky header (WCAG 2.4.11). Anchor jumps keep their own heading offsets. */
+:focus-visible { scroll-margin-top: 4.5rem; }

@@ -1,0 +1,444 @@
+---
+title: Command Reference
+htmlTitle: FusionAuth CLI Command Reference
+description: Reference documentation for every FusionAuth CLI command, argument, option, and environment variable.
+tags: fusionauth cli, cli, reference, commands, options, environment variables
+---
+
+The following sections list every command in FusionAuth CLI `1.11.0`. For the tasks the commands support, see the [CLI guides](/docs/cli/).
+
+## Global Settings
+
+### Connection Options
+
+Every command that calls FusionAuth accepts the following options:
+
+| Option | Environment variable | Default | Description |
+|---|---|---|---|
+| `-k`, `--key <key>` | `FUSIONAUTH_API_KEY` | None | The API Key. Required. |
+| `-h`, `--host <url>` | `FUSIONAUTH_HOST` | `http://localhost:9011` | The URL of the FusionAuth instance. |
+
+An option on the command line takes precedence over the environment variable. The CLI loads environment variables from a `.env` file in the current directory, and a variable already set in the shell takes precedence over `.env`.
+
+### Environment Variables
+
+| Variable | Description |
+|---|---|
+| `FUSIONAUTH_API_KEY` | The default for **`--key`**. |
+| `FUSIONAUTH_HOST` | The default for **`--host`**. |
+| `FUSIONAUTH_TELEMETRY` | Set to `false` to stop sending usage events. |
+
+### Help
+
+Run `npx fusionauth --help` to list the commands, and `npx fusionauth <command> --help` to list the options of one command. `-h` sets the host, so use `--help`.
+
+### Output and Exit Codes
+
+The CLI prints a banner to standard error before every command. Commands with **`--json`** print only JSON to standard output.
+
+Most commands exit with code `0` on success and `1` on failure. The `check:*` commands also exit with `1` when a required check fails. The following commands print an error and still exit with `0`, so check the output in scripts:
+
+* `email:upload` and `message:upload` report a failed template and continue with the next template.
+* `kickstart:start`, `kickstart:stop`, and `kickstart:kill` print an error when you run the commands outside the instance directory.
+
+### Confirmation
+
+A command that changes data beyond its target object asks for confirmation. When standard input or standard output isn't a terminal, the command exits with code `1` instead of asking. Pass **`--yes`** to confirm without a prompt.
+
+## Applications
+
+The `application:*` commands are in beta.
+
+### `application:create`
+
+Creates an Application from a profile or from JSON.
+
+```plaintext
+npx fusionauth application:create --profile <profile> --name <name> --redirect-uri <url...> [options]
+npx fusionauth application:create --data <json|@file> [options]
+```
+
+| Option | Description |
+|---|---|
+| `--profile <profile>` | `spa`, `native`, or `webapp`. Sets recommended OAuth values for the type of application. Can't be combined with **`--data`**. For the values, see [Create an Application](/docs/cli/configuration#create-an-application). |
+| `--data <data>` | The Application object as inline JSON, or `@` followed by a path to a JSON file. Can't be combined with **`--profile`**. |
+| `--name <name>` | The Application name. Required with **`--profile`**. Overrides the name in **`--data`**. |
+| `--redirect-uri <url...>` | One or more authorized redirect URLs. Required with **`--profile`**. |
+| `--logout-url <url>` | The URL to send users to after logout. |
+| `--authorized-origin-url <url...>` | One or more authorized origin URLs. With `--profile spa`, the command also adds the URLs to the system CORS allowed origins. |
+| `--application-id <uuid>` | The Application Id. FusionAuth generates an Id when you leave out the option. |
+| `--tenant-id <uuid>` | The Tenant for the Application. Required when the instance has more than one Tenant. |
+| `--yes` | Confirms the CORS change from `--profile spa` without a prompt. |
+
+The command prints the Application name, the Application Id (also the client Id), and the client secret.
+
+### `application:get`
+
+Prints an Application, or writes the Application to a file.
+
+```plaintext
+npx fusionauth application:get <id> [options]
+```
+
+| Option | Description |
+|---|---|
+| `-o`, `--output <path>` | Writes the response to the file instead of printing the response. The file holds the Application inside **`application`**. |
+
+### `application:update`
+
+Updates an Application with the PATCH method. Fields you leave out keep their current values. The command prints the request body that the command sent.
+
+```plaintext
+npx fusionauth application:update <id> --data <json|@file>
+npx fusionauth application:update <id> --prop <path=value> [--prop <path=value>...]
+```
+
+| Option | Description |
+|---|---|
+| `--data <data>` | The request body as inline JSON, or `@` followed by a path to a JSON file, with the Application inside **`application`**. |
+| `-p`, `--prop <path=value>` | One field to change, as a dot-separated path, `=`, and the value. When the value is valid JSON, the command sends the JSON value. Repeat the option to change several fields. Ignored when you pass **`--data`**. |
+
+## Apply
+
+### `apply`
+
+Sends the requests in a Kickstart file to a running instance. For the supported file syntax, see [Kickstart File Support](/docs/cli/configuration#kickstart-file-support).
+
+```plaintext
+npx fusionauth apply --file <path> [options]
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `-f`, `--file <path>` | None | The Kickstart file. Required. |
+| `-e`, `--continue-on-error` | Off | Sends the remaining requests after a request fails. |
+| `-q`, `--quiet` | Off | Hides the progress output and the summary. |
+| `-v`, `--verbose` | Off | Prints the resolved variables and every request and response body. |
+| `--log-file <path>` | None | Writes the result of each request and the run totals to a JSON file. |
+
+A rejected request stops the run and makes the command exit with a non-zero code. With **`--continue-on-error`**, the command sends every request, and a duplicate error counts as a warning instead of a failure.
+
+## Checks
+
+### `check:common-config`
+
+Checks the settings from [First-Time Setup](/docs/get-started/first-time-setup). The check creates and deletes a temporary user with the `admin` role. For the list of checks, see [Check Common Configuration](/docs/cli/audit#check-common-configuration).
+
+```plaintext
+npx fusionauth check:common-config [options]
+```
+
+| Option | Description |
+|---|---|
+| `--skip-license-check` | Skips the license check, for the Community plan. |
+
+### `check:oauth-2-1`
+
+Checks Applications with the Authorization Code and Refresh Token grants against the OAuth 2.1 draft. For the list of checks, see [Check OAuth 2.1 Compliance](/docs/cli/audit#check-oauth-21-compliance).
+
+```plaintext
+npx fusionauth check:oauth-2-1 [options]
+```
+
+| Option | Description |
+|---|---|
+| `--application-id <id>` | Checks one Application. |
+| `--tenant-id <id>` | Checks the Applications in one Tenant. |
+| `--strict` | Fails when an Application has the Implicit or Password grant enabled. |
+| `--verbose` | Prints the result for each Application. |
+| `--json` | Prints the report as JSON. |
+
+### `check:signing-keys`
+
+Checks every key in Key Master against NSA CNSA 1.0 and CNSA 2.0. For the rules, see [Check Signing Keys](/docs/cli/audit#check-signing-keys).
+
+```plaintext
+npx fusionauth check:signing-keys [options]
+```
+
+| Option | Description |
+|---|---|
+| `--suite <suite>` | `1.0` or `2.0`. Checks one suite. Without the option, the command checks both. |
+| `--strict` | Fails on every non-compliant CNSA 1.0 key, including unused keys. |
+| `--quiet` | Prints only the keys that need action, and the summary. Has no effect with **`--json`**. |
+| `--json` | Prints the report as JSON. |
+
+## Email Templates
+
+The `email:*` commands store each template in a directory named by the template Id. For the directory layout, see [Email Templates](/docs/cli/customizations#email-templates).
+
+### `email:create`
+
+Creates the files for a new template on disk, in a directory with a new UUID. The command doesn't call FusionAuth.
+
+```plaintext
+npx fusionauth email:create [options]
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `-o`, `--output <dir>` | `./emails/` | The directory for the new template. |
+| `-l`, `--locales <locales...>` | None | Locales to create subdirectories for, such as `de fr`. |
+
+### `email:download`
+
+Downloads one template, or every template.
+
+```plaintext
+npx fusionauth email:download [emailTemplateId] [options]
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `-o`, `--output <dir>` | `./emails/` | The directory to write to. |
+| `-c`, `--clean` | Off | Empties the template directory, or the whole output directory, before the download. |
+
+### `email:duplicate`
+
+Copies a template directory on disk to a directory with a new UUID. The command doesn't call FusionAuth.
+
+```plaintext
+npx fusionauth email:duplicate <emailTemplateId> [options]
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `-o`, `--output <dir>` | `./emails/` | The directory that holds the template. |
+
+### `email:html-to-text`
+
+Converts `body.html` to `body.txt` wherever `body.txt` is empty, in every template and locale on disk. The command doesn't call FusionAuth.
+
+```plaintext
+npx fusionauth email:html-to-text [options]
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `-o`, `--output <dir>` | `./emails/` | The directory that holds the templates. |
+
+The command accepts a template Id, but in CLI `1.11.0` the command converts nothing when you pass an Id. Leave out the Id.
+
+### `email:upload`
+
+Uploads one template, or every template directory named with a UUID.
+
+```plaintext
+npx fusionauth email:upload [emailTemplateId] [options]
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `-i`, `--input <dir>` | `./emails/` | The directory to read from. |
+| `-o`, `--overwrite` | Off | Replaces each existing template instead of updating the template, which deletes locales that aren't on disk. |
+| `--no-create` | Off | Skips templates that don't exist on the server, instead of creating the templates. |
+
+### `email:watch`
+
+Watches the email template directory and uploads each changed file.
+
+```plaintext
+npx fusionauth email:watch [options]
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `-i`, `--input <dir>` | `./emails/` | The directory to watch. |
+
+In CLI `1.11.0`, `email:watch` doesn't detect changes to any file. Run `email:upload` instead.
+
+## Import
+
+### `import:generate`
+
+Writes files of fake users for the [Import Users API](/docs/apis/users/import). The command doesn't call FusionAuth.
+
+```plaintext
+npx fusionauth import:generate [options]
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `-n`, `--number-of-files <n>` | `10` | The number of files. |
+| `-c`, `--count-per-file <n>` | `1000` | The number of users in each file. |
+| `-a`, `--application-id <id>` | A fixed placeholder Id | The Application to register each user to. |
+| `-g`, `--group-id <id>` | A fixed placeholder Id | The Group to add each user to. |
+| `-d`, `--tmp-dir <dir>` | `tmp` | The directory to write to. |
+| `-f`, `--file-prefix <prefix>` | `output` | The start of each file name. The command adds the file number. |
+
+The camelCase spellings of the options, such as `--numberOfFiles`, still work and print a deprecation warning.
+
+## Kickstart
+
+The `kickstart:*` commands are in beta, and need Docker. Run `kickstart:start`, `kickstart:stop`, and `kickstart:kill` from the directory that `kickstart:install` created.
+
+### `kickstart:install`
+
+Creates a directory with a Docker Compose file, a `.env` file, and a Kickstart file for a local instance.
+
+```plaintext
+npx fusionauth kickstart:install [dir] [options]
+```
+
+| Argument or option | Default | Description |
+|---|---|---|
+| `dir` | `fusionauth` | The directory to create. Must be empty or not exist. |
+| `--admin-email <email>` | Prompt | The admin user's email address. |
+| `--admin-password-env <name>` | Prompt | The name of an environment variable that holds the admin password. The password needs at least 8 characters. |
+| `--application-name <name>` | Prompt | The name of the Application to create. |
+| `--barebones` | Off | Skips the Application. |
+
+### `kickstart:start`
+
+Runs `docker compose up -d` and prints the Admin UI URL.
+
+```plaintext
+npx fusionauth kickstart:start
+```
+
+### `kickstart:stop`
+
+Runs `docker compose stop`. The data stays in place.
+
+```plaintext
+npx fusionauth kickstart:stop
+```
+
+### `kickstart:kill`
+
+Runs `docker compose down -v`, which deletes the containers and the database.
+
+```plaintext
+npx fusionauth kickstart:kill [options]
+```
+
+| Option | Description |
+|---|---|
+| `--yes` | Confirms without a prompt. |
+
+## Lambdas
+
+### `lambda:delete`
+
+Deletes a lambda. The command doesn't ask for confirmation.
+
+```plaintext
+npx fusionauth lambda:delete <lambdaId>
+```
+
+### `lambda:retrieve`
+
+Downloads a lambda to `<lambdaId>.json`.
+
+```plaintext
+npx fusionauth lambda:retrieve <lambdaId> [options]
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `-o`, `--output <dir>` | `./lambdas/` | The directory to write to. |
+
+### `lambda:update`
+
+Replaces a lambda with the contents of `<lambdaId>.json`.
+
+```plaintext
+npx fusionauth lambda:update <lambdaId> [options]
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `-i`, `--input <dir>` | `./lambdas/` | The directory to read from. |
+
+## Message Templates
+
+### `message:download`
+
+Downloads one message template, or every message template. For the directory layout, see [Message Templates](/docs/cli/customizations#message-templates).
+
+```plaintext
+npx fusionauth message:download [messageTemplateId] [options]
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `-o`, `--output <dir>` | `./messages/` | The directory to write to. |
+| `-c`, `--clean` | Off | Empties the template directory, or the whole output directory, before the download. |
+
+### `message:upload`
+
+Uploads one message template, or every template directory named with a UUID.
+
+```plaintext
+npx fusionauth message:upload [messageTemplateId] [options]
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `-i`, `--input <dir>` | `./messages/` | The directory to read from. |
+| `-o`, `--overwrite` | Off | Replaces each existing template instead of updating the template, which deletes locales that aren't on disk. |
+| `--no-create` | Off | Skips templates that don't exist on the server, instead of creating the templates. |
+
+## Telemetry
+
+### `telemetry:disable`
+
+Stops sending usage events from this installed copy of the CLI.
+
+```plaintext
+npx fusionauth telemetry:disable
+```
+
+### `telemetry:enable`
+
+Starts sending usage events from this installed copy of the CLI again.
+
+```plaintext
+npx fusionauth telemetry:enable
+```
+
+## Themes
+
+The `theme:*` commands accept the following option:
+
+| Option | Default | Description |
+|---|---|---|
+| `-t`, `--types <types...>` | `templates messages stylesheet` | The parts of the theme to work with. |
+
+For the directory layout, see [Themes](/docs/cli/customizations#themes).
+
+### `theme:download`
+
+Downloads a theme.
+
+```plaintext
+npx fusionauth theme:download <themeId> [options]
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `-o`, `--output <dir>` | `./tpl/` | The directory to write to. |
+
+### `theme:upload`
+
+Updates a theme with the files on disk. Skips `.ftl` files for templates that the theme doesn't already have.
+
+```plaintext
+npx fusionauth theme:upload <themeId> [options]
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `-i`, `--input <dir>` | `./tpl/` | The directory to read from. |
+
+### `theme:watch`
+
+Watches the theme directory and uploads each changed file. In CLI `1.11.0`, the command only detects changes to `stylesheet.css` and `defaultMessages.txt`.
+
+```plaintext
+npx fusionauth theme:watch <themeId> [options]
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `-i`, `--input <dir>` | `./tpl/` | The directory to watch. |

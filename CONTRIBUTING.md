@@ -52,6 +52,7 @@ The sidebar is organized by task. Put each page in the section a reader would op
 * Security covers protecting accounts, tokens, and clients.
 * Deploy, Update, and Cloud cover running FusionAuth.
 * Migrate covers moving users and data into, between, or out of FusionAuth.
+* CLI covers running, syncing, configuring, and auditing instances from a terminal.
 * Client Libraries and SDKs, APIs, and Developer Tools hold reference material.
 
 Give every page one home. When a page serves two sections, link to the page from the other section. To reuse a block of content on several pages, put the block in a [shared partial](#shared-content).
@@ -263,6 +264,20 @@ import ReleaseNotification from 'src/content/docs/_shared/_release-notification.
 * Version pins in the Docker Compose files and the production Docker examples follow `fusionauth-version`. Don't edit the pins by hand. See "Update the docs for a new FusionAuth release" in the [README](README.md).
 * When an API returns the same object singly and in arrays, reuse the `-base` partial pattern from the tenant and application APIs.
 * When a field is only required while another feature is enabled, mark the field optional and explain in the description: ``This field is required when **`theOtherField.enabled`** is set to true.``
+
+#### Request and Response Examples
+
+When a reader clicks Try it on an operation, the request panel offers the JSON examples for that operation. Readers can insert a request example into the request body, and view a response example before sending a request. The panel only lists examples that set **`example`** on the [JSON component](astro/src/components/JSON.astro). Each operation gets the tagged examples after the operation, up to the next operation that follows an example. Adjacent operations, such as create with and without an Id, share the examples after them:
+
+```jsx
+<JSON title="Example Request JSON" src="users/create-request.json" example="request" />
+<JSON title="Example Response JSON" src="users/create-response.json" example="response" />
+```
+
+* When a JSON example shows a complete request body, set **`example`** to `request`. When the example shows a complete response body, set **`example`** to `response`.
+* Leave out **`example`** for partial JSON, such as a single field value or an Elasticsearch query string.
+* Give every tagged example a `title`. The panel lists examples by title, and the build fails when a tagged example has no title.
+* Write API examples with the JSON component, not a fenced code block. A fenced block can't set **`example`**.
 
 ### Code Examples
 

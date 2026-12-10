@@ -1,0 +1,191 @@
+---
+title: Sync Customizations
+htmlTitle: Sync Themes, Templates, and Lambdas With the CLI
+description: Learn how to keep FusionAuth themes, email templates, message templates, and lambdas in version control with the CLI.
+tags: fusionauth cli, cli, themes, advanced themes, email templates, message templates, lambdas, version control, localization
+---
+
+The CLI copies themes, email templates, message templates, and lambdas between a FusionAuth instance and files on disk. Each object type follows the same loop:
+
+```mermaid title="Download objects once, then edit the files and upload the changes."
+flowchart LR
+    Download[Download from FusionAuth] --> Edit[Edit the files]
+    Edit --> Upload[Upload to FusionAuth]
+    Upload --> Edit
+    Edit --> Commit[Commit the files]
+```
+
+Keep the downloaded directories in version control. Upload the files to promote a change from one instance to another, such as from development to production. For other ways to promote configuration, see [Manage Environments](/docs/deploy/manage-environments).
+
+The commands in this guide read `FUSIONAUTH_HOST` and `FUSIONAUTH_API_KEY`. For setup, see [Connect to an Instance](/docs/cli/#connect-to-an-instance).
+
+## Themes
+
+The `theme:*` commands work with advanced themes. To edit a simple theme, use the Admin UI. For more information, see [Simple Theme Editor](/docs/theme/simple-theme-editor).
+
+<Steps>
+1. Find the theme Id in the Admin UI under <Breadcrumb>Customizations -> Themes</Breadcrumb>.
+
+1. Download the theme. Replace `<theme-id>` with the theme Id:
+
+   <ExtractedCode src="example-cli/commands/customizations/theme-download.sh" lang="shell-session" />
+
+   The command writes the theme to `tpl/`:
+
+   * `stylesheet.css` holds the CSS.
+   * `defaultMessages.txt` holds the default messages.
+   * `localizedMessages.<locale>.txt` holds the messages for each locale, such as `localizedMessages.de.txt`.
+   * `<template>.ftl` holds each FreeMarker template, such as `oauth2Authorize.ftl`.
+
+1. Edit the files.
+
+1. Upload the theme:
+
+   <ExtractedCode src="example-cli/commands/customizations/theme-upload.sh" lang="shell-session" />
+</Steps>
+
+To work with part of a theme, pass `--types` with one or more of `templates`, `messages`, and `stylesheet`:
+
+<ExtractedCode src="example-cli/commands/customizations/theme-download-types.sh" lang="shell-session" />
+
+The upload updates the files on disk and leaves everything else in the theme unchanged.
+
+<Aside type="caution" title="New templates don't upload">
+`theme:upload` only uploads a `.ftl` file when the theme on the server already has a template with the same name. The command skips other `.ftl` files without a message. A template that FusionAuth adds in a new version uploads after you update FusionAuth.
+</Aside>
+
+You can't upload to the default FusionAuth theme. Create a copy in the Admin UI first, and download the copy.
+
+### Upload Changes as You Save
+
+During development, `theme:watch` uploads each changed file as you save the file:
+
+<ExtractedCode src="example-cli/commands/customizations/theme-watch.sh" lang="shell-session" />
+
+Stop the command with <kbd>Ctrl</kbd>+<kbd>C</kbd>.
+
+<Aside type="caution" title="`theme:watch` only uploads the stylesheet and default messages">
+In CLI `1.11.0`, `theme:watch` uploads changes to `stylesheet.css` and `defaultMessages.txt` only. The command doesn't detect changes to `.ftl` templates or to `localizedMessages.<locale>.txt` files. Run `theme:upload` after you change those files.
+</Aside>
+
+To build the stylesheet with Tailwind CSS, see [Tailwind CSS](/docs/theme/advanced-themes/tailwind). To build themes with React, see [React](/docs/theme/advanced-themes/react).
+
+## Email Templates
+
+<Steps>
+1. Download every email template:
+
+   <ExtractedCode src="example-cli/commands/customizations/email-download.sh" lang="shell-session" />
+
+   The command writes one directory per template to `emails/`, named by the template Id:
+
+   ```plaintext
+   emails/
+     <email-template-id>/
+       name.txt
+       from_email.txt
+       from_name.txt
+       subject.txt
+       body.html
+       body.txt
+       de/
+         from_name.txt
+         subject.txt
+         body.html
+         body.txt
+   ```
+
+   The files at the top of the template directory hold the default values. Each locale subdirectory, such as `de/`, holds the localized values.
+
+1. Edit the files. To add a locale, create a subdirectory named for the locale and add the files to translate.
+
+1. Upload every template:
+
+   <ExtractedCode src="example-cli/commands/customizations/email-upload.sh" lang="shell-session" />
+</Steps>
+
+To download or upload one template, pass the template Id. The `--clean` option empties the template's directory before the download, so files you deleted on the server don't stay on disk:
+
+<ExtractedCode src="example-cli/commands/customizations/email-download-one.sh" lang="shell-session" />
+
+### Upload Rules
+
+The upload decides what to do with each template directory based on the server:
+
+| On the server | Default | With `--overwrite` | With `--no-create` |
+|---|---|---|---|
+| The template doesn't exist | Creates the template | Creates the template | Skips the template |
+| The template exists | Updates the values on disk, and keeps values and locales that are only on the server | Replaces the template, and deletes locales that aren't on disk | Same as the default |
+
+The upload skips empty files. To clear a value, such as a localized subject, upload with `--overwrite`.
+
+<ExtractedCode src="example-cli/commands/customizations/email-upload-overwrite.sh" lang="shell-session" />
+
+### Create a Template
+
+To start a new template, create the files locally, then upload. The following command creates a directory with a new UUID in `emails/`, with empty files and a subdirectory for each locale you pass:
+
+<ExtractedCode src="example-cli/commands/customizations/email-create.sh" lang="shell-session" />
+
+Fill in at least `name.txt`, `from_name.txt`, `subject.txt`, and `body.html`, then run `email:upload`. FusionAuth creates the template with the directory's UUID as the Id.
+
+To copy an existing template, run `email:duplicate`. The command copies the template's directory to a directory with a new UUID. Change `name.txt` in the copy before you upload, so the two templates have different names.
+
+<ExtractedCode src="example-cli/commands/customizations/email-duplicate.sh" lang="shell-session" />
+
+### Generate Text Bodies
+
+Email clients that don't render HTML show the text body. The following command converts `body.html` to `body.txt` for every template and locale where `body.txt` is empty:
+
+<ExtractedCode src="example-cli/commands/customizations/email-html-to-text.sh" lang="shell-session" />
+
+The command changes files on disk only. Run `email:upload` afterward.
+
+For the variables you can use in a template, see [Email Templates](/docs/email/email-templates).
+
+## Message Templates
+
+Message templates hold the text of SMS messages. The commands follow the same download, edit, and upload loop as email templates, with the same `--clean`, `--overwrite`, and `--no-create` options.
+
+<ExtractedCode src="example-cli/commands/customizations/message-download.sh" lang="shell-session" />
+
+The command writes one directory per template to `messages/`:
+
+```plaintext
+messages/
+  <message-template-id>/
+    name.txt
+    type.txt
+    template.txt
+    data.json
+    de/
+      template.txt
+```
+
+`template.txt` holds the default message, and each locale subdirectory holds a localized `template.txt`. `data.json` only appears when the template has custom data.
+
+<ExtractedCode src="example-cli/commands/customizations/message-upload.sh" lang="shell-session" />
+
+The CLI has no watch command for message templates. For more information about message templates, see [Messengers](/docs/messengers/).
+
+## Lambdas
+
+The `lambda:*` commands download, update, and delete one lambda at a time. To create a lambda or assign a lambda to an Application, use the Admin UI, the [Lambda API](/docs/apis/lambdas/), or Kickstart.
+
+To download a lambda, pass the lambda Id:
+
+<ExtractedCode src="example-cli/commands/customizations/lambda-retrieve.sh" lang="shell-session" />
+
+The command writes the lambda to `lambdas/<lambda-id>.json`. The **`body`** field holds the lambda code as a JSON string.
+
+After you edit the file, upload the lambda:
+
+<ExtractedCode src="example-cli/commands/customizations/lambda-update.sh" lang="shell-session" />
+
+The update replaces the whole lambda with the file contents.
+
+To delete a lambda, run the following command. The command doesn't ask for confirmation:
+
+<ExtractedCode src="example-cli/commands/customizations/lambda-delete.sh" lang="shell-session" />
+
+To unit test lambda code before you upload the code, see [Test Lambdas](/docs/lambdas/testing).

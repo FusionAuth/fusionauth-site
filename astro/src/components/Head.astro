@@ -17,6 +17,9 @@ interface Props {
   canonicalUrl?: string;
   isIndexPage?: boolean;
   applyTheme?: boolean;
+  // false for pages with no markdown version, such as the API explorer
+  markdownSource?: boolean;
+  noindex?: boolean;
 }
 
 const {
@@ -32,6 +35,8 @@ const {
   canonicalUrl,
   applyTheme = true,
   isIndexPage = false,
+  markdownSource = true,
+  noindex = false,
 } = Astro.props;
 
 // the card shows the page title without the site suffix
@@ -71,8 +76,8 @@ const slug = Astro.params.slug;
     html.dark body { background: #0f172a; color: #e2e8f0; }
     /* hide sr-only content from humans before CSS loads */
     .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border-width: 0; }
-    /* nav bar: same values as astro-better-nav-bar/style.css */
-    #main-header { background: #0f172a; position: sticky; top: 0; z-index: 50; }
+    /* nav bar: the rendered values from the package plus the site's --nav-* variables in style.css */
+    #main-header { background: transparent; position: sticky; top: 0; z-index: 50; padding: 0.25rem 0.75rem; }
     .nav-desktop { display: none; }
     .nav-mobile { display: flex; align-items: center; padding: 0.5rem 1rem; gap: 0.5rem; }
     .nav-brand { display: flex; align-items: center; }
@@ -80,7 +85,7 @@ const slug = Astro.params.slug;
     .nav-mobile-actions { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
     .nav-mobile-dropdowns { display: flex; align-items: center; gap: 0.5rem; }
     @media (min-width: 1024px) {
-      .nav-desktop { display: flex; justify-content: space-between; align-items: center; max-width: 90rem; margin: 0 auto; padding: 0.5rem 1rem; }
+      .nav-desktop { display: flex; justify-content: space-between; align-items: center; max-width: 90rem; margin: 0 auto; padding: 0.625rem 1rem; }
       .nav-mobile { display: none; }
     }
     /* main layout container — mirrors: mx-auto max-w-8xl px-4 lg:flex lg:items-start */
@@ -109,6 +114,7 @@ const slug = Astro.params.slug;
   </style>
   <link rel="icon" type="image/png" href="/img/favicon.png"/>
   { canonical && <link rel="canonical" href={canonical} /> }
+  { noindex && <meta name="robots" content="noindex"/> }
   { tags && <meta name="keywords" content={tags} /> }
   { tags && tags.split(',').map(t => t.trim()).filter(Boolean).map(t => (
     <meta property="article:tag" content={t} />
@@ -116,13 +122,13 @@ const slug = Astro.params.slug;
   <meta name="algolia-site-verification" content="857638C054AD182F" />
   <link rel="sitemap" href="/sitemap.xml">
   <link rel="alternate" type="text/plain" title="LLM Index" href={llmsTxtHref} />
-  <link 
+  {markdownSource && <link 
     id="llm-md-link" 
     rel="alternate" 
     type="text/markdown" 
     title="Page Markdown Source" 
     href={Astro.url.pathname + "?format=md"} 
-  />
+  />}
   <link rel="preconnect" href="https://www.googletagmanager.com" />
   <link rel="dns-prefetch" href="https://www.google-analytics.com" />
   <link rel="preconnect" href="https://CEDVXLJPHK-dsn.algolia.net" crossorigin />
@@ -134,7 +140,9 @@ const slug = Astro.params.slug;
   </style>
 {applyTheme && <script is:inline>
     const getTheme = () => {
-      const theme = localStorage?.getItem('theme');
+      // reading localStorage throws when site data is blocked
+      let theme = null;
+      try { theme = localStorage.getItem('theme'); } catch {}
       if (theme && theme !== 'system') {
         return theme;
       }
@@ -148,6 +156,10 @@ const slug = Astro.params.slug;
     // run immediately on initial load to prevent flashing
     applyThemeClass();
   </script>}
+  <script>
+    import { focusScrollingTables } from 'src/tools/focusable-tables';
+    focusScrollingTables();
+  </script>
   <title>{title}</title>
   <link type="application/rss+xml" rel="alternate" href="/docs/releases.xml" title="Release Notes Feed">
   <link type="application/rss+xml" rel="alternate" href="/blog/feed.xml" title="Blog Feed">

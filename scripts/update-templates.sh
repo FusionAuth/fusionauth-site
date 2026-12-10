@@ -1,17 +1,21 @@
 #!/usr/bin/env bash
 
-# Refreshes the default email and message templates from the FusionAuth release pinned in fusionauth-version.
+# Refreshes the default email, message, and theme templates from the FusionAuth release pinned in fusionauth-version.
 #
-# The templates ship inside fusionauth-app's jar. This downloads the release zip, pulls the
-# .ftl files out of the nested jar, copies them into astro/extractedcode/templates-<kind>,
-# checks that every template is still referenced by a docs page, and reports whether anything
-# meaningful changed.
+# The email and message templates ship inside fusionauth-app's jar, and the theme templates ship
+# in the zip's web/templates. This downloads the release zip, pulls out the .ftl files, copies
+# them into astro/extractedcode/templates-<kind>, checks that every template is still referenced
+# by a docs page, and reports whether anything meaningful changed.
+#
+# web/templates also holds pages that no Theme field covers, so the themes kind copies only the
+# files the docs reference. scripts/fetch_external_content.sh catches new theme templates.
 #
 # It does not commit or open a PR. A non-zero exit means a human needs to look.
 #
 # Usage:
 #   scripts/update-templates.sh email
 #   scripts/update-templates.sh messengers
+#   scripts/update-templates.sh themes
 #   scripts/update-templates.sh all
 #   scripts/update-templates.sh all --dry-run     # leave the repo untouched
 #
@@ -41,21 +45,22 @@ for arg in "$@"; do
 		--dry-run) DRY_RUN=1 ;;
 		email) KINDS+=("email") ;;
 		messengers) KINDS+=("messengers") ;;
-		all) KINDS=("email" "messengers") ;;
+		themes) KINDS+=("themes") ;;
+		all) KINDS=("email" "messengers" "themes") ;;
 		-h|--help)
-			sed -n '3,30p' "$0" | sed 's/^# \{0,1\}//'
+			sed -n '3,31p' "$0" | sed 's/^# \{0,1\}//'
 			exit 0
 			;;
 		*)
 			echo "Unknown argument: $arg" >&2
-			echo "Usage: update-templates.sh [email|messengers|all] [--dry-run]" >&2
+			echo "Usage: update-templates.sh [email|messengers|themes|all] [--dry-run]" >&2
 			exit 1
 			;;
 	esac
 done
 
 if [ "${#KINDS[@]}" -eq 0 ]; then
-	echo "Usage: update-templates.sh [email|messengers|all] [--dry-run]" >&2
+	echo "Usage: update-templates.sh [email|messengers|themes|all] [--dry-run]" >&2
 	exit 1
 fi
 
@@ -70,12 +75,28 @@ dest_for() {
 	case "$1" in
 		email) echo "astro/extractedcode/templates-email" ;;
 		messengers) echo "astro/extractedcode/templates-messengers" ;;
+		themes) echo "astro/extractedcode/templates-themes" ;;
 	esac
 }
 reference_page_for() {
 	case "$1" in
 		email) echo "a page in astro/src/content/docs/email/template-reference/" ;;
 		messengers) echo "a page in astro/src/content/docs/messengers/template-reference/" ;;
+		themes) echo "a page in astro/src/content/docs/theme/advanced-themes/template-reference/" ;;
+	esac
+}
+# templates to compare, as paths relative to the kind's source dir
+release_files_for() {
+	case "$1" in
+		# the jar nests some templates (emails/internal); only the top level is documented
+		email|messengers) (cd "$2" && find . -maxdepth 1 -name '*.ftl' | sed 's#^\./##') ;;
+		themes) grep -rhoE 'templates-themes/[A-Za-z0-9_./-]+\.ftl' astro/src/content/docs | sed 's#^templates-themes/##' | sort -u ;;
+	esac
+}
+repo_files_for() {
+	case "$1" in
+		email|messengers) (cd "$2" && find . -maxdepth 1 -name '*.ftl' | sed 's#^\./##') ;;
+		themes) [ -d "$2" ] && (cd "$2" && find . -name '*.ftl' | sed 's#^\./##') ;;
 	esac
 }
 
@@ -101,15 +122,23 @@ else
 		-o "$ZIP" || { echo "ERROR: download failed" >&2; exit 1; }
 fi
 
-# Only the app jar is needed, not the whole distribution.
-unzip -q -o "$ZIP" 'fusionauth-app/lib/fusionauth-app*.jar' -d "$WORK_DIR" || {
-	echo "ERROR: could not extract the app jar from the zip" >&2
-	exit 1
-}
-
 EXTRACTED="$WORK_DIR/templates"
 mkdir -p "$EXTRACTED"
 for kind in "${KINDS[@]}"; do
+	if [ "$kind" = "themes" ]; then
+		unzip -q -o "$ZIP" 'fusionauth-app/web/templates/*' -d "$WORK_DIR" || {
+			echo "ERROR: could not extract web/templates from the zip" >&2
+			exit 1
+		}
+		continue
+	fi
+	# only the app jar is needed, not the whole distribution
+	if ! ls "$WORK_DIR"/fusionauth-app/lib/fusionauth-app*.jar > /dev/null 2>&1; then
+		unzip -q -o "$ZIP" 'fusionauth-app/lib/fusionauth-app*.jar' -d "$WORK_DIR" || {
+			echo "ERROR: could not extract the app jar from the zip" >&2
+			exit 1
+		}
+	fi
 	jar_dir=$(jar_dir_for "$kind")
 	(cd "$EXTRACTED" && unzip -q -o "$WORK_DIR"/fusionauth-app/lib/fusionauth-app*.jar "${jar_dir}/*.ftl") || {
 		echo "ERROR: no ${jar_dir}/*.ftl found in the jar" >&2
@@ -127,22 +156,38 @@ for kind in "${KINDS[@]}"; do
 	dest=$(dest_for "$kind")
 	page=$(reference_page_for "$kind")
 	src="$EXTRACTED/$jar_dir"
+	[ "$kind" = "themes" ] && src="$WORK_DIR/fusionauth-app/web/templates"
 
 	echo ""
 	echo "=== $kind ==="
 
-	# The jar nests some templates (emails/internal); only the top level is documented.
-	count=$(find "$src" -maxdepth 1 -name '*.ftl' | wc -l | tr -d ' ')
-	echo "$count template(s) in the release"
+	files=()
+	while IFS= read -r f; do files+=("$f"); done < <(release_files_for "$kind" "$src")
+	echo "${#files[@]} template(s) to compare"
+
+	# a theme page that embeds a template the release no longer ships
+	gone=()
+	for f in ${files[@]+"${files[@]}"}; do
+		[ -f "$src/$f" ] || gone+=("$f")
+	done
+	if [ "${#gone[@]}" -ne 0 ]; then
+		echo "ERROR: these $kind templates are referenced by the docs but not in the release:" >&2
+		printf '  %s\n' "${gone[@]}" >&2
+		status=1
+		summary+="## $kind templates are gone from the release"$'\n\n'
+		for g in "${gone[@]}"; do summary+="- \`$g\`"$'\n'; done
+		summary+=$'\n'
+		continue
+	fi
 
 	added=()   # in the release, not in the repo
 	removed=() # in the repo, no longer in the release
+	for f in ${files[@]+"${files[@]}"}; do
+		[ -f "$dest/$f" ] || added+=("$f")
+	done
 	while IFS= read -r f; do
-		[ -f "$dest/$(basename "$f")" ] || added+=("$(basename "$f")")
-	done < <(find "$src" -maxdepth 1 -name '*.ftl')
-	while IFS= read -r f; do
-		[ -f "$src/$(basename "$f")" ] || removed+=("$(basename "$f")")
-	done < <(find "$dest" -maxdepth 1 -name '*.ftl')
+		[ -f "$src/$f" ] || removed+=("$f")
+	done < <(repo_files_for "$kind" "$dest")
 
 	[ "${#added[@]}" -ne 0 ] && printf '  new in release: %s\n' "${added[@]}"
 	[ "${#removed[@]}" -ne 0 ] && printf '  no longer in release: %s\n' "${removed[@]}"
@@ -160,24 +205,21 @@ for kind in "${KINDS[@]}"; do
 	# on the files rather than with `git diff`, which reports nothing for an untracked
 	# file -- and a template that is new in a release is exactly that in a fresh
 	# checkout, so a git-based check would stay silent on the case this job exists for.
-	# Only the top level is considered; the jar nests emails/internal, which is not
-	# documented and not copied.
 	changed=0
 	whitespace_only=1
 	[ "${#added[@]}" -ne 0 ] && changed=1 && whitespace_only=0
 	[ "${#removed[@]}" -ne 0 ] && changed=1 && whitespace_only=0
-	while IFS= read -r f; do
-		filename=$(basename "$f")
+	for filename in ${files[@]+"${files[@]}"}; do
 		[ -f "$dest/$filename" ] || continue
-		if ! diff -q "$dest/$filename" "$f" > /dev/null 2>&1; then
+		if ! diff -q "$dest/$filename" "$src/$filename" > /dev/null 2>&1; then
 			changed=1
 			echo "  content differs: $filename"
-			kind_diff+="$(diff -u --label "$dest/$filename" --label "$dest/$filename" "$dest/$filename" "$f")"$'\n'
-			if ! diff -qw "$dest/$filename" "$f" > /dev/null 2>&1; then
+			kind_diff+="$(diff -u --label "$dest/$filename" --label "$dest/$filename" "$dest/$filename" "$src/$filename")"$'\n'
+			if ! diff -qw "$dest/$filename" "$src/$filename" > /dev/null 2>&1; then
 				whitespace_only=0
 			fi
 		fi
-	done < <(find "$src" -maxdepth 1 -name '*.ftl')
+	done
 
 	if [ "$changed" -eq 0 ]; then
 		echo "  no changes"
@@ -197,17 +239,19 @@ for kind in "${KINDS[@]}"; do
 		continue
 	fi
 
-	find "$src" -maxdepth 1 -name '*.ftl' -exec cp {} "$dest/" \;
+	for filename in "${files[@]}"; do
+		mkdir -p "$(dirname "$dest/$filename")"
+		cp "$src/$filename" "$dest/$filename"
+	done
 
 	# Every template must be rendered by an <ExtractedCode> somewhere in the docs, so a
 	# template added upstream cannot land undocumented.
 	missing=()
-	for f in "$dest"/*.ftl; do
-		filename=$(basename "$f")
+	while IFS= read -r filename; do
 		if ! grep -rqF "$(basename "$dest")/$filename" astro/src/content/docs; then
 			missing+=("$filename")
 		fi
-	done
+	done < <(repo_files_for "$kind" "$dest")
 	if [ "${#missing[@]}" -ne 0 ]; then
 		echo "ERROR: these $kind templates are not referenced by any docs page:" >&2
 		printf '  %s\n' "${missing[@]}" >&2
@@ -244,6 +288,6 @@ esac
 
 # applies the changes, so --dry-run is left out
 kinds_arg="${KINDS[*]}"
-[ "${#KINDS[@]}" -eq 2 ] && kinds_arg=all
+[ "${#KINDS[@]}" -eq 3 ] && kinds_arg=all
 run_locally "FUSIONAUTH_VERSION=$VERSION scripts/update-templates.sh $kinds_arg"
 exit "$status"

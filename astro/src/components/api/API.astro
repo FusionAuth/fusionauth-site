@@ -1,7 +1,10 @@
 ---
 import APIAuthenticationIcon from "src/components/api/APIAuthenticationIcon.astro";
 import Aside from "src/components/Aside.astro";
-import ScalarClient from "src/components/ScalarClient.astro";
+import { getCollection } from "astro:content";
+import { recordMissing } from "src/plugins/openapi-summary.js";
+import { operationId } from "src/tools/docs/openapi";
+import { docsSection } from "src/components/nav/sections";
 import { Content as PatchMethodNote } from "src/components/api/_patch-method-note.mdx";
 
 interface Props {
@@ -83,12 +86,31 @@ const authenticationTypeName = {
 
 // Map HTTP methods to standard OpenAPI Tailwind colors
 const methodColors = {
-  GET: 'text-blue-400',
-  POST: 'text-green-400',
-  PUT: 'text-orange-400',
-  PATCH: 'text-teal-400',
-  DELETE: 'text-red-400'
+  GET: 'bg-sky-700 text-white',
+  POST: 'bg-green-700 text-white',
+  PUT: 'bg-orange-700 text-white',
+  PATCH: 'bg-teal-700 text-white',
+  DELETE: 'bg-red-700 text-white'
 };
+
+// Row tint and left bar share the method hue so the row reads as one unit (as in Swagger)
+const methodAccents = {
+  GET: 'bg-sky-50 border-l-sky-700 dark:bg-sky-400/10',
+  POST: 'bg-green-50 border-l-green-700 dark:bg-green-400/10',
+  PUT: 'bg-orange-50 border-l-orange-700 dark:bg-orange-400/10',
+  PATCH: 'bg-teal-50 border-l-teal-700 dark:bg-teal-400/10',
+  DELETE: 'bg-red-50 border-l-red-700 dark:bg-red-400/10'
+};
+
+// the request panel only exists on API reference pages; hosted login docs omit the method
+const tryIt = !!(method && uri) && docsSection(Astro.url.pathname).root === 'apis';
+let specId: string | undefined;
+if (method && uri) {
+  const id = operationId(method, uri);
+  const endpoints = await getCollection('api-endpoints');
+  if (endpoints.some(e => e.id === id)) specId = id;
+  else recordMissing(method, uri, Astro.url.pathname);
+}
 
 const uniqueId = `${method.toLowerCase()}-${uri.replace(/[^a-zA-Z0-9]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')}`;
 ---
@@ -112,25 +134,32 @@ const uniqueId = `${method.toLowerCase()}-${uri.replace(/[^a-zA-Z0-9]/g, '-').re
 }
 
 <div 
-  class="mt-4 mb-8 scroll-mt-32" 
+  class="mt-4 mb-8 scroll-mt-32 rounded data-active:ring-2 data-active:ring-brand-blue-700 data-active:ring-offset-2 dark:data-active:ring-brand-blue-400 ring-offset-(--page-bg)" 
   id={uniqueId}
   data-toc-type="api"
   data-toc-method={method}
   data-toc-text={uri}
+  data-api-method={tryIt ? method : undefined}
+  data-api-uri={tryIt ? uri : undefined}
+  data-api-op={tryIt ? specId : undefined}
 >
-  <div class="dark:bg-gray-800 bg-gray-100 border border-slate-200 dark:border-slate-600 my-0 py-2 px-4 rounded">
-    <span class:list={[methodColors[method], "font-semibold pr-2 text-sm leading-5 tracking-normal"]}>{ method }</span>
-    <span class="font-mono text-white text-sm">
+  <div class:list={["flex items-baseline border-l-4 my-0 py-2 px-4 rounded-r", methodAccents[method]]}>
+    <span class:list={[methodColors[method], "font-semibold mr-2 px-2 py-0.5 rounded text-xs leading-5 tracking-normal"]}>{ method }</span>
+    <span class="min-w-0 font-mono text-slate-900 dark:text-white text-sm">
       { uri &&
         parts.map(part =>
-          <span class:list={[ part.type === 'segment' ? 'dark:text-blue-300 text-blue-700 font-semibold spellcheck-ignore' : 'font-normal', 'break-words leading-5 tracking-normal spellcheck-ignore']}>{ part.value }</span>
+          <span class:list={[ part.type === 'segment' ? 'dark:text-brand-blue-300 text-brand-blue-800 font-semibold spellcheck-ignore' : 'font-normal', 'break-words leading-5 tracking-normal spellcheck-ignore']}>{ part.value }</span>
         )
-      }<!-- Note: This comment is removing white space... -->{ parameters && <span class="dark:text-blue-300 text-blue-600 break-words leading-5 tracking-normal spellcheck-ignore">{ parameters }</span> }
+      }<!-- Note: This comment is removing white space... -->{ parameters && <span class="dark:text-brand-blue-300 text-brand-blue-700 break-words leading-5 tracking-normal spellcheck-ignore">{ parameters }</span> }
     </span>
+    { tryIt &&
+      <button type="button" aria-expanded="false" aria-controls="api-panel" class="api-try-it ml-auto shrink-0 self-center inline-flex items-center gap-1 rounded border border-brand-blue-700 bg-brand-blue-700 px-2.5 py-1 text-xs font-semibold leading-4 text-white hover:bg-brand-blue-800 aria-expanded:bg-(--page-bg) aria-expanded:text-brand-blue-700 dark:border-brand-blue-400 dark:aria-expanded:text-brand-blue-300" data-markdown-ignore>
+        <svg aria-hidden="true" viewBox="0 0 16 16" class="size-3 fill-current"><path d="M4 2.5v11l9-5.5z" /></svg>
+        Try it<span class="sr-only"> {method} {uri}</span>
+      </button>
+    }
   </div>
 </div>
-
-<ScalarClient method={method} path={uri} />
 
 { showPatch && method == 'PUT' &&
   <div class="mb-14">

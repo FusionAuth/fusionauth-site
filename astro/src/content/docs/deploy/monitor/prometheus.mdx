@@ -14,7 +14,7 @@ This guide will show you how to set up Prometheus in Docker containers on your l
 
 Running FusionAuth and PostgreSQL in Docker usually looks like the diagram below (you might also run OpenSearch in another Docker container).
 
-```mermaid
+```mermaid title="Your app, FusionAuth, and PostgreSQL each run in a Docker container on your server."
 graph LR
   D(User)
   subgraph I[Your server]
@@ -32,12 +32,12 @@ graph LR
   D --> C
   C --> G
   F --> C
-  style I fill:#999
+  class I d-core
 ```
 
 This diagram shows three components that could die and need monitoring: the PostgreSQL database, FusionAuth, and the app (web server) that directs users to FusionAuth for login. In this guide, you'll focus on monitoring FusionAuth by adding Prometheus to your setup. Prometheus will poll your FusionAuth instance for errors every fifteen seconds.
 
-```mermaid
+```mermaid title="Prometheus runs in a separate Docker container and pulls metrics from FusionAuth."
 graph LR
   D(User)
   subgraph I[Your server]
@@ -59,8 +59,8 @@ graph LR
   C --> G
   F --> C
   E --> |Prometheus pulls metrics from FusionAuth| C
-  style I fill:#999
-  style E fill:#944
+  class I d-core
+  class E d-client
 ```
 
 <Aside type="caution">
@@ -202,7 +202,7 @@ At the time of writing, FusionAuth found an error in the Ubuntu container docume
 
 Below is a diagram of the system design with the new components.
 
-```mermaid
+```mermaid title="Prometheus pulls metrics from FusionAuth and sends alerts to Alertmanager, which forwards the alerts to ntfy.sh."
 graph LR
   D(User)
   N(Ntfy.sh)
@@ -230,10 +230,10 @@ graph LR
   E --> |Prometheus pulls metrics from FusionAuth| C
   E --> K
   K --> N
-  style I fill:#999
-  style E fill:#944
-  style K fill:#944
-  style N fill:#944
+  class I d-core
+  class E d-client
+  class K d-client
+  class N d-client
 ```
 
 Add the code below to the `docker-compose.yml` file to include the new Alertmanager container and point the existing Prometheus container to it.
@@ -351,7 +351,7 @@ This section will show you how to run Grafana in Docker and create a simple dash
 
 Below is a diagram of the system design with the new components.
 
-```mermaid
+```mermaid title="Grafana reads metrics from Prometheus, which pulls metrics from FusionAuth."
 graph LR
   D(User)
   subgraph I[Your server]
@@ -377,9 +377,9 @@ graph LR
   F --> C
   E --> |Prometheus pulls metrics from FusionAuth| C
   M --> E
-  style I fill:#999
-  style E fill:#944
-  style M fill:#944
+  class I d-core
+  class E d-client
+  class M d-client
 ```
 
 Add the new service below to `docker-compose.yml`.
@@ -599,7 +599,7 @@ In addition to monitoring the Prometheus metrics provided by FusionAuth, you mig
 
 If you combine the Prometheus, Alertmanager, Grafana, Loki, and ntfy infrastructure shown in this guide, your architecture will be as follows.
 
-```mermaid
+```mermaid title="In the final architecture, Prometheus pulls metrics from FusionAuth, Alertmanager sends alerts to ntfy.sh, Promtail sends FusionAuth logs to Loki, and Grafana queries Prometheus and Loki."
 graph LR
   D(User)
   N(Ntfy.sh)
@@ -641,11 +641,11 @@ graph LR
   R --> |Promtail reads FusionAuth logs| C
   R --> |Promtail sends logs to Loki| P
   M --> |Grafana queries Loki logs| P
-  style I fill:#999
-  style E fill:#944
-  style K fill:#944
-  style N fill:#944
-  style M fill:#944
-  style P fill:#944
-  style R fill:#944
+  class I d-core
+  class E d-client
+  class K d-client
+  class N d-client
+  class M d-client
+  class P d-client
+  class R d-client
 ```

@@ -2,6 +2,7 @@
 import { NavBar } from 'astro-better-nav-bar';
 import FusionAuthLogo from 'src/components/FusionAuthLogo.astro';
 import Search from 'src/components/search/Search.astro';
+import { siteSections } from 'src/components/nav/sections';
 
 interface Props {
   darkModeToggle?: boolean;
@@ -10,7 +11,7 @@ interface Props {
 
 const { darkModeToggle = true, breadcrumbs = [] } = Astro.props;
 
-const categoryItems = [
+const categories = [
   { name: 'Tutorials',       href: '/blog/category/tutorial/' },
   { name: 'Release Updates', href: '/blog/category/release-updates/' },
   { name: 'Features',        href: '/blog/category/product/' },
@@ -20,29 +21,28 @@ const categoryItems = [
   { name: 'Education',       href: '/blog/category/education/' },
   { name: 'News',            href: '/blog/category/news/' },
 ];
-
-const moreItems = [
-  { name: 'Docs',          href: '/docs/' },
-  { name: 'Articles',      href: '/articles/' },
-  { name: 'Blog',          href: '/blog/' },
-  { name: 'Release Notes', href: '/docs/release-notes' },
-  { name: 'Download',      href: '/download' },
-];
+// category pages paginate as /blog/category/news/2, so match by prefix
+const path = `${Astro.url.pathname.replace(/\.html$/, '')}/`;
+const category = categories.find(c => path.startsWith(c.href));
+const categoryItems = [{ name: 'All Categories', href: '/blog/' }, ...categories]
+  .map(item => ({ ...item, current: item === category || (!category && item.href === '/blog/') }));
 ---
 <NavBar
+  logoAriaLabel="FusionAuth home"
   sectionTitle="Blog"
-  sectionTitleHref="/blog/"
-  dropdowns={[
-    { label: 'Resources',  items: moreItems },
-    { label: 'Categories', items: categoryItems },
-  ]}
+  sections={siteSections('Blog')}
+  dropdowns={[{ label: category?.name ?? 'All Categories', items: categoryItems }]}
   showThemeSelector={darkModeToggle}
   showSearch
+  searchPosition="end"
   loginHref="https://account.fusionauth.io/account/"
   ctaHref="/contact"
   ctaLabel="Get a demo"
   breadcrumbs={breadcrumbs}
 >
-  <FusionAuthLogo slot="logo" class="size-10 text-white" />
+  <span slot="logo" class="flex items-center gap-2 text-(--nav-logo)">
+    <FusionAuthLogo class="size-10" />
+    <span class="hidden text-xl font-semibold sm:inline">FusionAuth</span>
+  </span>
   <Search slot="search" />
 </NavBar>

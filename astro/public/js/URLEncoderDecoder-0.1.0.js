@@ -20,6 +20,11 @@ class EncoderDecoder {
     this.#decodedEditor.display.wrapper.querySelector('textarea').addEventListener('keyup', event => this.#handleChange(event))
     this.#encodedEditor = CodeMirror.fromTextArea(this.#encoded, options);
     this.#encodedEditor.display.wrapper.querySelector('textarea').addEventListener('keyup', event => this.#handleChange(event))
+    // CodeMirror replaces each labeled textarea with its own input; give that input the label's name
+    for (const [editor, textarea] of [[this.#decodedEditor, this.#decoded], [this.#encodedEditor, this.#encoded]]) {
+      const label = document.querySelector(`label[for="${textarea.id}"]`)?.textContent.trim();
+      if (label) editor.getInputField().setAttribute('aria-label', label);
+    }
   }
 
   #handleChange(event) {

@@ -1,0 +1,106 @@
+---
+title: Audit an Instance
+htmlTitle: Audit a FusionAuth Instance With the CLI
+description: Learn how to check a FusionAuth instance against recommended settings, OAuth 2.1, and NSA CNSA guidance with the CLI, and how to run the checks in CI.
+tags: fusionauth cli, cli, audit, compliance, oauth 2.1, pkce, post-quantum, cnsa, signing keys, ci, security
+relatedPinFirst: security/compliance/post-quantum-cryptography
+---
+
+The `check:*` commands read an instance's configuration and report settings that miss a recommendation. Each check prints a report and exits with a non-zero code when a required check fails, so you can run the checks in CI.
+
+| Command | Checks against |
+|---|---|
+| `check:common-config` | The settings from [First-Time Setup](/docs/get-started/first-time-setup) |
+| `check:oauth-2-1` | The [OAuth 2.1 draft](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1-15) |
+| `check:signing-keys` | NSA CNSA 1.0 and CNSA 2.0 algorithm guidance |
+
+The commands in this guide read `FUSIONAUTH_HOST` and `FUSIONAUTH_API_KEY`. For setup, see [Connect to an Instance](/docs/cli/#connect-to-an-instance).
+
+## Check Common Configuration
+
+<ExtractedCode src="example-cli/commands/audit/check-common-config.sh" lang="shell-session" />
+
+The command runs the following checks:
+
+* The FusionAuth Admin UI has at least two users with the `admin` role, so one lost account doesn't lock you out.
+* The API Key can create users and give users the `admin` role.
+* At least one Tenant has an SMTP host other than `localhost`, so FusionAuth can send password reset emails.
+* A license is active. On the Community plan, pass `--skip-license-check`.
+* No Tenant has the default issuer `acme.com`.
+
+<Aside type="danger" title="The check creates a temporary admin user">
+To check the API Key, the command creates a user with an address like `test-admin-<timestamp>@fusionauth-cli-check.local`, registers the user with the `admin` role in the FusionAuth Admin UI, and then deletes the user. Webhooks that listen for user create, registration, and delete events receive events for the user. When the command stops partway, the user can remain. Run the check with an API Key you're willing to test, and look for leftover users afterward.
+</Aside>
+
+## Check OAuth 2.1 Compliance
+
+<ExtractedCode src="example-cli/commands/audit/check-oauth.sh" lang="shell-session" />
+
+The command checks every Application that has both the Authorization Code and Refresh Token grants enabled. The command skips the FusionAuth Admin UI, the Tenant Manager, and every other Application. To check one Application, pass **`--application-id`**. To check the Applications in one Tenant, pass **`--tenant-id`**. To print the result for each Application, pass **`--verbose`**:
+
+<ExtractedCode src="example-cli/commands/audit/check-oauth-application.sh" lang="shell-session" />
+
+The following checks are required. A failure exits with code `1`:
+
+| Check | Passes when | OAuth 2.1 section |
+|---|---|---|
+| PKCE | **PKCE** is `Required` on the Application | [7.5](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1-15#section-7.5) |
+| Redirect URL validation | **Authorized redirect URL validation** is `Exact match` | [4.1.3](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1-15#section-4.1.3) |
+| HTTPS redirect URLs | Every redirect URL uses `https://`, except URLs on `localhost` | [1.5](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1-15#section-1.5) |
+| Refresh token rotation | The refresh token usage is `One time use` | [4.3](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1-15#section-4.3) |
+| Refresh token reuse | The Tenant revokes refresh tokens when a one-time token is used again | [4.3](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1-15#section-4.3) |
+| Issuer | The Tenant's issuer is set and isn't `acme.com` | |
+
+The following checks produce warnings and don't change the exit code:
+
+| Check | Passes when | OAuth 2.1 section |
+|---|---|---|
+| DPoP | The instance has an Enterprise license, so clients can use [DPoP](/docs/authentication/oauth/dpop/) | [1.4.3](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1-15#section-1.4.3) |
+| Authorization code lifetime | Authorization codes expire within 600 seconds | [7.5](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1-15#section-7.5) |
+| Deprecated grants | The Implicit and Password grants are off | [10](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1-15#section-10) |
+
+To fail on the Implicit and Password grants, pass **`--strict`**.
+
+FusionAuth doesn't send the `iss` parameter in authorization responses, which OAuth 2.1 recommends against mix-up attacks. The command doesn't check for the parameter. Give each authorization server its own redirect URLs instead.
+
+## Check Signing Keys
+
+<ExtractedCode src="example-cli/commands/audit/check-signing-keys.sh" lang="shell-session" />
+
+The command checks the algorithm and length of every key in [[Key Master]] against the following suites:
+
+| Algorithm | CNSA 1.0 | CNSA 2.0 |
+|---|---|---|
+| ES384 (P-384), ES512 (P-521) | Compliant | Not compliant |
+| RS384, RS512 with a modulus of 3072 bits or more | Compliant | Not compliant |
+| HS384, HS512 with a key of 256 bits or more | Compliant | Compliant |
+| ES256, RS256, HS256, EdDSA, and shorter keys | Not compliant | Not compliant |
+
+CNSA 2.0 requires ML-DSA-87 for signatures. FusionAuth doesn't create ML-DSA keys yet, so every asymmetric key fails CNSA 2.0. A CNSA 2.0 failure never changes the exit code. To check one suite, pass **`--suite 1.0`** or **`--suite 2.0`**. For the reasoning behind the suites, and for FusionAuth's post-quantum plans, see [Post-Quantum Cryptography](/docs/security/compliance/post-quantum-cryptography).
+
+### Keys in Use
+
+The command also finds where each key is used: in Tenant and Application JWT settings, Identity Providers, webhook signatures, and Entity Types. The scan covers the fields in [Find Every Use of a Key](/docs/security/tokens-and-keys/signing-key-rotation#find-every-use-of-a-key).
+
+A CNSA 1.0 failure exits with code `1` only when a key is in use. An unused key appears in the report without failing the command. To fail on every key, pass **`--strict`**. When the API Key can't read one of the scanned object types, the command can't tell which keys are in use, so every failing key fails the command.
+
+To print only the keys that need action, pass **`--quiet`**.
+
+The command leaves out the following keys:
+
+* The four HMAC keys that FusionAuth creates for OpenID Connect client secret signing, such as `OpenID Connect compliant HMAC using SHA-256`. You can't rotate or delete the keys. The report lists the keys that are in use.
+* Keys of type `Secret`, which store values and don't sign anything.
+
+The Key API doesn't always report a length for HMAC keys, and sometimes for RSA and EC keys. The report marks a key with no length as unverifiable instead of compliant. Regenerate the key with a known length, or confirm the length from your records. An unverifiable key in use fails the command, the same as a non-compliant key.
+
+## Run Checks in CI
+
+Pass **`--json`** to `check:oauth-2-1` or `check:signing-keys` to print a JSON report. The JSON goes to standard output, and the banner goes to standard error, so the output parses cleanly. For example, the following commands save the signing key report and list the keys in use that fail CNSA 1.0:
+
+<ExtractedCode src="example-cli/commands/audit/check-signing-keys-json.sh" lang="shell-session" />
+
+The following GitHub Actions workflow runs both checks every Monday. A failed check fails the job, and the workflow saves both reports:
+
+<ExtractedCode src="example-cli/ci/fusionauth-audit.yml" lang="yaml" title=".github/workflows/fusionauth-audit.yml" />
+
+Set `FUSIONAUTH_HOST` as a repository variable and `FUSIONAUTH_API_KEY` as a repository secret. Give the API Key read access to the objects that the checks read. `check:common-config` has no JSON output, and the command creates a user, so keep the command out of scheduled runs.
