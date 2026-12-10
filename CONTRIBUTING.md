@@ -52,6 +52,7 @@ The sidebar is organized by task. Put each page in the section a reader would op
 * Security covers protecting accounts, tokens, and clients.
 * Deploy, Update, and Cloud cover running FusionAuth.
 * Migrate covers moving users and data into, between, or out of FusionAuth.
+* CLI covers running, syncing, configuring, and auditing instances from a terminal.
 * Client Libraries and SDKs, APIs, and Developer Tools hold reference material.
 
 Give every page one home. When a page serves two sections, link to the page from the other section. To reuse a block of content on several pages, put the block in a [shared partial](#shared-content).

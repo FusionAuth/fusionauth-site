@@ -1,0 +1,173 @@
+---
+title: Manage Configuration
+htmlTitle: Manage FusionAuth Configuration With the CLI
+description: Learn how to create and update Applications with the CLI, and how to apply a Kickstart file to a running FusionAuth instance.
+tags: fusionauth cli, cli, applications, oauth, kickstart, apply, configuration as code, ci, environments
+relatedPinFirst: get-started/develop/kickstart
+---
+
+The CLI changes an instance's configuration in the following ways:
+
+* The `application:*` commands create, read, and update one [[Application]] at a time.
+* The `apply` command sends the API requests in a Kickstart file to any running instance.
+
+The commands in this guide read `FUSIONAUTH_HOST` and `FUSIONAUTH_API_KEY`. For setup, see [Connect to an Instance](/docs/cli/#connect-to-an-instance).
+
+## Create an Application
+
+The `application:*` commands print a beta banner. The options and defaults can change in a future release.
+
+To create an Application with recommended OAuth settings, pass a profile that matches how your application runs:
+
+* `spa` for a single-page application that runs in a browser.
+* `native` for a mobile or desktop application.
+* `webapp` for a server-side web application that can keep a client secret.
+
+For example, the following command creates a single-page application:
+
+<ExtractedCode src="example-cli/commands/configuration/application-create-spa.sh" lang="shell-session" />
+
+**`--name`** and **`--redirect-uri`** are required with a profile. Pass **`--redirect-uri`** and **`--authorized-origin-url`** more than once to add several URLs. When your application calls FusionAuth from a browser on another origin, pass the origin with **`--authorized-origin-url`**.
+
+Each profile sets the following values:
+
+| Setting | `spa` and `native` | `webapp` |
+|---|---|---|
+| Enabled grants | Authorization Code, Refresh Token | Authorization Code, Refresh Token |
+| PKCE | Required | Not required when the client authenticates |
+| Client authentication | Not required | Required |
+| Access token lifetime | 300 seconds | 3600 seconds |
+| Refresh tokens | One-time use, with a sliding window expiration | One-time use, with a sliding window expiration |
+| Require registration | Enabled | Enabled |
+
+Self-service registration stays off, so a user needs a registration for the Application before the user can log in. For ways to register users, see [Registrations](/docs/apis/registrations/).
+
+<Aside type="caution" title="The `spa` profile changes CORS for every Tenant">
+Browsers block a single-page application's requests to FusionAuth unless the system CORS configuration allows the requests. With `--profile spa`, the command enables CORS, allows the `dpop`, `Authorization`, `Accept`, and `Content-Type` headers, and adds each **`--authorized-origin-url`** to the allowed origins. The change applies to the whole instance. The command shows the change and asks for confirmation first. To confirm in a script, pass `--yes`. For more information, see [CORS](/docs/security/clients/cors).
+</Aside>
+
+The command prints the Application Id, which is also the client Id, and the client secret. A server-side web application needs the client secret to exchange authorization codes, so store the secret in your application's configuration:
+
+<ExtractedCode src="example-cli/commands/configuration/application-create-webapp.sh" lang="shell-session" />
+
+### Create an Application From JSON
+
+When a profile doesn't fit, such as for a TV app that uses the Device Authorization grant, describe the Application in a JSON file. The file holds the Application object, the value of **`application`** in a [Create an Application](/docs/apis/applications/create-an-application) request:
+
+<ExtractedCode src="example-cli/config/application.json" lang="json" title="config/application.json" />
+
+Pass the file with `@` before the path:
+
+<ExtractedCode src="example-cli/commands/configuration/application-create-data.sh" lang="shell-session" />
+
+**`--data`** also accepts inline JSON. The following options override the file: **`--name`**, **`--redirect-uri`**, **`--logout-url`**, **`--authorized-origin-url`**, **`--application-id`**, and **`--tenant-id`**. With **`--data`**, the command never changes the CORS configuration.
+
+## Update an Application
+
+To change an Application, save the Application to a file, edit the file, and send the file back:
+
+<Steps>
+1. Save the Application to `app.json`. Replace `<application-id>` with the Application Id:
+
+   <ExtractedCode src="example-cli/commands/configuration/application-get.sh" lang="shell-session" />
+
+   Without **`--output`**, the command prints the Application instead.
+
+1. Edit `app.json`. The file has the shape of an [Update an Application](/docs/apis/applications/update-an-application) request, with the Application inside **`application`**.
+
+1. Send the file:
+
+   <ExtractedCode src="example-cli/commands/configuration/application-update.sh" lang="shell-session" />
+</Steps>
+
+<Aside type="caution" title="`create` and `update` take different JSON shapes">
+`application:update --data` takes the request body, with the Application inside **`application`**. `application:create --data` takes the Application object alone. A file from `application:get` works with `update`, not with `create`.
+</Aside>
+
+To change a few fields without a file, pass **`--prop`** once for each field. Write the field as a dot-separated path, then `=`, then the value. When the value is valid JSON, such as an array or `true`, the command sends the JSON value:
+
+<ExtractedCode src="example-cli/commands/configuration/application-update-prop.sh" lang="shell-session" />
+
+The update uses the PATCH method, so fields you leave out keep their current values. When you pass both **`--data`** and **`--prop`**, the command ignores **`--prop`**.
+
+The command prints the request body that the command sent. A body from `application:get` includes the client secret, so don't run the update in a CI log that other people can read.
+
+## Apply a Kickstart File
+
+FusionAuth runs a [Kickstart](/docs/get-started/develop/kickstart) file once, on the first start of an empty instance. The `apply` command sends the requests in a Kickstart file to an instance that already runs, at any time, with an API Key that you already have.
+
+```mermaid title="Kickstart runs once on an empty instance. The apply command runs on demand against any instance."
+flowchart TB
+    subgraph Kickstart
+        direction LR
+        K1[FusionAuth starts on an empty database] --> K2[FusionAuth creates the API Keys in the file] --> K3[FusionAuth sends the requests]
+    end
+    subgraph apply[fusionauth apply]
+        direction LR
+        A1[You run the command] --> A2[The CLI uses your existing API Key] --> A3[The CLI sends the requests]
+    end
+    Kickstart ~~~ apply
+```
+
+Use `apply` to add configuration to a running instance, such as a new Application for each developer, or to repeat the same changes on several instances.
+
+<Steps>
+1. Write the Kickstart file. The following file creates an email template and an Application. The template body comes from files next to the Kickstart file, and the redirect URL comes from an environment variable:
+
+   <ExtractedCode src="example-cli/config/kickstart.json" lang="json" title="config/kickstart.json" />
+
+   <ExtractedCode src="example-cli/config/welcome.html" lang="html" title="config/welcome.html" />
+
+1. Set the environment variables that the file reads, and run the file:
+
+   <ExtractedCode src="example-cli/commands/configuration/apply.sh" lang="shell-session" />
+
+   The command validates the file, waits for the instance to respond, and sends each request in order. The output lists each request with the file line where the request starts.
+</Steps>
+
+### Kickstart File Support
+
+`apply` reads the **`variables`** and **`requests`** sections of a Kickstart file. The command ignores **`apiKeys`**, because the command authenticates with your API Key.
+
+Each request needs a **`method`** of `POST`, `PUT`, or `PATCH`, and a **`url`** that starts with `/api/`. A request can also set **`body`**, **`tenantId`**, and **`contentType`**.
+
+The command replaces the following expressions in **`url`**, **`tenantId`**, and every string in **`body`**:
+
+| Expression | Value |
+|---|---|
+| `#{name}` | The value of `name` in **`variables`** |
+| `#{ENV.NAME}` | The environment variable `NAME` |
+| `#{UUID()}` | A new random UUID. In **`variables`**, the CLI creates the UUID once per run. In a request, the CLI creates a new UUID each time. |
+| `#{DEFAULT_TENANT_ID()}` | The Id of the Tenant that holds the FusionAuth Admin UI Application. The CLI looks up the Id from the instance. |
+| `#{FUSIONAUTH_APPLICATION_ID}` | The Id of the FusionAuth Admin UI Application |
+| `@{path}` | The contents of the file at `path`, relative to the Kickstart file. Paths can't leave the Kickstart file's directory. |
+
+A value in **`variables`** can also prompt when the command runs. `#{PROMPT('Text')}` shows the input, and `#{PROMPT_HIDDEN('Text')}` hides the input, for secrets. Prompts need a terminal, so don't use prompts in CI.
+
+The built-in Kickstart supports features that `apply` doesn't, such as `&{path}` JSON includes and the `FUSIONAUTH_FORM` and `FUSIONAUTH_LAMBDA` variables. Use `#{DEFAULT_TENANT_ID()}` instead of `#{FUSIONAUTH_TENANT_ID}`, because the CLI doesn't look up `FUSIONAUTH_TENANT_ID` from the instance.
+
+### Run a File Again
+
+When a request creates an object with an Id that already exists, FusionAuth rejects the request as a duplicate. `apply` marks the request as a warning instead of a failure.
+
+By default, the first rejected request stops the run, including a duplicate, and the command exits with a non-zero code. To run a file again after the first run, pass `--continue-on-error`. The command then sends every request, and exits with code `0` when every rejected request was a duplicate. A request that fails for any other reason still makes the command exit with a non-zero code.
+
+Give the objects in the file fixed Ids, as in the example file, so a second run finds the existing objects. With `#{UUID()}` Ids, every run creates new copies of the objects.
+
+### Run in CI
+
+In CI, pass `--continue-on-error` so the file can run on every build, `--quiet` to hide the progress output, and `--log-file` to save the result of each request as JSON:
+
+<ExtractedCode src="example-cli/commands/configuration/apply-ci.sh" lang="shell-session" />
+
+The log file lists each request with a **`status`** of `success`, `warning`, or `failed`, plus the HTTP status and the error message, and totals in **`metrics`**.
+
+Put secrets in CI variables, and read the variables in the Kickstart file with `#{ENV.NAME}`.
+
+<Aside type="caution" title="Unset environment variables aren't errors">
+When a `#{ENV.NAME}` variable isn't set, `apply` sends the expression text, such as `#{ENV.PORTAL_REDIRECT_URL}`, to FusionAuth unchanged. FusionAuth then rejects the request, or saves the text as the value. Set every variable that the file reads before you run `apply`.
+</Aside>
+
+<Aside type="caution">
+`--verbose` prints every resolved variable and every request and response body. The output can include secrets, such as client secrets and passwords. Don't use `--verbose` in CI logs that other people can read.
+</Aside>

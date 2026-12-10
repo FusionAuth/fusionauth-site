@@ -1,0 +1,123 @@
+---
+title: Local Development
+htmlTitle: Run a Local FusionAuth Instance With the CLI
+description: Learn how to run a local FusionAuth instance in Docker with the CLI, and how to fill the instance with test users.
+tags: fusionauth cli, cli, kickstart, docker, local development, install, test users, user import, fake data
+relatedPinFirst: get-started/develop/kickstart
+---
+
+The `kickstart:*` commands run FusionAuth, PostgreSQL, and OpenSearch in Docker on your machine. FusionAuth starts with an admin user, an API Key, and an Application already in place. The `import:generate` command then creates fake users to load into the instance.
+
+Every `kickstart:*` command prints a beta banner. The commands and the files the commands generate can change in a future release.
+
+## Prerequisites
+
+* The CLI. See [Install the CLI](/docs/cli/#install-the-cli).
+* On macOS and Windows, one of the following container tools:
+  * [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+  * [OrbStack](https://docs.orbstack.dev/quick-start). After you install OrbStack, run `docker context use orbstack`.
+* On Linux, [Docker](https://docs.docker.com/get-started/get-docker/) 23 or later.
+* Free ports `9011`, `9200`, and `9600`.
+
+## Run a Local Instance
+
+<Steps>
+1. Create the instance files. The command asks for an admin email address, an admin password of at least 8 characters, and a name for the Application:
+
+   <ExtractedCode src="example-cli/commands/local/kickstart-install.sh" lang="shell-session" />
+
+   The command writes the files to a new `fusionauth` directory. To use another directory, pass the directory name after the command. The directory must be empty or must not exist yet.
+
+   <Aside type="caution">
+   Docker Compose names the instance after the directory. When you already run FusionAuth with Docker Compose from another directory named `fusionauth`, both directories control the same containers and data, and `kickstart:kill` deletes the data of the existing instance. Pass a different directory name, such as `npx fusionauth kickstart:install fusionauth-dev`.
+   </Aside>
+
+1. Start the instance from the new directory:
+
+   <ExtractedCode src="example-cli/commands/local/kickstart-start.sh" lang="shell-session" />
+
+   The first start downloads the container images, which takes several minutes.
+
+1. Open [http://localhost:9011/admin](http://localhost:9011/admin) and log in with the admin email address and password. FusionAuth can take a minute after the start command returns to finish the Kickstart, so reload the page when the login page doesn't load.
+</Steps>
+
+To set up login in your own application, see [First-Time Setup](/docs/get-started/first-time-setup).
+
+### Install Without Prompts
+
+When a script or an AI agent runs the install, pass the answers as options. Put the admin password in an environment variable, and pass the name of the variable instead of the password, so the password stays out of your shell history and process list:
+
+<ExtractedCode src="example-cli/commands/local/kickstart-install-unattended.sh" lang="shell-session" />
+
+To skip the Application, pass `--barebones`. The instance then has only the admin user, the API Key, and the signing key.
+
+### What the Install Creates
+
+The `fusionauth` directory holds a `docker-compose.yml` file, a `.env` file, and `kickstart/kickstart.json`. On the first start, FusionAuth runs the Kickstart file and creates the following objects:
+
+| Object | Value |
+|---|---|
+| API Key | `33052c8a-c283-4e96-9d2a-eb1215c69f8f-not-for-prod`, with access to every API |
+| Admin user | The email address and password you entered, with the `admin` role in the FusionAuth Admin UI |
+| Application | The name you entered, with the Id `e9fdb985-9173-4e01-9d73-ac2d60d1dc8e` and the client secret `super-secret-secret-that-should-be-regenerated-for-production` |
+| Signing key | An RS256 key named `For example app`, which signs the Application's tokens |
+
+Use the API Key to run the other CLI commands against the instance. For more information, see [Connect to an Instance](/docs/cli/#connect-to-an-instance).
+
+<Aside type="danger">
+Every instance from `kickstart:install` has the same API Key and client secret, and the instance runs in development mode. Use the instance for local development only.
+</Aside>
+
+To change what the instance creates, edit `kickstart/kickstart.json` before the first start. FusionAuth runs the file only once, on an empty database. For the file format, see [Kickstart](/docs/get-started/develop/kickstart). To apply more configuration to the instance later, see [Apply a Kickstart File](/docs/cli/configuration#apply-a-kickstart-file).
+
+### Stop or Delete the Instance
+
+Run the following commands from the `fusionauth` directory.
+
+To stop the containers and keep the data, run the following command:
+
+<ExtractedCode src="example-cli/commands/local/kickstart-stop.sh" lang="shell-session" />
+
+To start the instance again, run `kickstart:start`.
+
+To delete the containers and the database, run the following command:
+
+<ExtractedCode src="example-cli/commands/local/kickstart-kill.sh" lang="shell-session" />
+
+The command asks for confirmation. To confirm in a script, pass `--yes`:
+
+<ExtractedCode src="example-cli/commands/local/kickstart-kill-yes.sh" lang="shell-session" />
+
+<Aside type="danger">
+`kickstart:kill` runs `docker compose down -v`, which deletes the database volume. You can't recover the users or configuration afterward. A later `kickstart:start` creates a new instance from `kickstart/kickstart.json`.
+</Aside>
+
+<Aside type="caution">
+The `kickstart:start`, `kickstart:stop`, and `kickstart:kill` commands only run from the directory that `kickstart:install` created. The install saves the directory's full path as `CLI_DIR` in `.env`, and the commands compare `CLI_DIR` to the current directory. When you move or rename the directory, update `CLI_DIR` to match.
+</Aside>
+
+## Generate Test Users
+
+The `import:generate` command writes files of fake users in the format of the [Import Users API](/docs/apis/users/import). Use the files for load tests, or to practice a bulk migration.
+
+<Steps>
+1. Pick an Application and a Group in the instance. Every generated user gets a registration for the Application and a membership in the Group. The Application from `kickstart:install` works, and you can create a Group in the Admin UI under <Breadcrumb>Groups</Breadcrumb>.
+
+1. Generate the files. Replace `<application-id>` and `<group-id>` with the Ids from the previous step:
+
+   <ExtractedCode src="example-cli/commands/local/import-generate.sh" lang="shell-session" />
+
+   The command writes the files to `tmp/output0`, `tmp/output1`, and so on.
+
+1. Send each file to the Import Users API:
+
+   <ExtractedCode src="example-cli/commands/local/import-users.sh" lang="shell-session" />
+</Steps>
+
+<Aside type="caution">
+Without `--application-id` and `--group-id`, the files reference an Application and a Group that don't exist in your instance, and the import fails.
+</Aside>
+
+Without options, the command writes 10 files of 1000 users each. The users have email addresses `example1@example.com`, `example2@example.com`, and so on, and the numbering continues across files. Each run starts the numbering at 1 again, so a second import of new files fails on duplicate email addresses. To import more users, delete the existing users or generate all the files in one run.
+
+For every option, see [`import:generate`](/docs/cli/reference#importgenerate). For guidance on large imports, see [Bulk Migration](/docs/migrate/bulk-migration).

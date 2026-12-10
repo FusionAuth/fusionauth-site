@@ -1,0 +1,97 @@
+---
+title: CLI
+htmlTitle: FusionAuth CLI
+description: Learn how to install the FusionAuth CLI and connect the CLI to a FusionAuth instance.
+tags: fusionauth cli, cli, command line, npm, developer tools, themes, email templates, lambdas, kickstart, configuration as code
+order: 550
+sectionIndex: true
+---
+
+The FusionAuth CLI is an npm package, `@fusionauth/cli`, that manages a FusionAuth instance from a terminal. The CLI covers the following tasks:
+
+| Task | Commands | Guide |
+|---|---|---|
+| Run a local instance and fill the instance with test users | `kickstart:*`, `import:generate` | [Local Development](/docs/cli/local-development) |
+| Keep themes, email templates, message templates, and lambdas in version control | `theme:*`, `email:*`, `message:*`, `lambda:*` | [Sync Customizations](/docs/cli/customizations) |
+| Create and update Applications, and apply Kickstart files to a running instance | `application:*`, `apply` | [Manage Configuration](/docs/cli/configuration) |
+| Check an instance against recommended settings, OAuth 2.1, and NSA CNSA guidance | `check:*` | [Audit an Instance](/docs/cli/audit) |
+
+The CLI wraps a subset of the FusionAuth APIs. To call any API from code, use a [client library](/docs/sdks/). To manage an instance from an AI agent, use the [Local API MCP Server](/docs/get-started/develop/local-api-mcp-server). For every command and option, see the [Command Reference](/docs/cli/reference).
+
+## Install the CLI
+
+The CLI requires Node.js `22.22.0` or later.
+
+Install the CLI in your project as a development dependency:
+
+<ExtractedCode src="example-cli/commands/setup/install.sh" lang="shell-session" />
+
+Run the CLI with `npx` from the project directory. To list the commands, run the following command:
+
+<ExtractedCode src="example-cli/commands/setup/help.sh" lang="shell-session" />
+
+To list the arguments and options of one command, add `--help` after the command name:
+
+<ExtractedCode src="example-cli/commands/setup/help-command.sh" lang="shell-session" />
+
+<Aside type="caution" title="`-h` sets the host">
+The short flag `-h` sets **`--host`**, not help. Use `--help` to print help.
+</Aside>
+
+A global install with `npm install --global @fusionauth/cli` also works and puts `fusionauth` on your `PATH`. A project install pins the CLI version in `package.json`, so everyone on the project runs the same version.
+
+## Connect to an Instance
+
+Every command that calls FusionAuth needs the instance URL and an API Key. Pass the values with the following options, or set the matching environment variables once:
+
+| Option | Environment variable | Default |
+|---|---|---|
+| `--host`, `-h` | `FUSIONAUTH_HOST` | `http://localhost:9011` |
+| `--key`, `-k` | `FUSIONAUTH_API_KEY` | None |
+
+Set the environment variables in your shell:
+
+<ExtractedCode src="example-cli/commands/setup/connect.sh" lang="shell-session" />
+
+The CLI also reads a `.env` file in the directory where you run the CLI. Put the values in `.env` to keep the values with the project:
+
+<ExtractedCode src="example-cli/.env" lang="ini" title=".env" />
+
+<Aside type="danger">
+An API Key in `.env` grants access to your instance. Add `.env` to `.gitignore`, and scope the API Key to the APIs that your commands call. For more information, see [API Key Permissions](/docs/apis/authentication#api-key-permissions).
+</Aside>
+
+The remaining examples in the CLI guides assume you set `FUSIONAUTH_HOST` and `FUSIONAUTH_API_KEY`, so the examples leave out `--host` and `--key`.
+
+## Run the CLI in Scripts and CI
+
+Commands that change data beyond the target object ask for confirmation first. The following commands prompt:
+
+* `application:create --profile spa` changes the system CORS configuration.
+* `kickstart:kill` deletes the local instance and the database.
+
+When the CLI runs without a terminal, such as in CI, a pipe, or an AI agent, a prompt can't get an answer. The command prints the change and exits with an error. Pass `--yes` to confirm the change ahead of time. Review the change before you pass `--yes` for someone else, such as an agent.
+
+The CLI prints a banner to standard error before every command. Commands with a `--json` option print only JSON to standard output, so you can pipe the output to `jq` or save the output to a file.
+
+## Usage Data
+
+The CLI sends anonymous usage events to FusionAuth, such as the name of each command you run. The events don't include arguments, options, or data from your instance.
+
+To stop sending events, set `FUSIONAUTH_TELEMETRY` to `false`. Set the variable in CI and in your shell profile:
+
+<ExtractedCode src="example-cli/commands/setup/telemetry-env.sh" lang="shell-session" />
+
+The `telemetry:disable` command also stops the events, and `telemetry:enable` starts the events again:
+
+<ExtractedCode src="example-cli/commands/setup/telemetry-disable.sh" lang="shell-session" />
+
+The commands save the setting inside the installed copy of the CLI. The setting applies to the copy in the current project, not to a global install or to other projects, and a reinstall resets the setting. The environment variable applies everywhere.
+
+## Update the CLI
+
+To update the CLI, run the following command from the project directory:
+
+<ExtractedCode src="example-cli/commands/setup/update.sh" lang="shell-session" />
+
+The CLI is open source. To read the source, report an issue, or see the release history, visit the [fusionauth-node-cli repository](https://github.com/FusionAuth/fusionauth-node-cli) and the [npm package](https://www.npmjs.com/package/@fusionauth/cli).

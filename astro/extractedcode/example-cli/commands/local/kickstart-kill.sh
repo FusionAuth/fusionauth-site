@@ -1,0 +1,1 @@
+npx fusionauth kickstart:kill
