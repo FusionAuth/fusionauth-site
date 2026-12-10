@@ -1,0 +1,109 @@
+name: Check accessibility
+
+# Checks built pages against WCAG 2.2 A and AA with axe-core. The whole site takes a long time; PRs check only their changed pages in the Shakedown build.
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: 'Pages to check: every built page, or the pages this branch changes compared to main'
+        type: choice
+        options: [all, changed]
+        default: all
+      modes:
+        description: 'Comma-separated modes: light-desktop, dark-desktop, light-phone, dark-phone'
+        default: 'light-desktop,dark-desktop,light-phone,dark-phone'
+      max_pages:
+        description: 'With the changed scope, the most pages to check'
+        default: '200'
+      workers:
+        description: 'Pages checked in parallel'
+        default: '4'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check accessibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v7
+
+      # deepen the shallow clone until git finds where this branch left main, instead of fetching the whole history
+      - name: Fetch history back to main
+        if: inputs.scope == 'changed'
+        run: |
+          git fetch --no-tags --depth=50 origin main
+          until git merge-base origin/main HEAD >/dev/null; do
+            git fetch --no-tags --deepen=200 origin main "$GITHUB_REF"
+          done
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: 'astro/package-lock.json'
+
+      - name: Cache node_modules
+        id: cache-node-modules
+        uses: actions/cache@v6
+        with:
+          path: astro/node_modules
+          key: ${{ runner.os }}-node-modules-${{ hashFiles('astro/package-lock.json') }}
+
+      - name: NPM Install
+        if: steps.cache-node-modules.outputs.cache-hit != 'true'
+        run: |
+          cd astro
+          npm ci
+
+      # separate package, so the site build never installs Playwright
+      - name: Cache accessibility check dependencies
+        id: cache-a11y
+        uses: actions/cache@v6
+        with:
+          path: |
+            astro/a11y/node_modules
+            ~/.cache/ms-playwright
+          key: ${{ runner.os }}-a11y-${{ hashFiles('astro/a11y/package-lock.json') }}
+
+      - name: Install accessibility check dependencies
+        if: steps.cache-a11y.outputs.cache-hit != 'true'
+        run: |
+          cd astro/a11y
+          npm ci
+
+      # the browser download is cached; --with-deps still installs the system libraries
+      - name: Install the accessibility check browser
+        run: |
+          cd astro/a11y
+          npx playwright install --with-deps chromium
+
+      - name: Build
+        run: |
+          cd astro
+          NODE_OPTIONS=--max_old_space_size=8192 npm run dev-build
+        shell: /usr/bin/bash -e -o pipefail {0}
+
+      - name: Check accessibility
+        env:
+          BASE_REF: origin/main
+          HEAD_REF: HEAD
+          SCOPE: ${{ inputs.scope }}
+          MODES: ${{ inputs.modes }}
+          MAX_PAGES: ${{ inputs.max_pages }}
+          WORKERS: ${{ inputs.workers }}
+        run: |
+          cd astro
+          npm run a11y -- "--$SCOPE" --modes "$MODES" --max-pages "$MAX_PAGES" --workers "$WORKERS" --json a11y-report.json
+        shell: /usr/bin/bash -e -o pipefail {0}
+
+      # uploaded even when the check fails, since that's when the report matters
+      - name: Upload the report
+        if: ${{ !cancelled() && hashFiles('astro/a11y-report.json') != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: accessibility-report
+          path: astro/a11y-report.json

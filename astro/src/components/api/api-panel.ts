@@ -9,17 +9,17 @@ interface Saved { values: string[]; body: string; status?: string; response?: st
 
 const BODY_METHODS = ['POST', 'PUT', 'PATCH'];
 // matches the class in ApiRail.astro
-const RAIL_HEIGHT = 'h-[calc(100vh-110px)]';
+const RAIL_HEIGHT = 'h-[calc(100vh-var(--nav-offset)-3.5rem)]';
 // same hues as the method on each API block, dark enough for the panel's light background
 const METHOD_COLORS: Record<string, string> = {
-  GET: 'text-blue-700 dark:text-blue-400',
+  GET: 'text-sky-700 dark:text-sky-400',
   POST: 'text-green-700 dark:text-green-400',
   PUT: 'text-orange-700 dark:text-orange-400',
   PATCH: 'text-teal-700 dark:text-teal-400',
   DELETE: 'text-red-700 dark:text-red-400',
 };
 const JSON_CLASSES = {
-  key: 'text-indigo-700 dark:text-indigo-300',
+  key: 'text-brand-blue-700 dark:text-brand-blue-300',
   string: 'text-green-700 dark:text-green-300',
   literal: 'text-orange-700 dark:text-orange-300',
 };
@@ -70,7 +70,7 @@ function schemaBrowser(schemas: Record<string, Schema>) {
   const docLink = (name: string, path: string) => {
     const target = fields.get(path);
     if (!target) return el('code', 'font-mono text-xs', name);
-    const link = el<HTMLButtonElement>('button', 'font-mono text-xs text-indigo-700 underline dark:text-indigo-300', name);
+    const link = el<HTMLButtonElement>('button', 'font-mono text-xs text-brand-blue-700 underline dark:text-brand-blue-300', name);
     link.type = 'button';
     link.title = `Go to the ${path} field description`;
     link.addEventListener('click', e => {

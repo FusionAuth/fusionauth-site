@@ -19,6 +19,7 @@ import { cssPreload } from './src/plugins/css-preload.mjs';
 import { headingLinks } from './src/plugins/satteri-heading-links.mjs';
 import glossary from 'astro-better-glossary';
 import { glossaryTerms } from 'astro-better-glossary/satteri';
+import { skipLinkedImages } from 'astro-better-lightbox/satteri';
 import ogImages from 'astro-better-og-images';
 import { lazyConditionals, requiredProps } from './src/plugins/satteri-required-props.mjs';
 
@@ -254,6 +255,7 @@ const config = defineConfig({
           requiredProps(),
         ],
         hastPlugins: [
+          skipLinkedImages(), // an image that's a link opens the link, not a lightbox
           codeBlocks({ excludeLangs: ['mermaid'] }),
           headingLinks({
             content: '#',
