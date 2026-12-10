@@ -4,6 +4,7 @@ export type DocsChange = CollectionEntry<'docs-changes'>;
 
 export const DOCS_CHANGELOG_PATH = '/docs/docs-changelog';
 
+// scripts/get-changed-pages.mjs builds the same anchor; change both together
 export const docsChangeAnchor = (id: string) => `change-${id}`;
 
 export const docsChangeUrl = (id: string) =>

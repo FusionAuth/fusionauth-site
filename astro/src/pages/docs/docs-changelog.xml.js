@@ -20,7 +20,7 @@ export async function GET(context) {
     };
   }));
   // Slack skips an item that isn't newer than the last one it posted, so entries that share a date
-  // get one second each, in PR order, since a later PR usually merges later
+  // get one second each, in PR order, since a later PR usually merges later; an entry with no pr is newest
   const sameDay = new Map();
   for (const [i, entry] of entries.entries()) {
     const day = entry.data.date.toISOString();
@@ -28,7 +28,7 @@ export async function GET(context) {
     sameDay.get(day).push(i);
   }
   for (const indexes of sameDay.values()) {
-    indexes.sort((a, b) => (entries[a].data.pr ?? 0) - (entries[b].data.pr ?? 0) || entries[a].id.localeCompare(entries[b].id));
+    indexes.sort((a, b) => (entries[a].data.pr ?? Infinity) - (entries[b].data.pr ?? Infinity) || entries[a].id.localeCompare(entries[b].id));
     indexes.forEach((index, second) => {
       items[index].pubDate = new Date(entries[index].data.date.valueOf() + second * 1000);
     });
