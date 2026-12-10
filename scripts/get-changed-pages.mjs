@@ -7,7 +7,8 @@
  * pages that render it. A dynamic route that calls getCollection('docs'|'articles'|'blog')
  * expands to every page in that collection. A changed file under astro/extractedcode maps to
  * the pages whose <ExtractedCode> renders it. A changed release note maps to its section on each
- * page that renders the releases collection, with the version's anchor in the url.
+ * page that renders the releases collection, with the version's anchor in the url. A changed
+ * Docs Changelog entry maps to its own anchor on each page that renders the docs-changes collection.
  *
  * kind is "edited" when the page's own content changed: the page file, a content fragment it
  * includes, or a JSON example it shows. It's "shared" when the change reached the page through a
@@ -220,11 +221,24 @@ function pagesReachedFrom(start) {
 /** @type {{page: string, file: string}[]} one row per changed release note on each page that shows it */
 const releaseChanges = [];
 
+// ── Docs Changelog ────────────────────────────────────────────────────────────
+
+const DOCS_CHANGES = `${SRC}/content/docs-changes/`;
+const docsChangeRenderers = sourceFiles.filter(f => /tools\/docs\/docsChanges['"]/.test(read(f)) && /\brender\(/.test(read(f)));
+
+/** @type {{page: string, file: string}[]} one row per changed changelog entry on each page that shows it */
+const docsChangeChanges = [];
+
 for (const f of changedFiles) {
   if (f.startsWith(RELEASES)) {
     if (posix.basename(f).startsWith('_')) continue;
     for (const renderer of releaseRenderers) {
       for (const page of pagesReachedFrom(renderer)) releaseChanges.push({ page, file: f });
+    }
+  } else if (f.startsWith(DOCS_CHANGES)) {
+    if (posix.basename(f).startsWith('_')) continue;
+    for (const renderer of docsChangeRenderers) {
+      for (const page of pagesReachedFrom(renderer)) docsChangeChanges.push({ page, file: f });
     }
   } else if (f.startsWith('astro/extractedcode/')) {
     for (const user of filesShowingExtractedCode(f)) walkFrom(user, 'shared', f);
@@ -321,10 +335,20 @@ const releaseRows = releaseChanges
       : { url: getUrl(page), title: getTitle(page), kind: 'edited', pct: '100' };
   });
 
+// anchor matches docsChangeAnchor in astro/src/tools/docs/docsChanges.ts; the glob loader's id is the file name
+const docsChangeRows = docsChangeChanges
+  .filter(({ page }) => isFile(page) && isDeployed(page))
+  .map(({ page, file }) => {
+    // a deleted entry has no item left, so link the page itself
+    if (!isFile(file)) return { url: getUrl(page), title: getTitle(page), kind: 'edited', pct: '100' };
+    const id = posix.basename(file).replace(/\.mdx$/, '').toLowerCase();
+    return { url: `${getUrl(page)}#change-${id}`, title: `${getTitle(page)}: ${getTitle(file)}`, kind: 'edited', pct: getFileChangePercent(file) };
+  });
+
 const rows = [...affected]
   .filter(([page]) => isFile(page) && isDeployed(page))   // a deleted page has nothing to preview
   .map(([page, kind]) => ({ url: getUrl(page), title: getTitle(page), kind, pct: kind === 'edited' ? getChangePercent(page) : '' }))
-  .concat(releaseRows)
+  .concat(releaseRows, docsChangeRows)
   .sort((a, b) => (a.kind === b.kind ? a.url.localeCompare(b.url) : a.kind === 'edited' ? -1 : 1));
 
 for (const { url, title, kind, pct } of rows) process.stdout.write(`${url}\t${title}\t${kind}\t${pct}\n`);
