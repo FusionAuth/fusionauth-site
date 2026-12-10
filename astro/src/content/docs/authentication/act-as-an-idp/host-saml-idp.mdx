@@ -127,6 +127,8 @@ Settings in this section configure how FusionAuth processes the SAML response.
     When enabled, FusionAuth will be able to initiate a login request to a SAML v2 Service Provider.
 
     Once enabled, open the View dialog or this application to view the integration URI. You will find this value in the view dialog in the SAML v2 Integration details, and the value will be named **Initiate login URL**:.
+
+    To choose where the user ends up after an IdP-initiated login, see [IdP-Initiated Login](#idp-initiated-login).
   </APIField>
   <APIField name="NameID format" optional defaults="Persistent" since="1.41.0">
     The NameId format to send in the AuthN response to the SAML v2 Service Provider. There are two valid values:
@@ -250,15 +252,45 @@ Under the heading **SAML v2 Integration details**, you will see all of the SAML 
 
 For a metadata XML file, copy and paste the URL from this dialog into a new browser tab, then save the contents of that webpage into a new file named `metadata.xml`. For a description of each URL, see [SAML v2 Integration Details](/docs/concepts/types/applications#saml-v2-integration-details).
 
-## SAML v2 IdP-Initiated RelayState
+## RelayState
 
-Since version `1.55.1`, FusionAuth supports an opaque value in the `RelayState` parameter on a request to begin an IdP-initiated SAML v2 login workflow. An opaque **RelayState** value will be passed unmodified to the SAML v2 Service Provider on the request to the Assertion Consumer Service (ACS) URL. The **RelayState** parameter and ACS URL resolution function as follows:
-- If the `RelayState` value matches a configured **Authorized redirect URLs** value, that value is used as the ACS URL for the current workflow. The **RelayState** parameter will not be included on the request to the ACS URL.
-- If the `RelayState` value does not match a configured **Authorized redirect URLs** value, the **RelayState** parameter will be treated as an opaque value and included unmodified on the request to the ACS URL. ACS URL resolution continues as follows:
-  - If a `redirect_uri` parameter was provided on the IdP-initiated login request, it _must_ match a configured **Authorized redirect URLs** value, or the request will result in an error. Otherwise, the matched value will be used as the ACS URL for the workflow.
-  - If no `redirect_uri` parameter was provided on the request, the first configured **Authorized redirect URLs** value will be used as the ACS URL for the workflow.
+A service provider uses the `RelayState` parameter to keep its own state through a login, such as the page the user started on. FusionAuth handles `RelayState` differently for logins that the service provider starts and logins that FusionAuth starts.
 
-In FusionAuth versions _before_ `1.55.1` the `RelayState` parameter is only used for ACS URL resolution. If provided on the request, it must match a configured **Authorized redirect URLs** value, or the request will result in an error. No **RelayState** value is passed to the ACS URL.
+### SP-Initiated Login
+
+When the service provider sends an authentication request with a `RelayState` value, FusionAuth returns the same value, unchanged, with the SAML response.
+
+```mermaid title="FusionAuth returns the service provider's RelayState unchanged with the SAML response."
+sequenceDiagram
+    participant Browser
+    participant SP as Service provider
+    participant FusionAuth
+    SP ->> Browser : Redirect or POST to the FusionAuth Login URL with SAMLRequest and RelayState
+    Browser ->> FusionAuth : SAMLRequest and RelayState
+    FusionAuth ->> Browser : Hosted login page
+    Browser ->> FusionAuth : User logs in
+    FusionAuth ->> Browser : Form that POSTs to the ACS URL
+    Browser ->> SP : SAMLResponse and the same RelayState
+```
+
+The service provider can send `RelayState` with the HTTP Redirect binding or the HTTP POST binding. FusionAuth returns the value with either binding, including when the user already has an SSO session and skips the login page. FusionAuth returns values longer than the 80 bytes that the SAML bindings specification allows, and values with characters that need URL encoding, such as a URL with its own query string.
+
+When the request has no `RelayState`, FusionAuth sends an empty `RelayState` field with the SAML response.
+
+In an SP-initiated login, `RelayState` doesn't choose the [[Assertion Consumer Service]] URL. FusionAuth sends the SAML response to the `AssertionConsumerServiceURL` from the authentication request. When the request has no `AssertionConsumerServiceURL`, FusionAuth uses the first value in **Authorized redirect URLs**. A `RelayState` value that matches an authorized redirect URL still returns unchanged, and doesn't change the destination.
+
+### IdP-Initiated Login
+
+An IdP-initiated login starts at the **Initiate login URL**, with no request from the service provider. To control where the user ends up, add `RelayState` or `redirect_uri` to the Initiate login URL. FusionAuth chooses the ACS URL and the `RelayState` to send in the following order:
+
+1. When the `RelayState` value matches a value in **Authorized redirect URLs**, FusionAuth sends the SAML response to that URL, and doesn't send a `RelayState`.
+1. When the `RelayState` value doesn't match, FusionAuth sends the value to the service provider unchanged. FusionAuth then picks the ACS URL from `redirect_uri`:
+   * When the request has a `redirect_uri`, the value must match a value in **Authorized redirect URLs**, and FusionAuth sends the SAML response to that URL. A `redirect_uri` that doesn't match causes an error.
+   * When the request has no `redirect_uri`, FusionAuth sends the SAML response to the first value in **Authorized redirect URLs**.
+
+<Aside type="version">
+Before version `1.55.1`, FusionAuth used `RelayState` only to choose the ACS URL in an IdP-initiated login. The value had to match a value in **Authorized redirect URLs**, or the request failed, and FusionAuth never sent a `RelayState` to the service provider.
+</Aside>
 
 ## Attributes
 
