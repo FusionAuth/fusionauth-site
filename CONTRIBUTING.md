@@ -301,6 +301,78 @@ Screenshots come from a headless browser pointed at a local FusionAuth instance.
 
 Add `<Highlight selector="..." />` inside the component to outline an element. Use `id`, `height`, `fullPage`, or `crop` to control the capture. To capture, run `npm run screenshots` from `astro/`, or `npm run screenshots -- --filter <name>` for one screenshot. For setup, licenses, fresh-instance screenshots, and the full prop list, see the [screenshots README](astro/screenshots/README.md).
 
+## Docs Changelog
+
+The [Docs Changelog](https://fusionauth.io/docs/docs-changelog) tells readers and FusionAuth staff what changed in the docs, and the [Docs Changelog feed](https://fusionauth.io/docs/docs-changelog.xml) posts each entry to Slack. The changelog covers the docs site only. FusionAuth product changes go in the [release notes](astro/src/content/releases).
+
+For most PRs, the following checklist covers everything:
+
+1. Decide whether readers need to know about the change. See [When to Add an Entry](#when-to-add-an-entry).
+1. Copy the template from [Write an Entry](#write-an-entry) into a new file in `astro/src/content/docs-changes`.
+1. Pick a category, and write a title that starts with the page or feature that changed.
+1. Write one to three sentences that add what the title doesn't say: the detail a reader needs, and why the change matters.
+1. Link to the page that changed.
+
+### When to Add an Entry
+
+Add an entry when a reader who read the page last week would do something differently after the change, or can find or do something they couldn't before. The following changes need an entry:
+
+* A new page, or a new section that covers something the docs didn't cover before.
+* New examples, steps, diagrams, fields, or limits on an existing page.
+* A correction that changes what a reader builds or configures, such as a default value, a required field, an error code, or a version number.
+* A page that moved, split, merged, or went away, and a change to the sidebar or nav.
+* A new or changed tool on the docs site that readers use, such as the JWT decoder, search, or `llms.txt`.
+
+The following changes don't need an entry:
+
+* Typos, grammar, and style guide fixes.
+* Link fixes, screenshot refreshes, and formatting fixes.
+* Build, CI, and test changes that readers don't see. When a page's code moves to a tested project without changing what the reader copies, skip the entry. When the same PR also changes the page, mention the tests in that page's entry.
+* Small additions that don't change a task, such as one more link in a list or a reworded sentence.
+* Blog posts, and FusionAuth release notes, which have their own feeds.
+* A correction to text that no reader could have followed, such as a field name that never existed.
+
+When one PR makes several changes that need entries, add one entry for each change a reader would look for separately. A PR that rewrites five QuickStarts needs one entry, not five. When several PRs in the same week make the same kind of change, such as a series of QuickStart rewrites, and none of them has merged yet, combine them in one entry and leave out **`pr`**. Once an entry merges, add a new entry for the next change instead of editing the merged one. Slack posts each entry once, so an edit to a merged entry never reaches Slack.
+
+### Write an Entry
+
+Add one file per entry to `astro/src/content/docs-changes`, named with today's date and a short slug: `2026-12-10-cli-section.mdx`. One file per entry keeps parallel PRs from conflicting. Don't rename an entry after the entry merges. The file name is the entry's Id in the feed and the entry's permalink, so a renamed entry posts to Slack again and breaks links to the entry.
+
+```mdx
+---
+date: 2026-12-10
+category: new
+title: CLI section added, with guides that run in CI
+pr: 4905
+---
+The [CLI](/docs/cli/) section has guides for local instances, themes and templates, Applications, Kickstart files, and audits. Every command in the guides runs in CI against a real instance, so the examples match the current CLI.
+```
+
+Set the following front matter:
+
+* **`date`** is the day the PR merges. The date places the entry in a week on the page, and dates the entry in the feed. When the PR merges later than you planned, update the date, so Slack doesn't skip the entry as older than entries it already posted. Entries with the same date post in PR number order, so Slack can skip an entry whose PR merges after a higher-numbered PR on the same day.
+* **`category`** is one of the following values:
+  * `new` for a page or section about something the docs didn't cover before.
+  * `improved` for new examples, steps, diagrams, fields, or limits on an existing page.
+  * `corrected` for a fix that changes what a reader builds or configures.
+  * `reorganized` for pages that moved, split, merged, renamed, or went away.
+  * `tools` for a docs site feature that readers use, such as the JWT decoder or search.
+* **`title`** is the entry's headline on the page and in Slack. Start with the page, feature, or area that changed, then say what happened, in 100 characters or fewer: `Event Log Create event type corrected to event-log.create`, not `The Event Log Create event page lists the correct type`. Titles use headline style, so a past participle such as "added", "moved", or "corrected" can stand in for a full verb. Headline style is the one exception to the active voice rule. Don't start with "The" or "A", don't use code formatting, and don't end with punctuation.
+* **`pr`** is the pull request number. The entry links to the PR.
+* **`impact`** is `review` for a correction that a reader may have built on, such as a wrong event type, a wrong default, or a missing required field. The entry gets a Check Your Integration label and filter. Leave out **`impact`** for other entries.
+
+Write the body for a reader outside FusionAuth:
+
+* The page shows the title above the body, so don't repeat the title. The title says what changed. The body adds the detail a reader needs, and why the change matters. For the title "Log Users Out guide covered each way users log in", write "`/oauth2/logout` leaves refresh tokens valid, so revoke the token with `/api/logout` before you end the SSO session," not "The Log Users Out guide added a section for each way users log in."
+* Write one to three sentences, and include a link to the page or section that changed.
+* When the feature requires a paid plan or a minimum FusionAuth version, say so in the body: "Token exchange requires the Enterprise plan and FusionAuth `1.70.0` or later."
+* Write what FusionAuth does, what a page contains, and what the reader can do in the present tense. When the body describes the old, wrong text in a correction, use the past tense: "The page said that the default is `20`." Don't use "now", because the page can change again later.
+* Use a root-relative link, and link to the new location of a moved page.
+* Name the behavior or task, not the PR mechanics. Write "The Logout page explains what each login type ends," not "Refactored the logout partials."
+* Follow the rest of this guide. Don't name private repositories or internal tools.
+
+The build fails on a title that starts with "The", "A", or "An", on code formatting or ending punctuation in a title, on "now" in the body, and on an unknown category. Reviewers check that a docs PR adds an entry when the change needs one.
+
 ## Blog
 
 Blog posts follow the rest of this guide, plus the following:

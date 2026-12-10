@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { getReleaseCategory, getReleaseImpact, rejectBreakingFlag } from './releaseCategories';
 
 export interface ReleaseItem {
@@ -22,17 +24,25 @@ export const releaseUrl = (version: string) =>
   new URL(`/docs/release-notes#version-${version.replace(/\./g, '-')}`, import.meta.env.SITE).href;
 
 // feeds get read off-site, so make root-relative md links absolute
-const absolutizeLinks = (body: string) =>
+export const absolutizeLinks = (body: string) =>
   body.replace(/\]\((\/[^)\s]*)/g, (_, path) => `](${new URL(path, import.meta.env.SITE).href}`);
+
+// the notice that ReleaseNotesItem renders around every database migration item
+let dbMigrateNotice: string | undefined;
+
+function withDbMigrateNotice(body: string): string {
+  dbMigrateNotice ??= fs.readFileSync(path.join(process.cwd(), 'src/content/releases/_db-migrate.mdx'), 'utf-8');
+  return dbMigrateNotice.replace('{props.children}', body).replace(/\n{3,}/g, '\n\n').trim();
+}
 
 export function parseReleaseItems(body: string): ReleaseItem[] {
   const items: ReleaseItem[] = [];
-  // match <Item attr="val" flag ...>content</Item>; attrs are quoted or bare flags, no nested <Item>
-  const re = /<Item((?:\s+\w+(?:=(?:"[^"]*"|'[^']*'))?)*\s*)>([\s\S]*?)<\/Item>/g;
+  // match <Item attr="val" flag ...>content</Item> or <Item ... />; attrs are quoted or bare flags, no nested <Item>
+  const re = /<Item((?:\s+\w+(?:=(?:"[^"]*"|'[^']*'))?)*\s*)(?:\/>|>([\s\S]*?)<\/Item>)/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(body)) !== null) {
     const propsStr = m[1];
-    const rawBody = absolutizeLinks(m[2].trim());
+    const ownBody = (m[2] ?? '').trim();
     const props: Record<string, string> = {};
     const propRe = /(\w+)(?:=(?:"([^"]*)"|'([^']*)'))?/g;
     let pm: RegExpExecArray | null;
@@ -41,6 +51,7 @@ export function parseReleaseItems(body: string): ReleaseItem[] {
     }
     if (!props.category) continue;
     getReleaseCategory(props.category);
+    const rawBody = absolutizeLinks(props.category === 'database-migration' ? withDbMigrateNotice(ownBody) : ownBody);
     rejectBreakingFlag(props);
     const item: ReleaseItem = { category: props.category, body: rawBody };
     if (props.issue      !== undefined) item.issue      = props.issue;
