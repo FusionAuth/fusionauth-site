@@ -13,7 +13,7 @@ HITS=$(find astro/src/content/docs-changes -type f -name "*.mdx" ! -name "_*" -p
         if (title ~ /[.!?:]$/) print FILENAME ":" FNR ": remove the ending punctuation from the title: " title
         next
       }
-      dashes >= 2 && tolower($0) ~ /(^|[^a-z])now([^a-z]|$)/ { print FILENAME ":" FNR ": write in the past tense without \"now\": " $0 }
+      dashes >= 2 && tolower($0) ~ /(^|[^a-z])now([^a-z]|$)/ { print FILENAME ":" FNR ": remove \"now\", because the page can change again: " $0 }
     ')
 
 if [ -z "$HITS" ]; then

@@ -39,7 +39,9 @@ export async function GET(context) {
   items.splice(100);
   return rss({
     title: 'FusionAuth Docs Changelog',
-    site: context.site,
+    // the channel link: the changelog page, not the site root
+    site: new URL('/docs/docs-changelog', context.site).href,
+    trailingSlash: false,
     description: 'Changes to the FusionAuth docs, such as new guides, corrections, and moved pages.',
     items,
   });

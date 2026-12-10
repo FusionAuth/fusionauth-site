@@ -12,7 +12,7 @@ export const docsChangeImpact = {
   id: 'review',
   label: 'Check your integration',
   chipLabel: 'Check Your Integration',
-  description: 'The docs described behavior that FusionAuth doesn\'t have. Compare the linked page with your code or configuration.',
+  description: 'A correction to behavior you may have built on. Compare the linked page with your code or configuration.',
   color: 'var(--color-caution)',
   icon: 'caution',
 } as const;

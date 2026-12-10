@@ -310,7 +310,7 @@ For most PRs, the following checklist covers everything:
 1. Decide whether readers need to know about the change. See [When to Add an Entry](#when-to-add-an-entry).
 1. Copy the template from [Write an Entry](#write-an-entry) into a new file in `astro/src/content/docs-changes`.
 1. Pick a category, and write a title that starts with the page or feature that changed.
-1. Write one to three sentences: what changed, in the past tense, then why the change matters to the reader.
+1. Write one to three sentences that add what the title doesn't say: the detail a reader needs, and why the change matters.
 1. Link to the page that changed.
 
 ### When to Add an Entry
@@ -332,11 +332,11 @@ The following changes don't need an entry:
 * Blog posts, and FusionAuth release notes, which have their own feeds.
 * A correction to text that no reader could have followed, such as a field name that never existed.
 
-When one PR makes several changes that need entries, add one entry for each change a reader would look for separately. A PR that rewrites five QuickStarts needs one entry, not five. When several PRs in the same week make the same kind of change, such as a series of QuickStart rewrites, update the week's existing entry instead of adding another one, and leave out **`pr`**. Each entry posts to Slack, so related changes belong in one post.
+When one PR makes several changes that need entries, add one entry for each change a reader would look for separately. A PR that rewrites five QuickStarts needs one entry, not five. When several PRs in the same week make the same kind of change, such as a series of QuickStart rewrites, and none of them has merged yet, combine them in one entry and leave out **`pr`**. Once an entry merges, add a new entry for the next change instead of editing the merged one. Slack posts each entry once, so an edit to a merged entry never reaches Slack.
 
 ### Write an Entry
 
-Add one file per entry to `astro/src/content/docs-changes`, named with today's date and a short slug: `2026-12-10-cli-section.mdx`. One file per entry keeps parallel PRs from conflicting. Don't rename an entry after the entry merges. The file name is the entry's Id in the feed, so a renamed entry posts to Slack again.
+Add one file per entry to `astro/src/content/docs-changes`, named with today's date and a short slug: `2026-12-10-cli-section.mdx`. One file per entry keeps parallel PRs from conflicting. Don't rename an entry after the entry merges. The file name is the entry's Id in the feed and the entry's permalink, so a renamed entry posts to Slack again and breaks links to the entry.
 
 ```mdx
 ---
@@ -345,12 +345,12 @@ category: new
 title: CLI section added, with guides that run in CI
 pr: 4905
 ---
-The FusionAuth CLI got its own [CLI](/docs/cli/) section, with guides for local instances, themes and templates, Applications, Kickstart files, and audits. Every command in the guides runs in CI against a real instance, so the examples match the current CLI.
+The [CLI](/docs/cli/) section has guides for local instances, themes and templates, Applications, Kickstart files, and audits. Every command in the guides runs in CI against a real instance, so the examples match the current CLI.
 ```
 
 Set the following front matter:
 
-* **`date`** is the day the PR merges. The date places the entry in a week on the page, and dates the entry in the feed. When the PR merges later than you planned, update the date, so Slack doesn't skip the entry as older than entries it already posted.
+* **`date`** is the day the PR merges. The date places the entry in a week on the page, and dates the entry in the feed. When the PR merges later than you planned, update the date, so Slack doesn't skip the entry as older than entries it already posted. Entries with the same date post in PR number order, so Slack can skip an entry whose PR merges after a higher-numbered PR on the same day.
 * **`category`** is one of the following values:
   * `new` for a page or section about something the docs didn't cover before.
   * `improved` for new examples, steps, diagrams, fields, or limits on an existing page.
@@ -363,13 +363,15 @@ Set the following front matter:
 
 Write the body for a reader outside FusionAuth:
 
-* Write one to three sentences. Say what changed, then why the change matters to the reader.
-* Write the change in the past tense: "The Logout page added a section for each login type." Write how FusionAuth behaves, and what the reader can do, in the present tense: "The section explains which sessions each login type ends." Don't use "now". The page can change again later, and "now" stops being true.
-* Link to the page or section that changed, with a root-relative link. Link to the new location of a moved page.
-* Name the behavior or task, not the PR mechanics. Write "The Logout page explained what each login type ends," not "Refactored the logout partials."
+* The page shows the title above the body, so don't repeat the title. The title says what changed. The body adds the detail a reader needs, and why the change matters. For the title "Log Users Out guide covered each way users log in", write "`/oauth2/logout` leaves refresh tokens valid, so revoke the token with `/api/logout` before you end the SSO session," not "The Log Users Out guide added a section for each way users log in."
+* Write one to three sentences, and include a link to the page or section that changed.
+* When the feature requires a paid plan or a minimum FusionAuth version, say so in the body: "Token exchange requires the Enterprise plan and FusionAuth `1.70.0` or later."
+* Write what FusionAuth does, what a page contains, and what the reader can do in the present tense. When the body describes the old, wrong text in a correction, use the past tense: "The page said that the default is `20`." Don't use "now", because the page can change again later.
+* Use a root-relative link, and link to the new location of a moved page.
+* Name the behavior or task, not the PR mechanics. Write "The Logout page explains what each login type ends," not "Refactored the logout partials."
 * Follow the rest of this guide. Don't name private repositories or internal tools.
 
-The build checks every entry for a title that starts with "The" or "A", for "now" in the body, and for an unknown category. Reviewers check that a docs PR adds an entry when the change needs one.
+The build fails on a title that starts with "The", "A", or "An", on code formatting or ending punctuation in a title, on "now" in the body, and on an unknown category. Reviewers check that a docs PR adds an entry when the change needs one.
 
 ## Blog
 
