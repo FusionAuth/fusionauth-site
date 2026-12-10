@@ -24,7 +24,7 @@ source "$repo_root/scripts/lib/run-locally.sh"
 source "$repo_root/scripts/lib/fusionauth-version.sh"
 snapshot_dir="$repo_root/astro/extractedcode/configuration-snippets"
 json_dir="$repo_root/astro/src/content/json/generated"
-templates_json="$repo_root/astro/src/content/json/themes/templates.json"
+theme_pages_dir="$repo_root/astro/src/content/docs/theme"
 
 if [[ -n "$(find "$snapshot_dir" -name repositoryUrl.txt -print 2>/dev/null)" ]]; then
   printf 'Externally owned configuration snapshots must not be exported.\n' >&2
@@ -208,20 +208,21 @@ for json_file in "${json_files[@]}"; do
   fi
 done
 
-# theme templates: templates.json is hand-written, so report field differences instead of regenerating
+# theme templates: the Themes API field list is hand-written, so report field differences instead of regenerating
 theme_fields="$(javap -cp "$cp" 'io.fusionauth.domain.Theme$Templates' |
   sed -nE 's/^ *public java\.lang\.String ([A-Za-z0-9]+);$/\1/p' | LC_ALL=C sort)"
 if [[ -z "$theme_fields" ]]; then
   printf 'Could not read fields from io.fusionauth.domain.Theme$Templates.\n' >&2
   exit 1
 fi
-documented_fields="$(sed -nE 's/^ *"fieldName": *"([^"]+)".*/\1/p' "$templates_json" | LC_ALL=C sort)"
+# each template page names its field in themeTemplate front matter
+documented_fields="$(grep -rhE --include='*.mdx' '^  field: [A-Za-z0-9]+$' "$theme_pages_dir" | sed -E 's/^  field: //' | LC_ALL=C sort -u)"
 missing="$(LC_ALL=C comm -13 <(printf '%s\n' "$documented_fields") <(printf '%s\n' "$theme_fields"))"
 stale="$(LC_ALL=C comm -23 <(printf '%s\n' "$documented_fields") <(printf '%s\n' "$theme_fields"))"
 if [[ -n "$missing$stale" ]]; then
   changed=1
   theme_drift=1
-  printf '\nChanged theme templates (edit astro/src/content/json/themes/templates.json by hand):\n'
+  printf '\nChanged theme templates (add or remove the template-reference pages by hand):\n'
   {
     [[ -z "$missing" ]] || sed 's/^/+ /' <<< "$missing"
     [[ -z "$stale" ]] || sed 's/^/- /' <<< "$stale"
@@ -246,7 +247,7 @@ if [[ "$mode" == check ]]; then
       printf 'Run this from the repo root, review the diff and affected guides, then open a PR:\n\n'
       printf '```bash\n%s\n```\n\n' "$reproduce"
       if [[ "$theme_drift" -eq 1 ]]; then
-        printf 'Theme template fields changed. Add (+) or remove (-) entries in `astro/src/content/json/themes/templates.json` by hand.\n\n'
+        printf 'Theme template fields changed. Add a page in `astro/src/content/docs/theme/advanced-themes/template-reference/` with `themeTemplate` front matter for each added (+) field, and remove the page for each removed (-) field.\n\n'
       fi
       printf '<details><summary>Diff</summary>\n\n```diff\n'
       cat "$drift"
@@ -280,6 +281,6 @@ fi
 printf '\nContent refreshed. Review the diff and affected guides before committing.\n'
 run_locally "$reproduce"
 if [[ "$theme_drift" -eq 1 ]]; then
-  printf 'Theme template fields changed. Update astro/src/content/json/themes/templates.json by hand.\n' >&2
+  printf 'Theme template fields changed. Add or remove the pages in astro/src/content/docs/theme/advanced-themes/template-reference/ by hand.\n' >&2
   exit 1
 fi

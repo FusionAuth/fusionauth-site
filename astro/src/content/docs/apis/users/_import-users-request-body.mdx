@@ -362,12 +362,35 @@ Each User needs at least one of **email**, **phoneNumber** (in FusionAuth `1.59.
 </APIField>
 
 <APIField name="validateDbConstraints" type="Boolean" optional defaults="false">
-  Set this value to `true` in order to perform additional validation of the request.
+  Set this value to `true` to check the request against existing users before the import starts.
 
-  The import request is intended to be used to populate the initial set of users, this means FusionAuth does not expect to find duplicate users in the database. If a duplicate is encountered a `500` will be returned without this additional validation.
+  When this value is `false`, FusionAuth doesn't check the database first. The Import Users API is intended for loading the initial set of users, so FusionAuth expects no conflicts. When a user conflicts with existing data, the whole request fails with a `400` response and an `[ImportRequestFailed]` general error that doesn't name the conflict.
 
-  If you intend to use this API with existing users in FusionAuth set this value to `true` to request additional validation be performed on the input request and a `400` response will be returned with a JSON body indicating the duplicate values encountered.
+  When this value is `true`, FusionAuth returns a `400` response with a field error for each value that already exists:
 
-  Setting this value to `true` will dramatically decrease the performance of this request. If importing large numbers of users in a single request you may need to increase request timeouts to ensure this request does not timeout before it has completed.
+  * **`users[x].email`**, **`users[x].phoneNumber`**, **`users[x].username`**, or **`users[x].legacyIdentifier`** in the same Tenant.
+  * **`users[x].id`** in any Tenant.
+
+  For example, when a user with the email `richard@piedpiper.com` already exists, FusionAuth returns the following response:
+
+  ```json title="Example Response JSON When validateDbConstraints is true"
+  {
+    "fieldErrors": {
+      "user.email": [
+        {
+          "code": "[duplicate]user.email",
+          "message": "A user with email [richard@piedpiper.com] already exists."
+        }
+      ]
+    },
+    "generalErrors": []
+  }
+  ```
+
+  FusionAuth runs the database check only after the request passes the other validation. FusionAuth always checks for duplicates within the request, and for registrations with an unknown Application Id or role, whatever this value is.
+
+  The database check doesn't cover every constraint. For example, a **`users[x].memberships[x].groupId`** that doesn't match a Group, or a **`users[x].firstName`** longer than 255 characters, fails the request with the `[ImportRequestFailed]` general error even when this value is `true`. When you get that error with this value set to `true`, check the request for values like these.
+
+  Setting this value to `true` slows the import considerably. When you import many users in one request, increase your request timeout so the request can finish. To find duplicates first and then import at full speed, see [Handle Duplicate Email Addresses](/docs/migrate/bulk-migration#handle-duplicate-email-addresses).
 </APIField>
-<JSON title="Example Request JSON" src="users/import-request.json" />
+<JSON title="Example Request JSON" src="users/import-request.json" example="request" />

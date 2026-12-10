@@ -1,5 +1,5 @@
 import {defineConfig, fontProviders} from 'astro/config';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import mdx from "@astrojs/mdx";
 import { satteri } from '@astrojs/markdown-satteri';
@@ -40,6 +40,12 @@ const ogLogo = readFileSync(new URL('./src/components/FusionAuthLogo.astro', imp
   .replace(/\s+class=\{[^}]*\}/, '')
   .replaceAll('currentColor', '#ffffff');
 
+// blog posts with `noindex: true` stay out of the sitemap and blog/llms.txt
+const noindexBlogPaths = new Set(readdirSync(new URL('./src/content/blog/', import.meta.url))
+  .filter(file => file.endsWith('.mdx') && !file.startsWith('_'))
+  .filter(file => /^noindex:\s*true\s*$/m.test(readFileSync(new URL(`./src/content/blog/${file}`, import.meta.url), 'utf-8').split(/^---\s*$/m)[1] ?? ''))
+  .map(file => `/blog/${file.replace(/\.mdx$/, '')}`));
+
 // CRM pages aren't in the build, so match sitemap-io.xml paths exactly (with or without trailing slash)
 const crmPaths = [...readFileSync(new URL('./public/sitemap-io.xml', import.meta.url), 'utf-8')
   .matchAll(/<loc>https:\/\/fusionauth\.io([^<]*)<\/loc>/g)]
@@ -62,7 +68,7 @@ function buildSitemap() {
         const docUrls: string[] = [];
         for (const { pathname } of pages) {
           const p = '/' + pathname.replace(/^\/+|\/+$/g, '');
-          if (p === '/404' || p.startsWith('/landing/') || p.endsWith('.md')) continue;
+          if (p === '/404' || p.startsWith('/landing/') || p.endsWith('.md') || noindexBlogPaths.has(p)) continue;
           const isIndex = p === '/' || existsSync(new URL(p.slice(1) + '/index.html', dir));
           docUrls.push(siteUrl + (isIndex ? p.replace(/\/?$/, '/') : p));
         }
@@ -333,7 +339,8 @@ const config = defineConfig({
       indexFilter: (url) =>
         url.startsWith('/blog/') &&
         !/^\/blog\/(author|category|tag|latest)(\/|\.md$|$)/.test(url) &&
-        !/^\/blog\/\d+\.md$/.test(url),
+        !/^\/blog\/\d+\.md$/.test(url) &&
+        !noindexBlogPaths.has(url.replace(/\.md$/, '')),
       categorize: () => 'posts',
       formatCategoryName: () => 'Posts',
       docsIndexUrl: 'https://fusionauth.io/docs/llms.txt',

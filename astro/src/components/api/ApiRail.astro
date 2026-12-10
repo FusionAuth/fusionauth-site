@@ -1,0 +1,132 @@
+---
+import TOC from 'astro-better-toc/TOC.astro';
+
+interface Props {
+  maxDepth?: number;
+}
+
+const { maxDepth = 4 } = Astro.props;
+
+const label = 'block mb-1 text-xs font-semibold text-slate-700 dark:text-slate-300';
+const input = 'block w-full min-w-0 rounded border border-slate-300 bg-white px-2 py-1 font-mono text-xs text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100';
+const help = 'mt-1 mb-0 text-xs text-slate-600 dark:text-slate-400';
+const button = 'shrink-0 rounded border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800';
+const heading = 'mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400';
+const code = 'm-0 overflow-x-auto rounded bg-slate-100 p-2 text-xs text-slate-900 dark:bg-slate-950 dark:text-slate-100';
+const link = 'text-indigo-700 underline hover:text-indigo-500 dark:text-indigo-300 dark:hover:text-indigo-200';
+---
+<div data-api-rail>
+  {/* shown until the reader clicks Try it */}
+  <div data-api-toc class="overflow-y-auto max-h-[calc(100vh-110px)] pr-1">
+    <h3 id="api-toc-title" class="font-semibold text-sm">On this page</h3>
+    {/* the TOC renders its own nav landmark */}
+    <TOC maxDepth={maxDepth} />
+  </div>
+
+  {/* fits the viewport: the request side shrinks first, then only the response scrolls; pl-1 keeps focus rings inside the clipped aside */}
+  <section id="api-panel" data-api-panel hidden aria-labelledby="api-panel-title" class="flex flex-col h-[calc(100vh-110px)] text-sm">
+    <div class="mb-3 flex shrink-0 items-start justify-between gap-2 pl-1">
+      <div class="min-w-0">
+        <p class={heading}>Try it</p>
+        <h3 id="api-panel-title" tabindex="-1" class="m-0 font-mono text-xs break-all">
+          <a data-api-title-link href="#" title="Scroll to this operation" class="text-slate-900 no-underline hover:underline dark:text-slate-100"><span data-api-title-method class="font-semibold"></span> <span data-api-title-uri></span></a>
+        </h3>
+      </div>
+      <button type="button" data-api-close aria-label="Close the request panel" title="Close (Esc)" class:list={[button, 'inline-flex items-center gap-1']}>
+        <svg aria-hidden="true" viewBox="0 0 16 16" class="size-3 stroke-current" stroke-width="2" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+        Close
+      </button>
+    </div>
+
+    {/* offered, never applied, when the reader scrolls to another operation */}
+    <button type="button" data-api-switch hidden class="mb-3 ml-1 shrink-0 truncate rounded border border-dashed border-indigo-400 px-2 py-1 text-left font-mono text-xs text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-slate-800"></button>
+
+    <form data-api-form novalidate class="flex min-h-0 flex-col">
+      <div class="min-h-0 space-y-3 overflow-y-auto px-1">
+        <details data-api-connection open class="space-y-3">
+          <summary class="cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-300">Connection <span data-api-connection-summary class="font-mono font-normal text-slate-600 dark:text-slate-400"></span></summary>
+          <div>
+            <label for="api-server" class={label}>Server URL</label>
+            <input id="api-server" name="server" type="url" required class={input} value="http://localhost:9011" autocomplete="url" />
+          </div>
+          <div>
+            <label for="api-authorization" class={label}>Authorization header</label>
+            <input id="api-authorization" name="authorization" type="password" class={input} autocomplete="off" aria-describedby="api-authorization-help" />
+            <p id="api-authorization-help" class={help}>An API key or a JWT with the <code>Bearer</code> prefix. The key stays in this browser tab.</p>
+          </div>
+          <div>
+            <label for="api-tenant" class={label}>X-FusionAuth-TenantId header</label>
+            <input id="api-tenant" name="tenant" class={input} autocomplete="off" placeholder="Optional" />
+          </div>
+        </details>
+
+        <fieldset data-api-path hidden class="space-y-2">
+          <legend class={heading}>Path parameters</legend>
+          <div data-api-path-fields class="space-y-2"></div>
+        </fieldset>
+
+        <fieldset data-api-query hidden class="space-y-2">
+          <legend class={heading}>Query parameters</legend>
+          <div data-api-query-fields class="space-y-2"></div>
+        </fieldset>
+
+        <div data-api-body hidden class="space-y-2">
+          <div data-api-request-examples hidden>
+            <label for="api-request-example" class={label}>Request example</label>
+            <div class="flex gap-2">
+              <select id="api-request-example" class={input}></select>
+              <button type="button" data-api-insert class={button}>Insert</button>
+            </div>
+          </div>
+          <div>
+            <label for="api-body" class={label}>Request body</label>
+            <textarea id="api-body" name="body" rows="6" spellcheck="false" class={input}></textarea>
+          </div>
+          <details data-api-request-schema>
+            <summary class="cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-300">Request body schema</summary>
+            <div data-api-schema-root></div>
+          </details>
+        </div>
+
+        <p data-api-error role="alert" class="m-0 text-xs text-red-700 dark:text-red-300"></p>
+      </div>
+
+      <div class="mt-3 flex shrink-0 gap-2 pl-1">
+        <button type="submit" class="rounded bg-indigo-600 px-3 py-1 text-xs font-semibold text-white hover:bg-indigo-500">Send request</button>
+        <button type="button" data-api-curl class={button}>Copy as curl</button>
+      </div>
+    </form>
+
+    <div class="mt-4 min-h-48 flex-1 space-y-2 overflow-y-auto px-1">
+      <h4 class={heading}>Response</h4>
+      <div data-api-response-examples hidden>
+        <label for="api-response-example" class={label}>Response example</label>
+        <select id="api-response-example" class={input}></select>
+      </div>
+      <p data-api-status class="m-0 font-mono text-xs text-slate-700 dark:text-slate-300">No request sent.</p>
+      {/* only request results are announced, not example swaps */}
+      <p data-api-announce role="status" class="sr-only"></p>
+      <pre data-api-response hidden tabindex="0" aria-label="Response body" class={code}></pre>
+      <details data-api-response-schema hidden>
+        <summary class="cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-300">Response body schema</summary>
+        <div data-api-schema-root></div>
+      </details>
+    </div>
+
+    {/* pr-20 keeps the note clear of the Ask AI button */}
+    <p class="mt-3 mb-0 min-h-24 shrink-0 pl-1 pr-20 text-xs text-slate-600 dark:text-slate-400">Requests go from your browser to your FusionAuth instance. When a request fails without a status, <a href="/docs/apis/configure-cors" class={link}>configure CORS</a> for the docs origin.</p>
+  </section>
+
+  <template data-api-field-template>
+    <div>
+      <label class:list={[label, 'font-mono font-normal']}></label>
+      <input class={input} autocomplete="off" />
+      <p class={help} hidden></p>
+    </div>
+  </template>
+</div>
+
+<script>
+  import { initApiPanel } from 'src/components/api/api-panel';
+  initApiPanel();
+</script>
