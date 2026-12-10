@@ -256,6 +256,7 @@ import ReleaseNotification from 'src/content/docs/_shared/_release-notification.
 
 * Mark a new feature with `<AvailableSince since="1.43.0" />` at the top of the page or section. Mark deprecated and removed features with `DeprecatedSince` and `RemovedSince`. Put text between the tags to render the badge as an aside.
 * Mark a paid feature with `<PlanBlurb plan="enterprise" version="1.52.0" />`, or with `<PlanBlurbApi plan="enterprise" feature="this feature" />` in the API reference. The plans are `licensed`, `starter`, `essentials`, and `enterprise`.
+* Refer to the release the docs document with `<FusionAuthVersion />`, which renders the version in [`fusionauth-version`](fusionauth-version) in monospace. The release pin updates that file, so the text stays current. In an `.astro` file or a component prop, import `fusionauthVersion` from `src/tools/fusionauthVersion`. A fenced code block can't render a component. When a code block needs the `fusionauth/fusionauth-app` image tag, add the file to `copies` in `scripts/update_fusionauth_version.sh`.
 * Refer to UI icons with `<IconButton icon="edit" />`.
 
 ### API Docs
