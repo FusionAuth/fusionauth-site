@@ -189,9 +189,19 @@ FusionAuth creates the [[Default Tenant]] during installation.
 Each [[Tenant::tenant]] has its own settings.
 ```
 
-The name can be the term, an alias, or an abbreviation, in any case. Mark a term where a reader might not know the term, usually at the first use on a page. Terms don't work in headings or links. In an `.astro` file, import `GlossaryTerm` from `astro-better-glossary/GlossaryTerm.astro` and use `<GlossaryTerm term="Default Tenant" />`. For the full syntax and options, see the [astro-better-glossary docs](https://better-static-sites.github.io/content/glossary).
+The name can be the term, an alias, or an abbreviation, in any case.
 
-To add a term, add an entry to `astro/src/data/glossary.json`. Key the entry by the full name in title case, such as `JSON Web Token`. Each entry needs a **`definition`** of one or two sentences and a **`link`** to the page that explains the term. A definition can use inline markdown: links, `monospace`, **bold**, and _italics_. Tooltips show the text of a link but not the link, because keyboard focus can't reach a tooltip. The optional fields are **`abbreviations`**, **`aliases`**, **`standards`** (an array of `{ "name", "url" }` objects), and **`plan`**. When the FusionAuth feature behind a term requires a paid plan, set **`plan`** to `licensed`, `starter`, `essentials`, or `enterprise`. The Glossary then shows a plan badge on the entry. Add only terms that readers need defined. Add a general tool only when FusionAuth integrates with the tool tightly, such as Elasticsearch or Kafka, not Docker.
+Link every use of a glossary abbreviation on a page:
+
+* At the first use, write the full name followed by the abbreviation in parentheses, and link the whole phrase: `[[RBAC::Role-Based Access Control (RBAC)]]`.
+* After the first use, write only the abbreviation, and link each use: `[[RBAC]]`.
+* For a plural, keep the plural in the label: `[[JWT::JWTs]]`.
+
+For a term without an abbreviation, mark the term where a reader might not know the term, usually at the first use on a page.
+
+Terms don't work in headings, including a heading inside a list item, or in link text. Leave terms out of bold field names, inline code, `Breadcrumb` text, component attributes, and raw HTML blocks. In an `.astro` file, import `GlossaryTerm` from `astro-better-glossary/GlossaryTerm.astro` and use `<GlossaryTerm term="Default Tenant" />`. For the full syntax and options, see the [astro-better-glossary docs](https://better-static-sites.github.io/content/glossary).
+
+To add a term, add an entry to `astro/src/data/glossary.json`. Key the entry by the full name in title case, such as `JSON Web Token`. Each entry needs a **`definition`** of one or two sentences and a **`link`** to the page that explains the term. A **`link`** starts with `/docs/` or `https://`, so link a page outside the docs, such as an article, by its full URL. The tooltip shows only the **`definition`**, so a definition for an abbreviation spells out the full name. A definition can use inline markdown: links, `monospace`, **bold**, and _italics_. Tooltips show the text of a link but not the link, because keyboard focus can't reach a tooltip. The optional fields are **`abbreviations`**, **`aliases`**, **`standards`** (an array of `{ "name", "url" }` objects), and **`plan`**. When the FusionAuth feature behind a term requires a paid plan, set **`plan`** to `licensed`, `starter`, `essentials`, or `enterprise`. The Glossary then shows a plan badge on the entry. Add only terms that readers need defined. Add a general tool only when FusionAuth integrates with the tool tightly, such as Elasticsearch or Kafka, not Docker.
 
 The build fails on an unknown term and suggests the closest matches.
 

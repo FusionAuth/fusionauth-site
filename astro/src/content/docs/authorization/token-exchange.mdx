@@ -40,7 +40,7 @@ sequenceDiagram
     Todo->>Email: Request with exchanged token
 ```
 
-Token exchange also accepts JWTs from other issuers. A service that receives a token from a trusted external Identity Provider can exchange it for a FusionAuth access token, so downstream services only need to validate tokens from FusionAuth.
+Token exchange also accepts [[JWT::JWTs]] from other issuers. A service that receives a token from a trusted external Identity Provider can exchange it for a FusionAuth access token, so downstream services only need to validate tokens from FusionAuth.
 
 ## Use Cases
 
@@ -48,7 +48,7 @@ RFC 8693 supports designs beyond the to-do example. The following sections descr
 
 ### Exchange Tokens at an MCP Gateway
 
-An MCP client, such as Claude, calls a tool on your MCP server with a FusionAuth access token. The token's audience is the MCP server. An API gateway in front of your internal services accepts the MCP token, and no internal service sees the MCP token. For each internal call, the gateway exchanges the MCP token for a token scoped to the target service. When an internal service calls another service, the internal service exchanges its own token again. Each exchange adds an actor to the `act` claim, so every service sees the User and each service in the chain:
+An [[MCP]] client, such as Claude, calls a tool on your [[MCP]] server with a FusionAuth access token. The token's audience is the [[MCP]] server. An API gateway in front of your internal services accepts the [[MCP]] token, and no internal service sees the [[MCP]] token. For each internal call, the gateway exchanges the [[MCP]] token for a token scoped to the target service. When an internal service calls another service, the internal service exchanges its own token again. Each exchange adds an actor to the `act` claim, so every service sees the User and each service in the chain:
 
 ```mermaid title="An API gateway exchanges an MCP token, and an internal service exchanges the result again."
 sequenceDiagram
@@ -70,9 +70,9 @@ sequenceDiagram
     Gateway->>Client: Tool result
 ```
 
-The gateway validates the MCP token before the first exchange. The gateway verifies the signature with FusionAuth's public keys at `/.well-known/jwks.json`, or with the [JWT validation API](/docs/apis/jwt/validate-a-jwt). The gateway also confirms that `aud` names the MCP server.
+The gateway validates the [[MCP]] token before the first exchange. The gateway verifies the signature with FusionAuth's public keys at `/.well-known/jwks.json`, or with the [JWT validation API](/docs/apis/jwt/validate-a-jwt). The gateway also confirms that `aud` names the [[MCP]] server.
 
-The gateway and the invoice service each need an Entity with **Act as token exchange client** enabled. The chain in this example contains two actors, which matches the default **Max act claim depth** of `2`. To control which services the gateway can reach, use Entity Grants or a policy lambda. For how to protect an MCP server with FusionAuth, see [MCP Server Access](/docs/authorization/mcp-server-access).
+The gateway and the invoice service each need an Entity with **Act as token exchange client** enabled. The chain in this example contains two actors, which matches the default **Max act claim depth** of `2`. To control which services the gateway can reach, use Entity Grants or a policy lambda. For how to protect an [[MCP]] server with FusionAuth, see [MCP Server Access](/docs/authorization/mcp-server-access).
 
 ### Normalize Cloud Workload Identities
 
@@ -113,7 +113,7 @@ FusionAuth handles a token exchange request in the following order. If any step 
 1. Evaluate the Tenant's [policy engine](#policy-engines), which decides whether to allow the exchange and which audiences and scopes to grant.
 1. Build the new token. The token contains the subject token's `sub`, the granted audiences in `aud`, the granted scopes in `scope`, a new `act` claim, and the exchanger's client Id in `client_id`.
 1. Run the Tenant's [Token Exchange Populate lambda](/docs/lambdas/token-exchange/token-exchange-populate), if one is configured.
-1. Sign the token. FusionAuth uses the access token signing key from the exchanger's [[Entity Type]] when the Entity Type has JWT configuration enabled, and the Tenant's access token signing key otherwise.
+1. Sign the token. FusionAuth uses the access token signing key from the exchanger's [[Entity Type]] when the Entity Type has [[JWT]] configuration enabled, and the Tenant's access token signing key otherwise.
 1. Write an audit log entry and send the `token.exchange` event to any configured webhooks. The `token.exchange` event is transactional, so if a webhook fails to accept it, FusionAuth rejects the exchange.
 1. Return the token.
 
@@ -126,9 +126,9 @@ The `subject_token_type` parameter tells FusionAuth how to validate the subject 
 | `subject_token_type` | Accepted tokens | Validation |
 |---|---|---|
 | `urn:ietf:params:oauth:token-type:access_token` | Access tokens issued by FusionAuth for the exchanger's Tenant. | FusionAuth verifies the signature with its own keys and checks that the issuer matches the Tenant's issuer. The token must be a User access token from the Authorization Code, Implicit, Password, Device Authorization, or Token Exchange grant. This includes access tokens issued to a [CIMD client](/docs/authentication/oauth/client-registration#client-id-metadata-documents), which FusionAuth validates against the client's current registration. |
-| `urn:ietf:params:oauth:token-type:jwt` | JWTs from an issuer listed in the Tenant's **Allowed issuers**. | FusionAuth finds the issuer's signing keys through OpenID Connect discovery, then verifies the signature. The JWT must contain `exp`, `iss`, and `sub` claims and a `kid` header. |
+| `urn:ietf:params:oauth:token-type:jwt` | [[JWT::JWTs]] from an issuer listed in the Tenant's **Allowed issuers**. | FusionAuth finds the issuer's signing keys through OpenID Connect discovery, then verifies the signature. The [[JWT]] must contain `exp`, `iss`, and `sub` claims and a `kid` header. |
 
-The `jwt` type always uses the external issuer path, even for a JWT that FusionAuth issued. To accept a FusionAuth access token with the `jwt` type, add the FusionAuth issuer to **Allowed issuers**.
+The `jwt` type always uses the external issuer path, even for a [[JWT]] that FusionAuth issued. To accept a FusionAuth access token with the `jwt` type, add the FusionAuth issuer to **Allowed issuers**.
 
 Each entry in **Allowed issuers** must be an absolute `https` URL or an `http://localhost` URL. Outside of production mode, the entry `*` accepts any issuer. FusionAuth rejects `*` when it runs in production mode.
 
@@ -193,7 +193,7 @@ The Entity policy engine uses [Entity Grants](/docs/concepts/types/entity-manage
 
 The issued token contains every scope from the subject token. FusionAuth ignores the `scope` request parameter, so the Entity engine can't narrow scopes. To narrow scopes, use a populate lambda or the Lambda policy engine.
 
-The issued token's lifetime is the exchanger's Entity Type JWT duration when the Entity Type has JWT configuration enabled, and the Tenant's JWT duration otherwise.
+The issued token's lifetime is the exchanger's Entity Type [[JWT]] duration when the Entity Type has [[JWT]] configuration enabled, and the Tenant's [[JWT]] duration otherwise.
 
 ### Lambda Policy Engine
 
