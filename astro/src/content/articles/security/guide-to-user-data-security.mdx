@@ -621,7 +621,7 @@ The final rules are setup for each of the protocols you are interested in. By de
 
 These rules read like this, "for TCP packets (`-A TCP -p tcp`), on port 22 (`--dport 22`), accept them (`-j ACCEPT`)". There is a separate rule for each port that should be open on the server. You'll notice that the server listens on the standard HTTP and HTTPS ports, but also port 3000 and 3003, which are the ports our example application will be listening on.
 
-In addition to the `filter` table, the configuration above also makes use of the NAT table. The NAT table is used because later in this guide, you will run your application as a non-privileged user (i.e. not the root user). This is to ensure that breaches to the application won't allow hackers full access to the server. Linux servers don't allow non-privileged users to bind ports below 1000. Therefore, the IPTables configuration forwards traffic on port 80 to port 3000 and traffic on port 443 to port 3003. To accomplish this port forwarding, we make use of the `PREROUTING` chain in the NAT table.
+In addition to the `filter` table, the configuration above also makes use of the NAT table. The NAT table is used because later in this guide, you will run your application as a non-privileged user (i.e. not the root user). This is to ensure that breaches to the application won't allow hackers full access to the server. Linux servers don't allow non-privileged users to bind ports below 1024. Therefore, the IPTables configuration forwards traffic on port 80 to port 3000 and traffic on port 443 to port 3003. To accomplish this port forwarding, we make use of the `PREROUTING` chain in the NAT table.
 
 Under the NAT table, there are two rules defined:
 
@@ -708,8 +708,8 @@ COMMIT
 The primary difference between the Application Server's and the Database Server's IPTables is that the Database Server only allows connections on port 22 for SSH and 3306 for MySQL. Plus, only connections that originate from the Application Server to the Database Server are allowed. The lines that setup this configuration are:
 
 ```ini
--A TCP -p tcp --dport 22 -s 192.81.133.144 -j ACCEPT
--A TCP -p tcp --dport 3306 -s 192.81.133.144 -j ACCEPT
+-A TCP -p tcp --dport 22 -s 192.168.197.56 -j ACCEPT
+-A TCP -p tcp --dport 3306 -s 192.168.197.56 -j ACCEPT
 ```
 
 You can also define multiple IP addresses using a comma separated list or subnet masks (e.g. 192.168.1.2,192.168.1.3 or 192.168.1.0/24).
@@ -904,7 +904,7 @@ Your directories should look similar. They should all be owned by the user and g
 chown -R mysql:mysql /var/lib/mysql* && chmod -R go-rwx /var/lib/mysql*
 ```
 
-Also, open the file `/etc/password` and ensure that the line that starts with `"mysql"` ends with `"/bin/false"`. It should look something like this:
+Also, open the file `/etc/passwd` and ensure that the line that starts with `"mysql"` ends with `"/bin/false"`. It should look something like this:
 
 ```bash
 mysql:x:110:117:MySQL Server,,,:/nonexistent:/bin/false
@@ -1306,8 +1306,8 @@ The reason that slow algorithms are better is that it takes the computer time to
 * Let's assume that a modern day bitcoin rig (like the one in the image) can do about 10 tera-hashes per second
 * Assume passwords can contain 100 different characters
 * That's 1e18 different passwords for everything up to 9 characters in length
-* Generating every possible hash for all these passwords will take approximately 1e2 seconds
-* That's 1.5 minutes!
+* Generating every possible hash for all these passwords will take approximately 1e5 seconds
+* That's just over a day!
 
 This math is straight-forward and based on the complexity of the hashing algorithm. The simpler the algorithm, the easier for a CPU or GPU to generate hashes using it. What we want is a complex algorithm that forces the CPU or GPU to work hard to create a single hash. There are a number of modern algorithms that fit this profile including: BCrypt, SCrypt, PBKDF2, etc.
 
@@ -1492,8 +1492,8 @@ The most important aspect of securing a database is the database user the applic
 For our example application, we created a database user named `fusionauth`. We granted this user permission to only the database for our application. Here's the SQL statements we used:
 
 ```sql
-mysql> create user 'fusionauth'@'192.81.133.144' identified by 'super-strong-password';
-mysql> grant insert, select, update, delete on users_todos.* to 'fusionauth'@'192.81.133.144';
+mysql> create user 'fusionauth'@'192.168.197.56' identified by 'super-strong-password';
+mysql> grant insert, select, update, delete on users_todos.* to 'fusionauth'@'192.168.197.56';
 ```
 
 This creates our user and then allows the user to perform the standard SQL data options (insert, select, update and delete) on our database only.
@@ -1561,7 +1561,7 @@ router.route("/todos").post(function (req, res) {
 });
 ```
 
-One thing to note about this code is that the Express session only stores data, not objects. In some web server frameworks, you can store objects in the session. To get around this limitation, we create a new User object using the user data we stored in the session. This object has helper functions on it, including the Role function that allows us to check if the user has a specific role.
+One thing to note about this code is that the Express session only stores data, not objects. In some web server frameworks, you can store objects in the session. To get around this limitation, we create a new User object using the user data we stored in the session. This object has helper functions on it, including the `hasRole` function that allows us to check if the user has a specific role.
 
 You can continue to secure your application on the server by adding additional checks and storing other secure data in the session.
 
