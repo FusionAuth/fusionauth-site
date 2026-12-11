@@ -3,84 +3,69 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
-
-LOGS_PID=""
-
-# Seconds to wait for a service to come up before giving up. Without this the
-# readiness loops below can hang until the CI job's own time limit.
-READINESS_TIMEOUT=300
+WORK_DIR="$(mktemp -d)"
+MAVEN_IMAGE=maven:3.9.16-eclipse-temurin-25
+APP_CONTAINER=""
+BROWSER_CONTAINER=""
 
 cleanup() {
-  echo "Cleaning up..."
-  [ -n "$LOGS_PID" ] && kill "$LOGS_PID" 2>/dev/null || true
-  docker stop springboot-api 2>/dev/null || true
-  cd "$PROJECT_DIR" && docker compose down -v 2>/dev/null || true
+  if [ -n "$APP_CONTAINER" ]; then
+    docker rm -f "$APP_CONTAINER" >/dev/null || true
+  fi
+  if [ -n "$BROWSER_CONTAINER" ]; then
+    docker rm -f "$BROWSER_CONTAINER" >/dev/null || true
+  fi
+  if [ -d "$WORK_DIR/fusionauth" ]; then
+    (cd "$WORK_DIR/fusionauth" && docker compose down -v) || true
+  fi
+  # The containers write files as root, so delete them from a container first.
+  docker run --rm -v "$WORK_DIR:/work" alpine find /work -mindepth 1 -delete || true
+  rm -rf "$WORK_DIR"
 }
 trap cleanup EXIT
 
-# wait_for <description> <command...> - poll until the command succeeds or the
-# timeout expires, failing loudly rather than hanging.
-wait_for() {
-  local description="$1"; shift
-  local deadline=$(( SECONDS + READINESS_TIMEOUT ))
-  until "$@" > /dev/null 2>&1; do
-    if [ "$SECONDS" -ge "$deadline" ]; then
-      echo "Timed out after ${READINESS_TIMEOUT}s waiting for ${description}." >&2
-      return 1
-    fi
-    echo "  Waiting for ${description}..."
-    sleep 5
-  done
-  echo "${description} is ready."
-}
+cp -R "$PROJECT_DIR/fusionauth" "$WORK_DIR/fusionauth"
+# Give each run its own Compose resources and expose FusionAuth only
+# inside its container network namespace.
+export COMPOSE_PROJECT_NAME="springboot-api-test-$(basename "$WORK_DIR" | tr '[:upper:].' '[:lower:]-')"
+cat > "$WORK_DIR/fusionauth/docker-compose.override.yml" <<'YAML'
+services:
+  db:
+    container_name: !reset null
+  fusionauth:
+    container_name: !reset null
+    ports: !reset []
+YAML
+(cd "$WORK_DIR/fusionauth" && docker compose pull && docker compose up -d)
+FA_CONTAINER="$(cd "$WORK_DIR/fusionauth" && docker compose ps -q fusionauth)"
 
-# FusionAuth answers on its root URL before Kickstart has finished creating the
-# application, so both conditions have to be waited on separately.
-kickstart_done() {
-  curl -sf http://localhost:9011/api/application/e9fdb985-9173-4e01-9d73-ac2d60d1dc8e \
-    -H "Authorization: this_really_should_be_a_long_random_alphanumeric_value_but_this_still_works"
-}
+BROWSER_CONTAINER="$(docker run -d --network "container:$FA_CONTAINER" \
+  -v "$SCRIPT_DIR:/tests:ro" -w /tests -e NODE_PATH=/opt/quickstart-test/lib/node_modules \
+  mcr.microsoft.com/playwright:v1.63.0-noble sleep infinity)"
+docker exec "$BROWSER_CONTAINER" npm install -g --prefix /opt/quickstart-test @playwright/test@1.63.0
+# The admin login page only appears once Kickstart has finished.
+docker exec "$BROWSER_CONTAINER" timeout 480 bash -c \
+  'until curl -fsSL http://localhost:9011/admin/ 2>/dev/null | grep -q "<title>Login"; do sleep 3; done'
 
-# The API is protected, so an unauthenticated request returning 401 is what
-# tells us it is up and enforcing authentication.
-springboot_ready() {
-  [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8080/panic 2>/dev/null)" = "401" ]
-}
+# Build the API the way the guide does: generate it with Spring Initializr,
+# add the guide's files, and start it with the Maven wrapper.
+mkdir "$WORK_DIR/repo"
+APP_CONTAINER="$(docker run -d --network "container:$FA_CONTAINER" \
+  -v "$PROJECT_DIR/complete-application:/src:ro" -v "$WORK_DIR/repo:/repo" -w /repo "$MAVEN_IMAGE" bash -c \
+  'set -e
+   curl https://start.spring.io/starter.tgz -d type=maven-project -d dependencies=web,oauth2-resource-server -d bootVersion=4.2.0 -d javaVersion=17 -d baseDir=api -d artifactId=api -d name=api | tar -xzf -
+   diff /src/pom.xml api/pom.xml
+   cp /src/src/main/resources/application.properties api/src/main/resources/
+   cp /src/src/main/java/com/example/api/SecurityConfig.java /src/src/main/java/com/example/api/ForumController.java api/src/main/java/com/example/api/
+   cd api
+   ./mvnw spring-boot:run')"
+if ! docker exec "$BROWSER_CONTAINER" timeout 600 bash -c \
+  'until curl -sS -o /dev/null http://localhost:3000/ 2>/dev/null; do sleep 3; done'; then
+  docker logs "$APP_CONTAINER"
+  exit 1
+fi
 
-echo "Validating docker compose config..."
-cd "$PROJECT_DIR"
-docker compose -f docker-compose.yml config > /dev/null
-
-echo "Building complete-application..."
-docker run --rm -v "$PROJECT_DIR/complete-application:/app" -w /app maven:3.9-eclipse-temurin-17 mvn -q package -DskipTests
-
-echo "Pulling latest FusionAuth image..."
-docker compose pull
-
-echo "Starting FusionAuth..."
-docker compose up -d
-
-echo "Waiting for FusionAuth to be ready..."
-wait_for "FusionAuth" curl -sf http://localhost:9011
-
-echo "Waiting for Kickstart to finish (application to exist)..."
-wait_for "Kickstart" kickstart_done
-
-echo "Starting Spring Boot API app..."
-docker run --network host --name springboot-api --rm -v "$PROJECT_DIR/complete-application":/app -w /app maven:3.9-eclipse-temurin-17 mvn -q spring-boot:run &
-until docker inspect springboot-api > /dev/null 2>&1; do
-  sleep 1
-done
-docker logs -f springboot-api &
-LOGS_PID=$!
-
-echo "Waiting for Spring Boot API app to be ready..."
-wait_for "Spring Boot API app" springboot_ready
-
-echo "Running login/authorization tests..."
-"$SCRIPT_DIR/login-test.sh"
-TEST_EXIT_CODE=$?
-
-kill $LOGS_PID 2>/dev/null || true
-
-exit $TEST_EXIT_CODE
+if ! docker exec "$BROWSER_CONTAINER" /opt/quickstart-test/bin/playwright test integration.spec.js --output=/tmp/test-results; then
+  docker logs "$APP_CONTAINER"
+  exit 1
+fi
