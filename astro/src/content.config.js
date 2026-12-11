@@ -89,6 +89,8 @@ const articlesCollection = defineCollection({
     datePublished: z.date().optional(),
     description: z.string(),
     disableTOC: z.boolean().default(false),
+    // true lists every API field in On this page, false lists none; unset lists fields when the page has at most 75
+    tocFields: z.boolean().optional(),
     excludeFromNav: z.boolean().default(false),
     htmlTitle: z.string().optional(),
     markdownTitle: z.string().optional(),
@@ -122,6 +124,8 @@ const docsCollection = defineCollection({
     htmlTitle: z.string().optional(),
     markdownTitle: z.string().optional(),
     disableTOC: z.boolean().default(false),
+    // true lists every API field in On this page, false lists none; unset lists fields when the page has at most 75
+    tocFields: z.boolean().optional(),
     tags: z.string().optional(),
     route: z.boolean().default(true),
     order: z.number().default(1000),
