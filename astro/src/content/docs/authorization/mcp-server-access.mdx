@@ -147,20 +147,20 @@ If you see that output, congratulations, your [[MCP]] server example works! Unfo
 
 ## Adding OAuth Protection
 
-Let's add authentication to protect the [[MCP]] server, starting with configuration and ending with a fully protected [[MCP]] server.
+Let's add authentication to protect the [[MCP]] server, starting with configuration and ending with a fully protected MCP server.
 
 ### OAuth Protection For MCP Servers
 
 To protect an [[MCP]] server, you need to add:
 
 1. **Token Validation:** When a client sends a request, the [[MCP]] server must verify that the presented access token is valid.
-1. **Scope Enforcement:** [[MCP]] clients require specific scopes (permissions) to execute tools, and the [[MCP]] server must verify that the access token has the correct permissions for the tools being called.
-1. **User Context:** The [[MCP]] server may use the token to identify which user made the request, if functionality depends on which person is using the [[MCP]] client.
+1. **Scope Enforcement:** [[MCP]] clients require specific scopes (permissions) to execute tools, and the MCP server must verify that the access token has the correct permissions for the tools being called.
+1. **User Context:** The [[MCP]] server may use the token to identify which user made the request, if functionality depends on which person is using the MCP client.
 
 This guide uses the [JWT validation API](/docs/apis/jwt/validate-a-jwt) for token validation. This API verifies the token's signature and expiration using FusionAuth's public keys and returns the token claims, including scopes, if the token is valid.
 
 <Aside type="note">
-If you try to use FusionAuth's introspect endpoint, it will return a 401. Introspection requires that the credentials used to call the endpoint belong to the same application that issued the token. Because the [[MCP]] server is a separate FusionAuth application for each [[MCP]] client, it cannot introspect the client's tokens. See [this open GitHub issue](https://github.com/FusionAuth/fusionauth-issues/issues/3010) for details. The `/api/jwt/validate` endpoint does not have this restriction.
+If you try to use FusionAuth's introspect endpoint, it will return a 401. Introspection requires that the credentials used to call the endpoint belong to the same application that issued the token. Because the [[MCP]] server is a separate FusionAuth application for each MCP client, it cannot introspect the client's tokens. See [this open GitHub issue](https://github.com/FusionAuth/fusionauth-issues/issues/3010) for details. The `/api/jwt/validate` endpoint does not have this restriction.
 </Aside>
 
 ### Step 1: Add Configuration And Imports
@@ -185,7 +185,7 @@ Add the following code after the `logger` variable is declared:
 
 <ExtractedCode src="example-protected-mcp-server/server.snippet.token-verifier.py" lang="python" title="mcp-server/server.py"/>
 
-This code implements a token verifier that ensures that the [[MCP]] server responds only to authorized requests. To verify tokens, the [[MCP]] server:
+This code implements a token verifier that ensures that the [[MCP]] server responds only to authorized requests. To verify tokens, the MCP server:
 
 1. Calls the `/api/jwt/validate` endpoint. A successful response confirms the token is valid and returns a set of claims.
 1. Extracts scopes from the `scope` claim in the [[JWT]]. The [[MCP]] server uses these to enforce per-tool access control.
@@ -193,7 +193,7 @@ This code implements a token verifier that ensures that the [[MCP]] server respo
 
 The token stored by the [[MCP]] server is used by the `get_name` tool to get information from FusionAuth about the user who authenticated. In general the token will be exchanged for a different one and used for requests from downstream servers.
 
-The [[MCP]] server should never forward the access token provided to downstream services. This is prohibited by the [token passthrough section](https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices#token-passthrough) of the [[MCP]] security best practices document. How the [[MCP]] server properly accesses such resources is beyond the scope of this guide.
+The [[MCP]] server should never forward the access token provided to downstream services. This is prohibited by the [token passthrough section](https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices#token-passthrough) of the MCP security best practices document. How the MCP server properly accesses such resources is beyond the scope of this guide.
 
 ### Step 3: Enable OAuth On The MCP Server
 
@@ -201,7 +201,7 @@ Wire up authentication to the server by replacing the basic `mcp = FastMCP(...)`
 
 <ExtractedCode src="example-protected-mcp-server/server.snippet.mcp-init.py" lang="python" title="mcp-server/server.py"/>
 
-This code configures the [[MCP]] server's protected resource metadata, which advertises available [[authorization server]] details to [[MCP]] clients. This updated initialization does the following:
+This code configures the [[MCP]] server's protected resource metadata, which advertises available [[authorization server]] details to MCP clients. This updated initialization does the following:
 
 * **Creates a token verifier with `required_scopes=["get_name"]`:** Only tokens containing the `get_name` scope can execute tools. The [[MCP]] server framework enforces this automatically before each tool call.
 * **Sets `scopes_supported` on `RemoteAuthProvider`:** This tells [[MCP]] clients which scopes to request during the OAuth flow. Including `openid` and `profile` ensures FusionAuth returns user profile data from the UserInfo endpoint.
@@ -267,7 +267,7 @@ Let's get a valid access token for a user.
 
 ## Registering MCP Clients As OAuth Clients
 
-The first step is to register anything that is going to be requesting a token as an OAuth client. Before [[MCP]] clients like Claude Desktop or Cursor can connect to your protected [[MCP]] server, you need to register them in FusionAuth.
+The first step is to register anything that is going to be requesting a token as an OAuth client. Before [[MCP]] clients like Claude Desktop or Cursor can connect to your protected MCP server, you need to register them in FusionAuth.
 
 <Aside type="tip">
 This guide registers each [[MCP]] client ahead of time, before it connects to FusionAuth. For example, you can do this registration on demand using the API in a developer portal. FusionAuth doesn't support [Dynamic Client Registration](https://github.com/FusionAuth/fusionauth-issues/issues/1125).
@@ -277,19 +277,19 @@ As of version `1.70.0`, [[MCP]] clients that publish a [Client ID Metadata Docum
 
 ### The Registration Process
 
-Each [[MCP]] client needs its own dedicated OAuth application in FusionAuth. This means if you want to support both Claude Desktop and Cursor, you register two separate applications. When an [[MCP]] client initiates the OAuth grant, it looks like this:
+Each [[MCP]] client needs its own dedicated OAuth application in FusionAuth. This means if you want to support both Claude Desktop and Cursor, you register two separate applications. When an MCP client initiates the OAuth grant, it looks like this:
 
 1. The [[MCP]] client redirects the user to FusionAuth to log in.
 1. The user authenticates.
 1. The user approves the requested scopes.
 1. FusionAuth redirects the user back to the [[MCP]] client with an authorization code.
 1. The [[MCP]] client exchanges the code for an access token.
-1. The [[MCP]] client passes the token to the [[MCP]] server with each request.
+1. The [[MCP]] client passes the token to the MCP server with each request.
 
 For the OAuth grant to work, FusionAuth needs to know:
 
 * which redirect URLs are allowed for each [[MCP]] client
-* whether [[PKCE]] is required (many [[MCP]] clients use [[PKCE]] for security)
+* whether [[PKCE]] is required (many [[MCP]] clients use PKCE for security)
 * which OAuth grants are enabled
 * the resource URL, which is the [[MCP]] server
 
@@ -389,7 +389,7 @@ It also outputs a test user that you'll use to log in to FusionAuth when prompte
 
 ## Configuring Your MCP Client
 
-Next, configure the [[MCP]] client to connect to the OAuth-protected [[MCP]] server. The script output this JSON:
+Next, configure the [[MCP]] client to connect to the OAuth-protected MCP server. The script output this JSON:
 
 ```json title="claude_desktop_config.json"
 {
@@ -418,7 +418,7 @@ Not every client will need this exact configuration. The important configuration
 * the callback port: `3334`
 * the OAuth client information, including the `client_id` and the `scope` values
 
-The best way to set up your [[MCP]] client is to follow the instructions from its documentation. Here are instructions for some common [[MCP]] clients.
+The best way to set up your [[MCP]] client is to follow the instructions from its documentation. Here are instructions for some common MCP clients.
 
 * [ChatGPT](https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt)
 * [Claude](https://support.claude.com/en/articles/11176164-use-connectors-to-extend-claude-s-capabilities)
@@ -428,7 +428,7 @@ The best way to set up your [[MCP]] client is to follow the instructions from it
 
 ## Testing The Protected Server
 
-Restart your [[MCP]] client, if needed, to load the new configuration. When your [[MCP]] client starts, it does the following:
+Restart your [[MCP]] client, if needed, to load the new configuration. When your MCP client starts, it does the following:
 
 1. Discovers the OAuth configuration from the [[MCP]] server.
 1. Opens your browser to FusionAuth's login page.
@@ -464,7 +464,7 @@ If you see an "Invalid redirect_uri" error, your [[MCP]] client is using a port 
 
 ### Use The Protected Tool
 
-Once authorized, your [[MCP]] client has access to the [[MCP]] server's tools. Ask your [[MCP]] client:
+Once authorized, your [[MCP]] client has access to the MCP server's tools. Ask your MCP client:
 
 ```
 call the get_name tool
@@ -498,27 +498,27 @@ This example demonstrates the core patterns for OAuth-protected [[MCP]] servers.
 * **Token caching:** Cache token validation responses to avoid calling FusionAuth's [[JWT]] validation endpoint on every request. Set the cache TTL to match token expiration.
 * **Refresh tokens:** Configure your FusionAuth application to issue refresh tokens for long-lived sessions by enabling the refresh grant and requesting the `offline_access` scope. `mcp-remote` stores tokens in `~/.mcp-auth` and handles token refresh automatically. Support for the refresh grant varies across other [[MCP]] clients, so check your client's documentation.
 * **Multiple scopes:** As you add more tools, create specific scopes for each set of tools and configure the token verifier to require the appropriate scopes.
-* **Monitoring:** Log token validations and tool calls in the [[MCP]] server. In FusionAuth, use the [login records API](/docs/apis/login/search) to track which users have authenticated against which [[MCP]] clients and when.
+* **Monitoring:** Log token validations and tool calls in the [[MCP]] server. In FusionAuth, use the [login records API](/docs/apis/login/search) to track which users have authenticated against which MCP clients and when.
 * **Rate limiting:** Implement per-user [[rate limits]] in the [[MCP]] server and return HTTP `429` responses when limits are exceeded.
 * **Preregistering clients at scale:** If you need to onboard many [[MCP]] clients, automate registration by modifying the setup script to create many applications.
 
 ## Deploying A Remote MCP Server
 
-For a production deployment, you would host the [[MCP]] server on a remote machine and connect to it over HTTPS. The [[MCP]] server code requires no changes. The only differences are infrastructure, configuration, and how [[MCP]] clients connect.
+For a production deployment, you would host the [[MCP]] server on a remote machine and connect to it over HTTPS. The MCP server code requires no changes. The only differences are infrastructure, configuration, and how MCP clients connect.
 
 ### Infrastructure Requirements
 
 For a remote deployment you need:
 
 * A server hosting your [[MCP]] server, accessible over the internet.
-* A reverse proxy such as [Caddy](https://caddyserver.com/) (which handles [[TLS]] certificates automatically) or [[TLS]] configured directly on your load balancer to serve HTTPS on the [[MCP]] server endpoint.
+* A reverse proxy such as [Caddy](https://caddyserver.com/) (which handles [[TLS]] certificates automatically) or TLS configured directly on your load balancer to serve HTTPS on the [[MCP]] server endpoint.
 * A publicly accessible FusionAuth instance, since the OAuth browser redirect requires the user's browser to reach FusionAuth.
 
 ### Server Configuration
 
 The [`protected-remote-mcp`](https://github.com/fusionauth/fusionauth-example-protected-mcp-server/tree/main/protected-remote-mcp) folder of the example repository contains a `docker-compose.yml` that runs only the [[MCP]] server, with no FusionAuth or database. Copy it to your server and set the following environment variables when starting:
 
-* `MCP_SERVER_URL`. Set this to your server's public HTTPS URL (e.g. `https://mcp.example.com`). The [[MCP]] server uses this to construct the OAuth metadata that [[MCP]] clients discover.
+* `MCP_SERVER_URL`. Set this to your server's public HTTPS URL (e.g. `https://mcp.example.com`). The [[MCP]] server uses this to construct the OAuth metadata that MCP clients discover.
 * `FUSIONAUTH_URL`. Set this to your FusionAuth instance's public URL. The [[MCP]] server uses this to validate tokens internally.
 * `FUSIONAUTH_EXTERNAL_URL`. Set this to the same value. This is the URL that [[MCP]] clients use in their browser to complete the OAuth flow. In containerized deployments where FusionAuth is reachable internally at a different address, the two can differ.
 
@@ -542,6 +542,6 @@ python setup_clients.py \
   --mcp-server-url https://mcp.example.com
 ```
 
-Consult the documentation to connect your preferred agentic frameworks or other [[MCP]] clients. Since you added the [[MCP]] clients using the script, you'll want to set up pre-registered [[MCP]] clients. If your client needs a client secret, modify the setup script to print that out.
+Consult the documentation to connect your preferred agentic frameworks or other [[MCP]] clients. Since you added the MCP clients using the script, you'll want to set up pre-registered MCP clients. If your client needs a client secret, modify the setup script to print that out.
 
-Supporting pre-registered clients is required by the [[MCP]] specification, so every [[MCP]] client should work.
+Supporting pre-registered clients is required by the [[MCP]] specification, so every MCP client should work.

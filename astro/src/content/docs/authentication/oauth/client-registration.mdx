@@ -26,7 +26,7 @@ Someone has to create the Application before the client can log in. That doesn't
 
 <AvailableSince since="1.70.0"/>
 
-With [[CIMD]], the `client_id` is an HTTPS URL, such as `https://chatgpt.com/oauth/client.json`. The client hosts a JSON document at that URL describing itself, including its name and redirect URIs. [[CIMD]] is defined in [draft-ietf-oauth-client-id-metadata-document](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/), and the [MCP authorization spec](https://modelcontextprotocol.io/specification/draft/basic/authorization) uses it for client registration.
+With [[CIMD]], the `client_id` is an HTTPS URL, such as `https://chatgpt.com/oauth/client.json`. The client hosts a JSON document at that URL describing itself, including its name and redirect URIs. CIMD is defined in [draft-ietf-oauth-client-id-metadata-document](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/), and the [MCP authorization spec](https://modelcontextprotocol.io/specification/draft/basic/authorization) uses it for client registration.
 
 You don't register [[CIMD]] clients one at a time. Instead, you tell FusionAuth which origins to trust by creating a [CIMD domain](/docs/concepts/types/cimd-domains) for each one, for example `https://chatgpt.com`. You can configure scopes, consent, resource URIs, and lambdas for each domain.
 
@@ -59,9 +59,9 @@ To see which clients have registered, use the [Search for CIMD Client Registrati
 
 FusionAuth sends a [CIMD Registration Success](/docs/events/reference/cimd/cimd-registration-success) event when it registers a client or updates a registration, and a [CIMD Registration Failed](/docs/events/reference/cimd/cimd-registration-failed) event when it can't. Every failure also writes an Error entry to the Event Log. A rate limited request also writes an Information entry. With **Enable debug logging** on the [[CIMD]] domain, FusionAuth writes a Debug entry when it creates a registration, refreshes one after its cache expires, or adds a new resource to an existing one.
 
-Logins through a [[CIMD]] client appear in login records and login reports under the [[CIMD]] domain's Id as the `applicationId`, even though the user has no registration for an Application with that Id. FusionAuth records these logins against the domain's backing Application, whose Id matches the [[CIMD]] domain's Id. They roll up into the aggregated login data that the [Report APIs](/docs/apis/reports/) use. The [User Login Success](/docs/events/reference/user/login/user-login-success) and [User Login Failed](/docs/events/reference/user/login/user-login-failed) events work differently: they leave out `applicationId` and include the [[CIMD]] domain's Id as `cimdDomainId`.
+Logins through a [[CIMD]] client appear in login records and login reports under the CIMD domain's Id as the `applicationId`, even though the user has no registration for an Application with that Id. FusionAuth records these logins against the domain's backing Application, whose Id matches the CIMD domain's Id. They roll up into the aggregated login data that the [Report APIs](/docs/apis/reports/) use. The [User Login Success](/docs/events/reference/user/login/user-login-success) and [User Login Failed](/docs/events/reference/user/login/user-login-failed) events work differently: they leave out `applicationId` and include the CIMD domain's Id as `cimdDomainId`.
 
-In the Admin UI, a [[CIMD]] client's sessions appear on the user's <Breadcrumb>Sessions</Breadcrumb> tab under <Breadcrumb>Users -> A User</Breadcrumb>. Their Application column shows **Single sign-on** instead of the client or [[CIMD]] domain name, because the domain's backing Application isn't listed in the Admin UI.
+In the Admin UI, a [[CIMD]] client's sessions appear on the user's <Breadcrumb>Sessions</Breadcrumb> tab under <Breadcrumb>Users -> A User</Breadcrumb>. Their Application column shows **Single sign-on** instead of the client or CIMD domain name, because the domain's backing Application isn't listed in the Admin UI.
 
 ### What CIMD Clients Can't Do
 
@@ -71,19 +71,19 @@ FusionAuth reads only `client_id`, `client_name`, `client_uri`, and `redirect_ur
 
 A [[CIMD]] client's access token can't authenticate the FusionAuth APIs that accept a user's [[JWT]] in place of an API key, such as the [Login API](/docs/apis/login/), the [JWT](/docs/apis/jwt/issue-a-jwt) issue and refresh APIs, the [Change Password API](/docs/apis/users/change-password), and the two-factor APIs. Use the token with your own [[resource server]], the [Userinfo](/docs/apis/oauth/userinfo) endpoint, or the [Introspect](/docs/apis/oauth/introspect) endpoint instead.
 
-FusionAuth recognizes a [[CIMD]] client's token by its `aud` claim, which is always exactly `["<client_id URL>", "<resource>"]`. Don't change `aud` in a [[JWT]] populate lambda for a [[CIMD]] domain, because FusionAuth won't recognize the token as a [[CIMD]] token.
+FusionAuth recognizes a [[CIMD]] client's token by its `aud` claim, which is always exactly `["<client_id URL>", "<resource>"]`. Don't change `aud` in a [[JWT]] populate lambda for a CIMD domain, because FusionAuth won't recognize the token as a CIMD token.
 
 ### Limitations
 
-* [[CIMD]] works with every identity provider type except [[SAML]] v2 IdP-initiated login. IdP-initiated [[SAML]] login doesn't work with [[CIMD]] clients.
+* [[CIMD]] works with every identity provider type except [[SAML]] v2 IdP-initiated login. IdP-initiated SAML login doesn't work with CIMD clients.
 * An identity provider can't create user registrations for a [[CIMD]] domain.
-* A [[CIMD]] domain's Id isn't a valid `client_id`. FusionAuth rejects it with an `invalid_client` error. A [[CIMD]] client must use the URL of its metadata document.
+* A [[CIMD]] domain's Id isn't a valid `client_id`. FusionAuth rejects it with an `invalid_client` error. A CIMD client must use the URL of its metadata document.
 
 For more information, see [Identity Providers](/docs/concepts/types/cimd-domains#identity-providers) and [CIMD Domains: Fixed OAuth Behavior](/docs/concepts/types/cimd-domains#fixed-oauth-behavior).
 
 ## Dynamic Client Registration
 
-[Dynamic Client Registration](https://datatracker.ietf.org/doc/html/rfc7591) ([[DCR]]) is an older way to solve the same problem. Under [[DCR]], the client calls a registration endpoint on the authorization server, and the server creates and stores a new client record for every caller. FusionAuth doesn't support [[DCR]]; you can follow [GitHub issue #1125](https://github.com/FusionAuth/fusionauth-issues/issues/1125) for updates. [[CIMD]] covers the [[MCP]] use case with less stored state, since the client's metadata stays on the client's own server.
+[Dynamic Client Registration](https://datatracker.ietf.org/doc/html/rfc7591) ([[DCR]]) is an older way to solve the same problem. Under DCR, the client calls a registration endpoint on the authorization server, and the server creates and stores a new client record for every caller. FusionAuth doesn't support DCR; you can follow [GitHub issue #1125](https://github.com/FusionAuth/fusionauth-issues/issues/1125) for updates. [[CIMD]] covers the [[MCP]] use case with less stored state, since the client's metadata stays on the client's own server.
 
 ## Choosing An Approach
 
@@ -93,12 +93,12 @@ For more information, see [Identity Providers](/docs/concepts/types/cimd-domains
 | `client_id` | The Application Id | The URL of the client's metadata document |
 | Where the client's metadata lives | The Application | The client's document, cached by FusionAuth |
 | What you configure | One Application per client | One [[CIMD]] domain per trusted origin |
-| Client authentication | Client secret or none, with or without [[PKCE]] | None. [[PKCE]] is required |
+| Client authentication | Client secret or none, with or without [[PKCE]] | None. PKCE is required |
 | Grants | Any grant FusionAuth supports | `authorization_code` and `refresh_token` |
 | Consent | Configurable, including skipping it for first-party apps | Always prompts at least once |
 | Removing access | Delete or deactivate the Application | Delete the [[CIMD]] domain, or revoke the client with a registration lambda |
 
-Use static registration for clients you know about. Use [[CIMD]] when clients you don't know in advance need to log in, such as [[MCP]] clients like ChatGPT and claude.ai connecting to your [[MCP]] server.
+Use static registration for clients you know about. Use [[CIMD]] when clients you don't know in advance need to log in, such as [[MCP]] clients like ChatGPT and claude.ai connecting to your MCP server.
 
 ## Next Steps
 

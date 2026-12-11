@@ -191,10 +191,10 @@ Each [[Tenant::tenant]] has its own settings.
 
 The name can be the term, an alias, or an abbreviation, in any case.
 
-Link every use of a glossary abbreviation on a page:
+Link glossary abbreviations as follows:
 
-* At the first use, write the full name followed by the abbreviation in parentheses, and link the whole phrase: `[[RBAC::Role-Based Access Control (RBAC)]]`.
-* After the first use, write only the abbreviation, and link each use: `[[RBAC]]`.
+* At the first use on a page, write the full name followed by the abbreviation in parentheses, and link the whole phrase: `[[RBAC::Role-Based Access Control (RBAC)]]`.
+* After the first use, write only the abbreviation. Link the first use in each paragraph, list item, or table row, and leave later uses in the same paragraph as plain text, so links don't crowd together: `[[RBAC]]`, then `RBAC`.
 * For a plural, keep the plural in the label: `[[JWT::JWTs]]`.
 
 For a term without an abbreviation, mark the term where a reader might not know the term, usually at the first use on a page.

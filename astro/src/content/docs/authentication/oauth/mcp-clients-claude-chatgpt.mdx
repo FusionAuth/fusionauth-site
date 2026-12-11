@@ -31,7 +31,7 @@ When a user adds your [[MCP]] server to claude.ai or ChatGPT, the app:
 1. Calls the [[MCP]] server, gets a `401`, and reads the server's protected resource metadata to find FusionAuth.
 1. Reads FusionAuth's discovery document and sees that FusionAuth supports [[CIMD]].
 1. Sends the user to FusionAuth to log in, using the URL of its own metadata document as the `client_id` and the [[MCP]] server URL as the `resource`.
-1. Receives an access token whose `aud` claim contains the app's `client_id` URL and the [[MCP]] server URL, and sends that token on every [[MCP]] request.
+1. Receives an access token whose `aud` claim contains the app's `client_id` URL and the [[MCP]] server URL, and sends that token on every MCP request.
 
 FusionAuth handles the app's [[redirect URIs]] and client authentication on its own, using the app's metadata document. Your job is to tell FusionAuth which origins to trust and which [[MCP]] server they may access.
 
@@ -53,7 +53,7 @@ FusionAuth handles the app's [[redirect URIs]] and client authentication on its 
    * Set **Name** to `Claude`.
    * Set **Tenant** to the Tenant from the first step.
    * On the <Breadcrumb>General</Breadcrumb> tab, set **Domain** to `https://claude.ai`.
-   * Add your [[MCP]] server URL to **Authorized resource URIs**, exactly as [[MCP]] clients send it, such as `https://mcp.example.com/mcp`. A difference in the path or a trailing slash counts as a mismatch. Without at least one authorized resource URI, no client on this domain can log in.
+   * Add your [[MCP]] server URL to **Authorized resource URIs**, exactly as MCP clients send it, such as `https://mcp.example.com/mcp`. A difference in the path or a trailing slash counts as a mismatch. Without at least one authorized resource URI, no client on this domain can log in.
 
    <Screenshot id="cimd-domain-add-authorized-resource-uris" url="/admin/cimd-domain/add" alt="The Add CIMD domain form with the Authorized resource URIs field highlighted." >
      <Highlight selector=".form-row:has([name='domain.authorizedResourceUris'])" />
@@ -64,7 +64,7 @@ FusionAuth handles the app's [[redirect URIs]] and client authentication on its 
 
 1. Click <Breadcrumb>Save</Breadcrumb>.
 
-1. Add the custom scopes your [[MCP]] server requires. On the <Breadcrumb>CIMD Domains</Breadcrumb> list, click the <Icon name="code"/> action for the domain, then click the <Icon name="plus"/> button and enter the scope **Name**, such as `get_name`. Repeat for each scope. [[MCP]] clients usually request the scopes listed in the server's `scopes_supported` metadata, and FusionAuth rejects a request for any scope that isn't enabled on the domain.
+1. Add the custom scopes your [[MCP]] server requires. On the <Breadcrumb>CIMD Domains</Breadcrumb> list, click the <Icon name="code"/> action for the domain, then click the <Icon name="plus"/> button and enter the scope **Name**, such as `get_name`. Repeat for each scope. MCP clients usually request the scopes listed in the server's `scopes_supported` metadata, and FusionAuth rejects a request for any scope that isn't enabled on the domain.
 
 1. Repeat these steps for ChatGPT, with **Name** set to `ChatGPT` and **Domain** set to `https://chatgpt.com`. Use the same authorized resource URIs and scopes.
 
@@ -75,7 +75,7 @@ FusionAuth handles the app's [[redirect URIs]] and client authentication on its 
    curl https://auth.example.com/.well-known/openid-configuration/<tenantId>
    ```
 
-   The response should contain `"client_id_metadata_document_supported": true`, and the `authorization_endpoint` and `token_endpoint` values should end with `/<tenantId>`. If the value is `false`, either the license doesn't include [[CIMD]] or the Tenant has no [[CIMD]] domains.
+   The response should contain `"client_id_metadata_document_supported": true`, and the `authorization_endpoint` and `token_endpoint` values should end with `/<tenantId>`. If the value is `false`, either the license doesn't include [[CIMD]] or the Tenant has no CIMD domains.
 
 </Steps>
 
@@ -90,7 +90,7 @@ To accept any [[MCP]] client instead of only claude.ai and ChatGPT, create a sin
    FusionAuth serves discovery at `/.well-known/openid-configuration/<tenantId>`, which is where [[MCP]] clients look for an [[authorization server]] URL that has a path. FusionAuth doesn't serve `/.well-known/oauth-authorization-server`, so clients fall back to OpenID Connect discovery. Every [[CIMD]] request must identify the Tenant, and the endpoints in the Tenant's discovery document already include the Tenant Id.
 
 
-1. Set `resource` in the protected resource metadata to the [[MCP]] server URL you added to **Authorized resource URIs**. [[MCP]] clients send this value as the `resource` parameter, and FusionAuth rejects it with `invalid_target` unless it matches an authorized resource URI exactly.
+1. Set `resource` in the protected resource metadata to the [[MCP]] server URL you added to **Authorized resource URIs**. MCP clients send this value as the `resource` parameter, and FusionAuth rejects it with `invalid_target` unless it matches an authorized resource URI exactly.
 
 1. List the scopes the server requires in `scopes_supported`, matching the custom scopes on the [[CIMD]] domains.
 
@@ -138,7 +138,7 @@ When FusionAuth rejects a request before it can safely redirect back to the app,
 
 | Error description | Cause and fix |
 |---|---|
-| `client_id: <url> is not valid.` | The app's `client_id` URL doesn't match any [[CIMD]] domain in the Tenant. Create a [[CIMD]] domain for the origin of the URL in the message. |
+| `client_id: <url> is not valid.` | The app's `client_id` URL doesn't match any [[CIMD]] domain in the Tenant. Create a CIMD domain for the origin of the URL in the message. |
 | `The request is missing a required parameter: tenantId` | The app used endpoints without a Tenant Id. Point `authorization_servers` at `https://auth.example.com/<tenantId>`. |
 | `A CIMD client requires exactly one resource parameter.` | The app didn't send a `resource`, or sent more than one. Check that the [[MCP]] server's protected resource metadata includes `resource`. |
 | `Invalid resource [<url>]. The requested resource is not on the list of authorized resource URIs for this application.` | The `resource` doesn't exactly match an **Authorized resource URI** on the [[CIMD]] domain. Add the URL from the message, including any path and trailing slash. |
