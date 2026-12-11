@@ -18,6 +18,20 @@ npm install
 npm start
 ```
 
+## JWT Revocation
+
+Rejects revoked JWTs in an API, using the `jwt.refresh-token.revoke` event. The listener handles revocation of one refresh token, all of a user's refresh tokens, and all refresh tokens for an Application.
+
+To run:
+
+```
+cd jwt-revocation/
+npm install
+npm start
+```
+
+The listener runs on port 3031. The Kickstart file creates a `Todo API` Application that signs JWTs with an RS256 key, a `todo-user@example.com` user, and a webhook that sends the event to the listener.
+
 ## Signature Verification
 
 Demonstrates how to verify signed webhook events (available since 1.48.0).
