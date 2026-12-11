@@ -274,7 +274,8 @@ const config = defineConfig({
     }),
     indexPages(),
     buildSitemap(),
-    astroToc({ articleSelector: ['article.fusion-article section', 'article.fusion-article', 'article', 'main'] }),
+    // list API fields in On this page, except on pages with more than 75, such as the Users and Tenants APIs
+    astroToc({ articleSelector: ['article.fusion-article section', 'article.fusion-article', 'article', 'main'], maxFields: 75 }),
     genMarkdownPages({
       pageFilter: (url) => !url.startsWith('/articles/') && url !== '/articles.md' && !url.startsWith('/blog/'),
       // the download widget is an iframe for the marketing site, not a docs page

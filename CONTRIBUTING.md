@@ -211,6 +211,7 @@ The schema lives in `astro/src/content.config.js`. `title` and `description` are
 | `excludeFromNav` | Set to `true` to hide the page from `ChildCards` and `PageNav`. The page still builds. |
 | `icon`, `darkIcon`, `cardImage` | Images for card grids. |
 | `disableTOC` | Hides the table of contents. |
+| `tocFields` | On this page lists each API field when the page has 75 fields or fewer. Set to `true` to list the fields on a longer page, or `false` to leave them out. To list one block's fields on a longer page, use `<APIBlock toc>`. |
 | `canonicalUrl` | Overrides the canonical URL. |
 
 The sidebar builds itself from the folder structure. A folder's title and order come from the folder's `index.mdx`.
