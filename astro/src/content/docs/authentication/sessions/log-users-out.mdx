@@ -51,20 +51,20 @@ The following steps use Express code from the [SSO example repository](https://g
 
    <ExtractedCode lang="javascript" src="example-node-sso/index.snippet.logoutpageroute.js" title="Redirect to FusionAuth on logout" />
 
-   FusionAuth ends the SSO session, loads every **Logout URL** in the Tenant in hidden iframes, and redirects to the **Logout URL** of the Application that started the logout.
+   FusionAuth ends the [[SSO]] session, loads every **Logout URL** in the Tenant in hidden iframes, and redirects to the **Logout URL** of the Application that started the logout.
 </Steps>
 
 ### Log Out of One Application
 
-Set the Application's **Logout behavior** to `Redirect only`. Logout from that Application then ends the SSO session and redirects, without loading the other applications' **Logout URL**.
+Set the Application's **Logout behavior** to `Redirect only`. Logout from that Application then ends the [[SSO]] session and redirects, without loading the other applications' **Logout URL**.
 
 <Screenshot id="authenticate-application-oauth-logout-behavior" url="/admin/application/edit?applicationId=e9fdb985-9173-4e01-9d73-ac2d60d1dc8e&tenantId=30663132-6464-6665-3032-326466613934#oauth" crop="#screenshot-band" cropPadding={0} alt="The Logout behavior field on the Application OAuth tab.">
   <Highlight selector="#application_oauthConfiguration_logoutBehavior-form-row" />
 </Screenshot>
 
-The other applications keep their sessions until the sessions expire. Because the SSO session ended, the next login redirect from any application shows the login form.
+The other applications keep their sessions until the sessions expire. Because the [[SSO]] session ended, the next login redirect from any application shows the login form.
 
-To end only the application session and keep the SSO session, end the application session without redirecting to `/oauth2/logout`. FusionAuth then logs the user back in at the next login redirect.
+To end only the application session and keep the [[SSO]] session, end the application session without redirecting to `/oauth2/logout`. FusionAuth then logs the user back in at the next login redirect.
 
 For finer control, such as logging out of two applications but not a third, use [centralized sessions](/docs/authentication/sessions/centralized-sessions) and revoke the refresh tokens you choose.
 
@@ -96,13 +96,13 @@ FusionAuth ends the account management session, then continues to `/oauth2/logou
 
 ### Log Out From a Shared Device
 
-On kiosks and shared computers, the next user must not inherit a session. Change the theme of the kiosk Application so FusionAuth creates no SSO session. For the theme change, see [Create the SSO Session at Login](/docs/authentication/sessions/enable-sso#create-the-sso-session-at-login). Then end the application session on logout and after a short idle period.
+On kiosks and shared computers, the next user must not inherit a session. Change the theme of the kiosk Application so FusionAuth creates no [[SSO]] session. For the theme change, see [Create the SSO Session at Login](/docs/authentication/sessions/enable-sso#create-the-sso-session-at-login). Then end the application session on logout and after a short idle period.
 
 ## Revoke the Refresh Token at Logout
 
-`/oauth2/logout` ends the SSO session but leaves the Application's refresh tokens valid. An application that requested the `offline_access` scope holds a refresh token until the token expires. The refresh token stays on the user's <Breadcrumb>Sessions</Breadcrumb> tab, and anyone with a copy can still get new access tokens.
+`/oauth2/logout` ends the [[SSO]] session but leaves the Application's refresh tokens valid. An application that requested the `offline_access` scope holds a refresh token until the token expires. The refresh token stays on the user's <Breadcrumb>Sessions</Breadcrumb> tab, and anyone with a copy can still get new access tokens.
 
-When your application holds the refresh token, revoke the refresh token with [`/api/logout`](/docs/apis/login/logout) first. Then redirect the browser to `/oauth2/logout` to end the SSO session. With `All applications`, FusionAuth also loads the other applications' **Logout URL** before the final redirect:
+When your application holds the refresh token, revoke the refresh token with [`/api/logout`](/docs/apis/login/logout) first. Then redirect the browser to `/oauth2/logout` to end the [[SSO]] session. With `All applications`, FusionAuth also loads the other applications' **Logout URL** before the final redirect:
 
 ```mermaid title="Logout that revokes the refresh token before ending the SSO session."
 sequenceDiagram
@@ -130,11 +130,11 @@ curl -X POST https://auth.example.com/api/logout \
   -d '{"refreshToken": "<refresh token>"}'
 ```
 
-FusionAuth denies cross-origin requests by default. When a browser app calls `/api/logout` from another origin, turn on **Enable CORS**. Then add the app's origin to **Allowed origins**, `POST` to **Allowed methods**, and `Content-Type` to **Allowed headers**. For every CORS setting, see the [CORS Reference](/docs/security/clients/cors).
+FusionAuth denies cross-origin requests by default. When a browser app calls `/api/logout` from another origin, turn on **Enable CORS**. Then add the app's origin to **Allowed origins**, `POST` to **Allowed methods**, and `Content-Type` to **Allowed headers**. For every [[CORS]] setting, see the [CORS Reference](/docs/security/clients/cors).
 
 The FusionAuth SDKs don't revoke the refresh token at logout. The SDKs also don't expose the refresh token, so your app can't call `/api/logout` with the token:
 
-* The [web SDKs](/docs/sdks/web-sdk-configuration) redirect to the [hosted backend](#log-out-with-the-hosted-backend) logout route by default. In DPoP mode, the web SDKs delete the stored tokens and redirect to `/oauth2/logout`.
+* The [web SDKs](/docs/sdks/web-sdk-configuration) redirect to the [hosted backend](#log-out-with-the-hosted-backend) logout route by default. In [[DPoP]] mode, the web SDKs delete the stored tokens and redirect to `/oauth2/logout`.
 * The [Swift SDK](/docs/sdks/swift-sdk) and the [Kotlin SDK](/docs/sdks/android-sdk) always request `offline_access`. FusionAuth issues a refresh token whenever the Application generates refresh tokens. At logout, the SDKs delete the stored tokens and redirect to `/oauth2/logout`.
 
 To revoke the refresh token, call the [Revoke Refresh Tokens API](/docs/apis/jwt/revoke-refresh-tokens) from your server with the user Id and the Application Id. Revoking by user Id and Application Id also logs the user out of the Application on other devices.
@@ -143,13 +143,13 @@ To limit how long an unrevoked refresh token works, shorten the refresh token li
 
 ## Log Out With the Hosted Backend
 
-The [hosted backend](/docs/apis/hosted-backend) logout route, `/app/logout/{client_id}`, deletes the `app.at`, `app.rt`, `app.idt`, and `app.at_exp` cookies. The route then redirects the browser to `/oauth2/logout`, which ends the SSO session and loads each **Logout URL**.
+The [hosted backend](/docs/apis/hosted-backend) logout route, `/app/logout/{client_id}`, deletes the `app.at`, `app.rt`, `app.idt`, and `app.at_exp` cookies. The route then redirects the browser to `/oauth2/logout`, which ends the [[SSO]] session and loads each **Logout URL**.
 
 The route doesn't revoke the refresh token from the `app.rt` cookie. The refresh token stays valid in FusionAuth until the token expires. The `app.rt` cookie is HttpOnly, so browser code can't read the refresh token to call `/api/logout`. To revoke the refresh token, call the [Revoke Refresh Tokens API](/docs/apis/jwt/revoke-refresh-tokens) from your server with the user Id and the Application Id. The web SDKs use the hosted backend by default, so `startLogout` follows the same flow.
 
 ## Log Out After a Login API Login
 
-When your application logs users in with the [Login API](/docs/apis/login/authenticate), FusionAuth creates no SSO session. What logout ends depends on whether the Application generates refresh tokens:
+When your application logs users in with the [Login API](/docs/apis/login/authenticate), FusionAuth creates no [[SSO]] session. What logout ends depends on whether the Application generates refresh tokens:
 
 * When the Application generates refresh tokens, the refresh token is the session. Call [`/api/logout`](/docs/apis/login/logout) with the refresh token. FusionAuth revokes the refresh token and deletes the `access_token` and `refresh_token` cookies. To revoke every refresh token the user holds, set **`global`** to `true`.
 * When the Application doesn't generate refresh tokens, FusionAuth holds no session to end. Discard the access token in your application. When the browser holds the `access_token` cookie from the Login API, call `/api/logout` to delete the cookie.

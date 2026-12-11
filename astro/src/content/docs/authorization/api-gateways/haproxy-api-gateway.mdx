@@ -7,9 +7,9 @@ import FrameworkIntegrationTutorialList from 'src/content/docs/_shared/_framewor
 
 [HAProxy](https://www.haproxy.com) is a popular load balancer that can also be used as an [API Gateway](https://www.haproxy.com/blog/using-haproxy-as-an-api-gateway-part-1/).
 
-You can configure HAProxy to handle authorization to services through JSON Web Tokens (JWTs) issued on behalf of a user authenticated by an identity provider.
+You can configure HAProxy to handle authorization to services through JSON Web Tokens ([[JWT::JWTs]]) issued on behalf of a user authenticated by an identity provider.
 
-In this document, you'll learn how to set up HAProxy with FusionAuth as the identity provider to protect an HTTP service using JWTs.
+In this document, you'll learn how to set up HAProxy with FusionAuth as the identity provider to protect an HTTP service using [[JWT::JWTs]].
 
 ## Prerequisites
 
@@ -17,7 +17,7 @@ In this document, you'll learn how to set up HAProxy with FusionAuth as the iden
 * An HAProxy instance routed to an HTTP service. You can follow [this guide](https://www.haproxy.com/blog/how-to-run-haproxy-with-docker/) to get a simple example running on Docker.
 
 <Aside type="note">
-When creating your HAProxy container, be sure to use `haproxytech/haproxy-alpine:latest`, not `haproxytech/haproxy-alpine:2.4` as the guide instructs. Version 2.4 does not support the full set of JWT features needed in this tutorial.
+When creating your HAProxy container, be sure to use `haproxytech/haproxy-alpine:latest`, not `haproxytech/haproxy-alpine:2.4` as the guide instructs. Version 2.4 does not support the full set of [[JWT]] features needed in this tutorial.
 If you have trouble getting the `haproxy` container from the guide to start, make sure your `haproxy.cfg` file ends with a newline. Even a white space character on the last line will prevent the container from running.
 </Aside>
 
@@ -26,7 +26,7 @@ If you have trouble getting the `haproxy` container from the guide to start, mak
 
 Navigate to your FusionAuth instance.
 
-First, you need to make sure that the JWT issuer setting is correct. Navigate to <Breadcrumb>Tenants -> Your Tenant</Breadcrumb> and change the **Issuer** field to the URL of your FusionAuth instance, for example, `https://local.fusionauth.io`. Record this value, because you will use it later when generating the JWT. It will be referred to as `<YOUR_FUSIONAUTH_URL>`.
+First, you need to make sure that the [[JWT]] issuer setting is correct. Navigate to <Breadcrumb>Tenants -> Your Tenant</Breadcrumb> and change the **Issuer** field to the URL of your FusionAuth instance, for example, `https://local.fusionauth.io`. Record this value, because you will use it later when generating the JWT. It will be referred to as `<YOUR_FUSIONAUTH_URL>`.
 
 <Screenshot id="leftovers-gateway-tenant-issuer" url="/admin/tenant/edit/30663132-6464-6665-3032-326466613934#general" showHash alt="Tenant issuer">
   <Highlight selector="#tenant_issuer-form-row" />
@@ -59,7 +59,7 @@ Now, navigate to <Breadcrumb>Settings -> Key Master</Breadcrumb>. You will see t
   <Highlight selector="[data-hl='leftovers-public-heading']" />
 </Screenshot>
 
-You will use FusionAuth's API to generate a test JWT for your application. However, in a real-world application, the user or service would get the JWT through an OAuth grant. In the case of a user, the appropriate grant is the [[Authorization Code grant]], and for a service, the [[Client Credentials grant]]. To make this example simpler, you'll use the Login API to get the JWT. To do this, you need an API key with POST access to the `/api/login` endpoint. Go to <Breadcrumb>Settings -> API Keys</Breadcrumb> to add the key. Make sure the appropriate tenant is selected in the **Tenant** field.
+You will use FusionAuth's API to generate a test [[JWT]] for your application. However, in a real-world application, the user or service would get the JWT through an OAuth grant. In the case of a user, the appropriate grant is the [[Authorization Code grant]], and for a service, the [[Client Credentials grant]]. To make this example simpler, you'll use the Login API to get the JWT. To do this, you need an API key with POST access to the `/api/login` endpoint. Go to <Breadcrumb>Settings -> API Keys</Breadcrumb> to add the key. Make sure the appropriate tenant is selected in the **Tenant** field.
 
 <Screenshot id="leftovers-gateway-api-key-permissions" url="/admin/api-key/add" height={1050} alt="API key with post access to /api/login">
   <Highlight selector="[data-hl='leftovers-login-permission']" />
@@ -71,7 +71,7 @@ After saving the API key, you can view the key in the list of API keys. Make a n
   <Highlight selector="[data-hl='leftovers-key']" />
 </Screenshot>
 
-Finally, make sure there is at least one user registered to your application so that you can test with a JWT issued for that user. You can create a new user by navigating to <Breadcrumb>Users -> Add user</Breadcrumb>. Toggle the **Send email to set up password** switch to `disabled` and manually enter a password in the **Password** field.
+Finally, make sure there is at least one user registered to your application so that you can test with a [[JWT]] issued for that user. You can create a new user by navigating to <Breadcrumb>Users -> Add user</Breadcrumb>. Toggle the **Send email to set up password** switch to `disabled` and manually enter a password in the **Password** field.
 
 <Screenshot id="leftovers-gateway-create-user" url="/admin/user/add" height={1000} alt="Create user with email and password">
   <Highlight selector="#user_email-form-row" />
@@ -96,7 +96,7 @@ curl -X GET -I http://localhost:80
 
 If you have correctly set up HAProxy, this command will return `HTTP/1.1 200 OK`, indicating a successful connection to the service.
 
-Now you can restrict access to the service by requiring a JWT. To do this, add the following lines to the `frontend myfrontend` section of your `haproxy.cfg` file. For more information, see [Verify OAuth JWT Tokens with HAProxy](https://www.haproxy.com/blog/verify-oauth-jwt-tokens-with-haproxy/#configure-haproxy-for-jwts).
+Now you can restrict access to the service by requiring a [[JWT]]. To do this, add the following lines to the `frontend myfrontend` section of your `haproxy.cfg` file. For more information, see [Verify OAuth JWT Tokens with HAProxy](https://www.haproxy.com/blog/verify-oauth-jwt-tokens-with-haproxy/#configure-haproxy-for-jwts).
 
 ```ini title="Add JWT requirement to HAProxy configuration file"
   http-request deny content-type 'text/html' string 'Missing Authorization HTTP header' unless { req.hdr(authorization) -m found }
@@ -120,9 +120,9 @@ Now you can restrict access to the service by requiring a JWT. To do this, add t
 
 ```
 
-In the `Invalid JWT issuer` and `Invalid JWT audience` lines above, the placeholder values `<YOUR_FUSIONAUTH_URL>` and `<YOUR_APPLICATION_ID>` will need to be updated with the appropriate values from the previous section. `<YOUR_FUSIONAUTH_URL>` is the fully-qualified URL from the **Issuer** field in your <Breadcrumb>Tenant</Breadcrumb> configuration and `<YOUR_APPLICATION_ID>` is the UUID that identifies your FusionAuth application.
+In the `Invalid JWT issuer` and `Invalid JWT audience` lines above, the placeholder values `<YOUR_FUSIONAUTH_URL>` and `<YOUR_APPLICATION_ID>` will need to be updated with the appropriate values from the previous section. `<YOUR_FUSIONAUTH_URL>` is the fully-qualified URL from the **Issuer** field in your <Breadcrumb>Tenant</Breadcrumb> configuration and `<YOUR_APPLICATION_ID>` is the [[UUID]] that identifies your FusionAuth application.
 
-Your configuration file will look slightly different from the one in HAProxy's documentation linked above. You only need to import the lines necessary for proper JWT authentication. For example, you do not need to bind to port 443 or set up an SSL certificate, although it is good practice to do so in a production environment. For more information, see [HAProxy SSL Termination](https://www.haproxy.com/blog/haproxy-ssl-termination/).
+Your configuration file will look slightly different from the one in HAProxy's documentation linked above. You only need to import the lines necessary for proper [[JWT]] authentication. For example, you do not need to bind to port 443 or set up an SSL certificate, although it is good practice to do so in a production environment. For more information, see [HAProxy SSL Termination](https://www.haproxy.com/blog/haproxy-ssl-termination/).
 
 Restart HAProxy by running the following:
 
@@ -140,7 +140,7 @@ This will return `HTTP/1.1 403 Forbidden`. You can also omit the `-I` option to 
 
 ## Accessing the Service with a JWT
 
-You can now generate a test JWT to access your HAProxy service using FusionAuth's login API. Execute the following command in your terminal:
+You can now generate a test [[JWT]] to access your HAProxy service using FusionAuth's login API. Execute the following command in your terminal:
 
 ```shell-session title="Get JWT token from FusionAuth"
 curl --location --request POST '<YOUR_FUSIONAUTH_URL>/api/login' \
@@ -179,19 +179,19 @@ curl -I http://localhost:80 \
 -H 'Authorization: Bearer <TOKEN>'
 ```
 
-Here, `TOKEN` is the value of the JWT that you copied from the `/api/login` call.
+Here, `TOKEN` is the value of the [[JWT]] that you copied from the `/api/login` call.
 
 This command should return `HTTP/1.1 200 OK`, indicating successful authorization to the HAProxy service.
 
 ## Troubleshooting
 
-* The JWT issued by the FusionAuth Login API has an expiration date. If you wait too long before using it to call the HAProxy service, the token will expire and the call will fail. You can resolve this by rerunning the curl command to obtain another JWT token and use the new token.
+* The [[JWT]] issued by the FusionAuth Login API has an expiration date. If you wait too long before using it to call the HAProxy service, the token will expire and the call will fail. You can resolve this by rerunning the curl command to obtain another JWT token and use the new token.
 
-* The issuer URL set in the **Issuer** field from <Breadcrumb>Tenants -> Your Tenant</Breadcrumb> must exactly match the `<YOUR_FUSIONAUTH_URL>` value in the `haproxy.cfg` file. If the values do not match exactly, including any white space and slashes, the JWT token will not be accepted by HAProxy.
+* The issuer URL set in the **Issuer** field from <Breadcrumb>Tenants -> Your Tenant</Breadcrumb> must exactly match the `<YOUR_FUSIONAUTH_URL>` value in the `haproxy.cfg` file. If the values do not match exactly, including any white space and slashes, the [[JWT]] token will not be accepted by HAProxy.
 
 ## Next Steps
 
-You've learned how to enable JWT authorization on an HAProxy service. In a production application, using HAProxy and the JWT plugin is useful to secure the backend services of the application. This way, each service does not need to handle authorization or authentication. Instead, authentication and authorization are handled by FusionAuth and HAProxy.
+You've learned how to enable [[JWT]] authorization on an HAProxy service. In a production application, using HAProxy and the JWT plugin is useful to secure the backend services of the application. This way, each service does not need to handle authorization or authentication. Instead, authentication and authorization are handled by FusionAuth and HAProxy.
 
 You used the FusionAuth API to create a test token on behalf of a user. For a production system, the token will be generated after a user signs in to your application through a frontend. Check out some of the framework integration tutorials to implement that:
 

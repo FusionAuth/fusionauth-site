@@ -9,7 +9,7 @@ tags: cimd, client id metadata document, oauth client registration, mcp client, 
 
 <AvailableSince since="1.70.0"/>
 
-This page shows how to publish a [[Client ID Metadata Document]] (CIMD) for an OAuth client you build, such as an [[MCP]] client or an AI agent. FusionAuth fetches the document the first time your client logs in and registers the client from it. For background, see [OAuth Client Registration](/docs/authentication/oauth/client-registration).
+This page shows how to publish a [[CIMD::Client ID Metadata Document (CIMD)]] for an OAuth client you build, such as an [[MCP]] client or an AI agent. FusionAuth fetches the document the first time your client logs in and registers the client from it. For background, see [OAuth Client Registration](/docs/authentication/oauth/client-registration).
 
 Before you start, the FusionAuth Tenant your client logs in to needs a [CIMD domain](/docs/concepts/types/cimd-domains) that matches the origin of your document URL, or the `*` domain.
 
@@ -29,10 +29,10 @@ Before you start, the FusionAuth Tenant your client logs in to needs a [CIMD dom
    |---|---|---|
    | `client_id` | Yes | The document's own URL, exactly as your client sends it. |
    | `client_name` | Yes | The name users see on the consent screen. |
-   | `redirect_uris` | Yes | At least one absolute [[redirect URI]]. Every entry must be valid, or FusionAuth rejects the whole document. Wildcards aren't allowed. Custom schemes, such as `com.example.app:/callback`, are allowed. For an `http` URI on a loopback IP address (`127.0.0.1` or `[::1]`), FusionAuth accepts any port at login, as described in [RFC 8252 Section 7.3](https://datatracker.ietf.org/doc/html/rfc8252#section-7.3). A `localhost` URI only works when the CIMD domain enables **Allow localhost redirect URIs**. When it does, FusionAuth also accepts any port for an `http` `localhost` URI. |
+   | `redirect_uris` | Yes | At least one absolute [[redirect URI]]. Every entry must be valid, or FusionAuth rejects the whole document. Wildcards aren't allowed. Custom schemes, such as `com.example.app:/callback`, are allowed. For an `http` URI on a loopback IP address (`127.0.0.1` or `[::1]`), FusionAuth accepts any port at login, as described in [RFC 8252 Section 7.3](https://datatracker.ietf.org/doc/html/rfc8252#section-7.3). A `localhost` URI only works when the [[CIMD]] domain enables **Allow localhost redirect URIs**. When it does, FusionAuth also accepts any port for an `http` `localhost` URI. |
    | `client_uri` | No | A URL for your client's home page, shown on the consent screen. |
 
-   FusionAuth ignores every other field. Your client's scopes come from the MCP server's metadata, but must match the CIMD domain's allowed values. A `scope` value in the document has no effect: FusionAuth treats every CIMD client as a [[public client]] that uses PKCE, regardless of `token_endpoint_auth_method`.
+   FusionAuth ignores every other field. Your client's scopes come from the [[MCP]] server's metadata, but must match the [[CIMD]] domain's allowed values. A `scope` value in the document has no effect: FusionAuth treats every CIMD client as a [[public client]] that uses [[PKCE]], regardless of `token_endpoint_auth_method`.
 
    ```json title="https://app.example.com/oauth/client.json"
    {
@@ -63,9 +63,9 @@ Before you start, the FusionAuth Tenant your client logs in to needs a [CIMD dom
 
 Start the Authorization Code grant from your client with the document URL as the `client_id`:
 
-* Use the Tenant's endpoints, which end with the Tenant Id, such as `https://<host>/oauth2/authorize/<tenantId>` and `https://<host>/oauth2/token/<tenantId>`. You can find them in the Tenant's `https://<host>/.well-known/openid-configuration/<tenantId>` document, which reports `"client_id_metadata_document_supported": true` once CIMD is set up.
-* Send a PKCE `code_challenge` with the `S256` method.
-* Send exactly one `resource` parameter on both the authorization request and the token request. For an MCP client, this is the URL of the MCP server. The value must be one of the CIMD domain's **Authorized resource URIs**. A refresh grant request can omit `resource`, and FusionAuth uses the one from the original grant.
+* Use the Tenant's endpoints, which end with the Tenant Id, such as `https://<host>/oauth2/authorize/<tenantId>` and `https://<host>/oauth2/token/<tenantId>`. You can find them in the Tenant's `https://<host>/.well-known/openid-configuration/<tenantId>` document, which reports `"client_id_metadata_document_supported": true` once [[CIMD]] is set up.
+* Send a [[PKCE]] `code_challenge` with the `S256` method.
+* Send exactly one `resource` parameter on both the authorization request and the token request. For an [[MCP]] client, this is the URL of the MCP server. The value must be one of the [[CIMD]] domain's **Authorized resource URIs**. A refresh grant request can omit `resource`, and FusionAuth uses the one from the original grant.
 * Use a `redirect_uri` that appears in your document's `redirect_uris` exactly.
 
 ## Update The Document
@@ -82,7 +82,7 @@ The entry doesn't say which requirement the document failed, so check the docume
 
 * The `client_id` in the document doesn't exactly match the URL.
 * The URL redirects, for example from a path without a trailing slash to one with it.
-* The document's origin doesn't match a CIMD domain in the Tenant.
+* The document's origin doesn't match a [[CIMD]] domain in the Tenant.
 * The `redirect_uri` on the request isn't listed in the document.
 * The request has no `resource` parameter, or more than one.
-* The `resource` isn't one of the CIMD domain's **Authorized resource URIs**.
+* The `resource` isn't one of the [[CIMD]] domain's **Authorized resource URIs**.

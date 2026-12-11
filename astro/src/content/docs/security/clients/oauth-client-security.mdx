@@ -1,0 +1,128 @@
+---
+title: OAuth Client Security
+htmlTitle: Secure Your OAuth Client
+description: Learn how to protect the redirect URLs, grants, and tokens of an app that logs users in with FusionAuth.
+tags: oauth security, redirect url, redirect uri, pkce, state parameter, csrf, referrer policy, authorization code, refresh token rotation, dpop, native apps, single page application, oauth client
+relatedPinFirst: authentication/oauth/authorization-code, authentication/oauth/url-validation
+---
+
+An OAuth client is the app that sends users to FusionAuth to log in, then receives an authorization code at a [[Redirect URI::redirect URL]]. An attacker who steals that code, or tricks the app into accepting the wrong code, can log in as the user. This page lists the protections an app needs. The guidance follows the [OAuth 2.0 Security Best Current Practice](https://datatracker.ietf.org/doc/html/rfc9700) (RFC 9700), [OAuth 2.0 for Native Apps](https://datatracker.ietf.org/doc/html/rfc8252) (RFC 8252), and [OAuth 2.0 for Browser-Based Applications](https://datatracker.ietf.org/doc/html/rfc10017) (RFC 10017).
+
+## Redirect URLs
+
+FusionAuth sends the authorization code to the redirect URL in the browser. The protections in this section keep the code from reaching anyone but your app.
+
+### Register Exact Redirect URLs
+
+FusionAuth only redirects to a URL in the Application's **Authorized redirect URLs** list. FusionAuth checks the **`post_logout_redirect_uri`** of a logout against the same list. When a request names an unlisted URL, FusionAuth shows an error page instead of redirecting. Keep the list tight:
+
+* Set **URL validation** to `Exact match` on the <Breadcrumb>OAuth</Breadcrumb> tab of the Application. A wildcard URL matches URLs you never meant to allow, such as a subdomain an attacker can take over. For the wildcard rules, see [URL Validation](/docs/authentication/oauth/url-validation).
+* Register only `https` URLs. The exceptions are loopback URLs for native apps and local development. For loopback URLs, see [Native Apps](#native-apps).
+* Never build a redirect URL from user input, and never register a URL whose content users control. Hosted pages, user profile paths, and file uploads under a registered URL all let an attacker read codes sent there.
+* Remove URLs for environments you no longer run.
+
+For more information, see [RFC 9700 section 4.1](https://datatracker.ietf.org/doc/html/rfc9700#section-4.1).
+
+### Validate the State Parameter
+
+The **`state`** parameter ties each redirect back to the login your app started. Without the check, an attacker can send a victim's browser to your redirect URL with the attacker's own authorization code. The victim then works in the attacker's account. This attack is [[CSRF::cross-site request forgery]]. To check **`state`**:
+
+* Generate a random value for each login, and store the value in the user's session before the redirect.
+* When FusionAuth redirects back, reject the response when **`state`** doesn't match the stored value.
+* Delete the stored value after the first use, so a leaked redirect URL can't be replayed.
+
+Apps often use **`state`** to remember where to send the user after login, such as a deep link. Keep that data on your server, keyed by the random value. When you can't keep server-side state, sign the data with a key only your server has, and check the signature on the way back. Either way, allow only relative paths or URLs in your own domain as the destination after login. Otherwise, your app becomes an open redirector.
+
+[[PKCE]] also blocks a forged redirect, and FusionAuth recommends both. For how **`state`** fits into the login, see [Handle the Redirect](/docs/authentication/oauth/authorization-code#handle-the-redirect). For the attack, see [RFC 9700 section 4.7](https://datatracker.ietf.org/doc/html/rfc9700#section-4.7) and [section 4.11](https://datatracker.ietf.org/doc/html/rfc9700#section-4.11).
+
+### Keep the Code Out of Other Sites
+
+By default, the authorization code arrives in the query string of the redirect URL. When the page at that URL loads an image, a script, or a stylesheet from another site, the browser can send the full URL, code included, to that site in the `Referer` header:
+
+```mermaid title="An authorization code leaks to a third-party site through the Referer header."
+sequenceDiagram
+    participant FusionAuth
+    participant Browser
+    participant App as Redirect page
+    participant Third as Third-party script host
+    FusionAuth ->> Browser : Redirect to /callback?code=...
+    Browser ->> App : GET /callback?code=...
+    App ->> Browser : Page that loads a third-party script
+    Browser ->> Third : GET /script.js with Referer /callback?code=...
+```
+
+To keep the code private:
+
+* Load no third-party resources, links, or ads on the page at the redirect URL. Show no user-generated content on the page either.
+* Send the `Referrer-Policy: no-referrer` header with the page at the redirect URL. When you can't set the header, add `referrerpolicy="no-referrer"` to each image, script, and link on the page.
+* After your app exchanges the code, redirect the browser to a URL without the code, so the code leaves the browser history.
+* Use `response_mode=form_post`, so FusionAuth posts the code in a form instead of the URL. For more information, see [Response Modes](/docs/authentication/oauth/response-modes#form-post).
+
+For more information, see [RFC 9700 section 4.2](https://datatracker.ietf.org/doc/html/rfc9700#section-4.2) and [section 4.3](https://datatracker.ietf.org/doc/html/rfc9700#section-4.3).
+
+## Grants and Client Authentication
+
+### Use the Authorization Code Grant With PKCE
+
+Use the [[Authorization Code Grant]] with [[PKCE]] for every app. PKCE stops an attacker who intercepts the code from exchanging the code for tokens. PKCE also blocks the injection of a stolen code into your app. To set up the Application:
+
+* Set **PKCE** to `Required` on the <Breadcrumb>OAuth</Breadcrumb> tab. The default is `Not required`.
+* In **Enabled grants**, turn off the Implicit and Password grants. A new Application enables only the Authorization Code and Refresh Token grants. For why the older grants are riskier, see [Implicit and Password Grants](/docs/authentication/oauth/legacy-grants).
+* When your app uses OpenID Connect, send a **`nonce`** on the authorize request, and check the **`nonce`** in the Id token.
+
+For how [[PKCE]] works, see [Proof Key for Code Exchange](/docs/authentication/oauth/authorization-code#proof-key-for-code-exchange).
+
+### Authenticate Server-Side Apps
+
+A server-side app can keep a client secret, so the app is a [[Confidential Client]]. Leave **Client Authentication** set to `Required`, and send the client secret along with the [[PKCE]] code verifier. A single-page or mobile app can't keep a secret, so the app is a [[Public Client]]. For a public client, set **Client Authentication** to `Not required when using PKCE`.
+
+Store client secrets in a secrets manager, not in source code. To replace a secret without downtime, see [Client Secret Rotation](/docs/security/tokens-and-keys/client-secret-rotation).
+
+### Validate the Issuer
+
+When your app accepts logins from more than one authorization server, an attacker's server can trick the app into sending a code to the wrong server. This attack is a mix-up attack. FusionAuth `1.69.0` and later sends an **`iss`** parameter with each authorization response. Check that **`iss`** matches the issuer you expect before your app exchanges the code. For more information, see [Issuer Validation](/docs/authentication/oauth/issuer-validation).
+
+## Tokens
+
+### Rotate Refresh Tokens
+
+A stolen [[Refresh Token]] keeps working until the token expires. Rotation limits the damage:
+
+* Set **Refresh token usage** to `One-time use`, so FusionAuth issues a new refresh token at each refresh.
+* Turn on **On reuse of a one-time use token** under **Refresh token revocation** in the Tenant. When an attacker and the real app both use the same refresh token, FusionAuth revokes the reused token.
+* Set the expiration policy to a sliding window with a maximum lifetime, so an idle session ends, and every session ends eventually.
+
+For the settings, see [Refresh Token Settings](/docs/concepts/types/tenants/jwt#refresh-token-settings). For more information, see [RFC 9700 section 4.14](https://datatracker.ietf.org/doc/html/rfc9700#section-4.14).
+
+### Bind Tokens to the Client
+
+An attacker who steals a bearer token can use the token from anywhere. [[DPoP]] binds each token to a key that only your app holds, so a stolen token fails without the key. DPoP requires the Enterprise plan and FusionAuth `1.63.0` or later. For the setup, see [DPoP](/docs/authentication/oauth/dpop/).
+
+### Store Tokens Out of Reach of Scripts
+
+Script on a page can read any token in local storage. Keep tokens in `HttpOnly` cookies, on your server, or in the device's secure storage. For each option, see [Token Storage](/docs/security/tokens-and-keys/token-storage).
+
+## Native Apps
+
+A native app runs on the user's device, so the app is a public client. RFC 8252 adds the following guidance for native apps:
+
+* Open the login page in the system browser or an in-app browser tab, such as `ASWebAuthenticationSession` on iOS or Custom Tabs on Android. Don't use an embedded webview. A webview lets the app read the user's password, and the user can't check the address bar. For more information, see [RFC 8252 section 8.12](https://datatracker.ietf.org/doc/html/rfc8252#section-8.12).
+* Prefer a claimed `https` redirect URL, such as an iOS universal link or an Android app link. The operating system routes a claimed URL only to your app.
+* When you use a custom URL scheme, base the scheme on a domain you own, such as `com.example.app:/callback`. Another app can register the same scheme and receive the code, so require [[PKCE]].
+* For a desktop app, use a loopback redirect URL on an IP address, such as `http://127.0.0.1:51004/callback`. FusionAuth matches the port, so register the port your app listens on.
+
+For more information, see [RFC 8252 section 7](https://datatracker.ietf.org/doc/html/rfc8252#section-7).
+
+## Browser-Based Apps
+
+A single-page app runs in the browser, where any script on the page can read the app's memory and storage. RFC 10017 recommends a backend for frontend. A server-side component handles the OAuth flow and keeps the tokens, and the browser holds only an `HttpOnly` session cookie.
+
+When you can't run a backend, the FusionAuth [Hosted Backend](/docs/apis/hosted-backend) runs the Authorization Code grant with [[PKCE]] for your app. The hosted backend keeps the access token and the refresh token in `HttpOnly` cookies, so scripts on the page can't read the tokens.
+
+When the browser calls FusionAuth directly:
+
+* Use the Authorization Code grant with [[PKCE]], and treat the app as a public client.
+* List only your app's origins in **Authorized request origin URLs** on the Application, and in the [[CORS]] **Allowed origins**. Avoid `*`. For the CORS settings, see [CORS Reference](/docs/security/clients/cors).
+* Set a Content Security Policy on your app, so injected script can't load or send data to other sites.
+
+For more information, see [RFC 10017 section 6](https://datatracker.ietf.org/doc/html/rfc10017#section-6).
