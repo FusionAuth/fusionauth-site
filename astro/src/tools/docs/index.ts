@@ -6,3 +6,5 @@ export * from './parseReleaseItems';
 export * from './releaseCategories';
 export * from './LambdaDoc';
 export * from './sortFeatures';
+export * from './docsChanges';
+

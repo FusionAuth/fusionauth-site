@@ -1,0 +1,32 @@
+---
+import { render } from 'astro:content';
+import DocsChangeItem from './DocsChangeItem.astro';
+import { docsChangeAnchor, type DocsChangeWeek } from 'src/tools/docs/docsChanges';
+
+// ReleaseNotes passes each week's props, so one component renders every week
+const { week } = Astro.props as { week: DocsChangeWeek };
+const entries = await Promise.all(
+  week.entries.map(async entry => ({ entry, Content: (await render(entry)).Content }))
+);
+---
+
+{entries.map(({ entry, Content }) => (
+  <DocsChangeItem id={docsChangeAnchor(entry.id)} category={entry.data.category} pr={entry.data.pr} impact={entry.data.impact}>
+    <h3 class="docs-change-title">{entry.data.title}</h3>
+    <Content />
+  </DocsChangeItem>
+))}
+
+<style>
+  .docs-change-title {
+    margin-top: 0;
+    margin-bottom: 0.25rem;
+    font-size: inherit;
+    line-height: inherit;
+    font-weight: 600;
+  }
+
+  .docs-change-title + :global(p) {
+    margin-top: 0;
+  }
+</style>

@@ -4,7 +4,12 @@
     "adminEmail": "admin@example.com",
     "password": "password",
     "webhookId": "c8f5a3d4-6f1e-4b8a-9e2d-7a1b3c5d9e01",
-    "webhookSecret": "a3c1f0e2b9d84c7e8f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2c"
+    "webhookSecret": "a3c1f0e2b9d84c7e8f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2c",
+    "todoApplicationId": "e9fdb985-9173-4e01-9d73-ac2d60d1dc8e",
+    "todoClientSecret": "7Kq2vZ9xR4mN8pL3sT6wY1bH5dF0gJ2c",
+    "todoSigningKeyId": "0c6b4ea1-58d2-4c4e-9f0e-2d7b1a3e8f55",
+    "todoUserEmail": "todo-user@example.com",
+    "revocationWebhookId": "5b2e7c91-3a4d-4f6e-8b1c-9d0e2f3a4b5c"
   },
   "apiKeys": [
     {
@@ -39,8 +44,78 @@
               "user.create": {
                 "enabled": true,
                 "transactionType": "None"
+              },
+              "jwt.refresh-token.revoke": {
+                "enabled": true,
+                "transactionType": "None"
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "url": "/api/key/generate/#{todoSigningKeyId}",
+      "body": {
+        "key": {
+          "algorithm": "RS256",
+          "name": "Todo API signing key",
+          "length": 2048
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "url": "/api/application/#{todoApplicationId}",
+      "body": {
+        "application": {
+          "name": "Todo API",
+          "jwtConfiguration": {
+            "enabled": true,
+            "accessTokenKeyId": "#{todoSigningKeyId}",
+            "timeToLiveInSeconds": 600,
+            "refreshTokenTimeToLiveInMinutes": 43200
+          },
+          "oauthConfiguration": {
+            "clientSecret": "#{todoClientSecret}",
+            "enabledGrants": [
+              "password",
+              "refresh_token"
+            ],
+            "generateRefreshTokens": true
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "url": "/api/user/registration",
+      "body": {
+        "user": {
+          "email": "#{todoUserEmail}",
+          "password": "#{password}"
+        },
+        "registration": {
+          "applicationId": "#{todoApplicationId}"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "url": "/api/webhook/#{revocationWebhookId}",
+      "body": {
+        "webhook": {
+          "connectTimeout": 1000,
+          "readTimeout": 2000,
+          "description": "Local JWT revocation listener",
+          "eventsEnabled": {
+            "jwt.refresh-token.revoke": true
+          },
+          "global": true,
+          "url": "http://host.docker.internal:3031/webhook",
+          "headers": {
+            "Authorization": "#{webhookSecret}"
           }
         }
       }

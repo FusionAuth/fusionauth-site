@@ -1,29 +1,52 @@
-To build your own login experience instead of using the FusionAuth hosted login pages, start the Identity Provider flow in your application, and complete the login with the [Login API](/docs/apis/login/). The following diagram shows the flow:
+To build your own login page instead of using the FusionAuth hosted login pages, start the {props.identity_provider_name} login in your application. Then send the result to the <a href={props.apiRef}>Complete {props.identity_provider_name} Login API</a>. FusionAuth reconciles the user and returns FusionAuth tokens in the response. FusionAuth doesn't redirect the browser, so your application creates the session.
 
-```mermaid title="Your application starts the Identity Provider login and completes the login with the FusionAuth API."
+<If condition={!!props.accepts_code}>
+When {props.identity_provider_name} redirects the user to your application with an authorization code, send the code and the redirect URI to FusionAuth. FusionAuth exchanges the code with {props.identity_provider_name} for a token. The following diagram shows the flow:
+
+```mermaid title="Your application receives an authorization code from the Identity Provider, and FusionAuth exchanges the code for a token."
 sequenceDiagram
     participant User as User/Browser
-    participant App
+    participant App as Your Application
     participant FusionAuth
-    participant IdentityProvider as Provider
+    participant IdP as Identity Provider
 
-    User ->> App : View Initial Page<br/>Click Login
-    App ->> User : Displays Login Page<br/>Including Link To 'Login With Provider'
-    User ->> App : Clicks On 'Login With Provider'
-    App ->> User : Redirect To Provider Authorization URL
-    User ->> IdentityProvider : Enters Credentials
-    IdentityProvider ->> IdentityProvider : Validate Credentials
-    IdentityProvider ->> User : Redirect to App With Authorization Code
-    User ->> App : Requests Page, Has Authorization Code
-    App ->> FusionAuth : Calls Complete Login<br/>With Code And Redirect URI
-    FusionAuth ->> IdentityProvider : Exchanges Code And<br/>Redirect URI For Provider Token
-    IdentityProvider ->> FusionAuth : Returns Provider Token
-    FusionAuth ->> FusionAuth : Stores Provider Token, Calls Lambda, Creates User And Registrations (If Needed), Generates FusionAuth Tokens
-    FusionAuth ->> App : Return FusionAuth Tokens
-    App ->> App : Create Session Or<br/>Otherwise Log User In
-    Note over User, IdentityProvider: User Is Logged In And App Can Proceed<br/>Delivering Data And Functionality
+    User ->> App : Click the Identity Provider button
+    App ->> User : Redirect to the Identity Provider
+    User ->> IdP : Log in
+    IdP ->> User : Redirect to your application with an authorization code
+    User ->> App : Follow the redirect
+    App ->> FusionAuth : Call Complete Login with the code and redirect URI
+    FusionAuth ->> IdP : Exchange the code for the user's tokens
+    IdP ->> FusionAuth : Return the tokens
+    FusionAuth ->> FusionAuth : Reconcile, link, and create the user and registration as needed
+    FusionAuth ->> App : Return FusionAuth tokens
+    App ->> User : Create a session
 ```
+</If>
 
-For the request that completes the login, see the <a href={props.apiRef}>{props.identity_provider_name} Identity Provider API</a>.
+<If condition={!!props.accepts_token}>
+When your application already has a {props.identity_provider_name} token, such as a token from a native {props.identity_provider_name} SDK, send the token to FusionAuth instead. FusionAuth verifies the token with {props.identity_provider_name}, and no code exchange happens. The following diagram shows the flow:
+
+```mermaid title="Your application receives a token from the Identity Provider, and FusionAuth verifies the token."
+sequenceDiagram
+    participant User as User/Browser
+    participant App as Your Application
+    participant FusionAuth
+    participant IdP as Identity Provider
+
+    User ->> App : Click the Identity Provider button
+    App ->> IdP : Start the login with the Identity Provider SDK
+    User ->> IdP : Log in
+    IdP ->> App : Return the user's token
+    App ->> FusionAuth : Call Complete Login with the token
+    FusionAuth ->> IdP : Verify the token and request the user's profile
+    IdP ->> FusionAuth : Return the profile
+    FusionAuth ->> FusionAuth : Reconcile, link, and create the user and registration as needed
+    FusionAuth ->> App : Return FusionAuth tokens
+    App ->> User : Create a session
+```
+</If>
+
+FusionAuth stores the token from {props.identity_provider_name} on the user's Link. For more information, see the [Link API](/docs/apis/identity-providers/links).
 
 When your application needs a refresh token after the login, turn on **Enable JWT Refresh** for the Application. In the Admin UI, navigate to <Breadcrumb>Applications -> Your Application -> Security -> Login API settings</Breadcrumb>.

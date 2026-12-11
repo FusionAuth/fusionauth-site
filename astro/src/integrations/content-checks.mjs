@@ -8,6 +8,7 @@ const CHECKS = [
   'scripts/check-for-incorrect-categories.sh',
   'scripts/check-for-absolute-urls.sh',
   'scripts/check-for-api-fields-no-name.sh',
+  'scripts/check-docs-changelog-entries.sh',
 ];
 
 /** Fails every build when content breaks the rules in scripts/check-*.sh. */

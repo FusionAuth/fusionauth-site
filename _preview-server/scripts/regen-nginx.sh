@@ -62,7 +62,7 @@ for i in range(1, num + 1):
         try_files $uri =404;
     }}
     location / {{
-        try_files $uri $uri/ $uri.html =404;
+        try_files $uri $uri.html $uri/ =404;
         add_header Cache-Control "no-store";
     }}
 }}

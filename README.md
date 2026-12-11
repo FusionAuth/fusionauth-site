@@ -149,7 +149,7 @@ Run the offline refresh regression tests with `bash astro/extractedcode/configur
 
 ## Update the docs for a new FusionAuth release
 
-The [`fusionauth-version`](fusionauth-version) file names the FusionAuth release the docs document. Scripts and checks read that file, so the docs move to a new release only when the file changes.
+The [`fusionauth-version`](fusionauth-version) file names the FusionAuth release the docs document. Scripts and checks read that file, so the docs move to a new release only when the file changes. Pages read the file at build time through `src/tools/fusionauthVersion.ts` and the `<FusionAuthVersion />` component, so page text needs no copy.
 
 When a release ships, run each command from the repository root:
 
