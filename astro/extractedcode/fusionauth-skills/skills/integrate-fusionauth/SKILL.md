@@ -46,8 +46,9 @@ authorization code flow. Everything the app needs is in this skill.
 
    When the check prints the message, the client Id is
    `e9fdb985-9173-4e01-9d73-ac2d60d1dc8e`, and the client secret is the value
-   of `FUSIONAUTH_CLIENT_SECRET` in the `.env` file next to
-   `docker-compose.yml`.
+   of `FUSIONAUTH_CLIENT_SECRET` in the `.env` file in the FusionAuth install
+   directory, next to `docker-compose.yml`. When you don't know that
+   directory, ask the user for the path.
 
    For any other instance, or when the check prints nothing, ask the user to
    log in to the Admin UI at `<instance URL>/admin` and create an Application.
@@ -74,17 +75,44 @@ authorization code flow. Everything the app needs is in this skill.
      scope returns a refresh token.
    * PKCE: use PKCE with the `S256` method. A single-page or native app must
      use PKCE.
-   * Logout: send the browser to `<instance URL>/oauth2/logout`, with the
-     `client_id` query parameter and a `post_logout_redirect_uri` from the
-     Application's authorized redirect URLs.
+   * Token storage: in a single-page app, keep tokens out of `localStorage`.
+     Prefer a backend that keeps tokens in `HttpOnly` cookies. For the
+     options, see https://fusionauth.io/articles/oauth/oauth-token-storage.
+   * Logout: `<instance URL>/oauth2/logout` ends the FusionAuth session but
+     leaves refresh tokens valid. When the app holds a refresh token, first
+     revoke it: from the app's server, POST the token to
+     `<instance URL>/api/logout` as the `refreshToken` field. Then send the
+     browser to `<instance URL>/oauth2/logout`, with the `client_id` query
+     parameter and a `post_logout_redirect_uri` from the Application's
+     authorized redirect URLs.
+   * Sign-up: the Local development Application's login page links to a
+     registration form. For another Application that needs sign-up, ask the
+     user to turn on self-service registration on the Application's
+     Registration tab.
 
-5. Keep the client secret out of source control. Check that `.gitignore`
+5. When the app is an API, or the app sends the access token to its own API,
+   validate each access token with a JWT library. Check the signature
+   against the keys at `<instance URL>/.well-known/jwks.json`, and check the
+   `iss`, `aud`, and `exp` claims. The `aud` claim is the client Id. Never
+   trust a token that you decode without verifying it.
+
+6. Keep the client secret out of source control. Check that `.gitignore`
    covers the file that holds the client secret.
 
-6. Run the app, and ask the user to log in and log out once to confirm the
+7. Run the app, and ask the user to log in and log out once to confirm the
    flow works. On an instance from the `install-fusionauth-docker` skill, the
    admin user can log in, with the email address and password in the `.env`
-   file next to `docker-compose.yml`.
+   file in the FusionAuth install directory.
+
+A FusionAuth instance from the `install-fusionauth-docker` skill has no email
+server, so verification and password reset emails don't send until the user
+sets up SMTP on the Tenant.
+
+Before production, tell the user to create a separate Application with exact
+HTTPS redirect URLs instead of using the Local development Application. For
+the checklists, see
+https://fusionauth.io/docs/security/clients/oauth-client-security and
+https://fusionauth.io/docs/deploy/harden/harden-a-production-instance.
 
 For a complete example app in the user's framework, point the user to the
 FusionAuth QuickStarts at https://fusionauth.io/docs/quickstarts. For

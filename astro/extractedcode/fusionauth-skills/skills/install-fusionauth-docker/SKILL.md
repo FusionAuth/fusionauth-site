@@ -1,8 +1,9 @@
 ---
 name: install-fusionauth-docker
 description: Install and run FusionAuth locally with Docker Compose, including
-  PostgreSQL and OpenSearch, then confirm it is healthy. Use when the user asks
-  to install, run, or try FusionAuth on their machine.
+  PostgreSQL and OpenSearch, set up an admin user and a local development
+  Application, then confirm FusionAuth is healthy. Use when the user asks to
+  install, run, or try FusionAuth on their machine.
 ---
 
 # Install FusionAuth with Docker
@@ -10,10 +11,12 @@ description: Install and run FusionAuth locally with Docker Compose, including
 Follow the steps in this skill. For background on installing FusionAuth, the
 user can read https://fusionauth.io/docs/get-started/install.
 
-1. Check that `docker compose version` succeeds. If it fails, tell the user to
-   install Docker 23 or later, or a compatible tool such as OrbStack or Podman,
-   and stop. If the user has Podman, replace `docker` with `podman` in every
-   command below.
+1. Check that the shell is a POSIX shell, as on macOS, Linux, or WSL, because
+   the commands in this skill need one. On Windows without WSL, tell the user
+   and stop. Then check that `docker compose version` succeeds. If it fails,
+   tell the user to install Docker 23 or later, or a compatible tool such as
+   OrbStack or Podman, and stop. If the user has Podman, replace `docker`
+   with `podman` in every command below.
 
 2. Check that nothing else is listening on port 9011. If something is, ask the
    user to stop it, and stop if they don't. The Kickstart file and the
@@ -71,21 +74,32 @@ user can read https://fusionauth.io/docs/get-started/install.
    address, use `admin@example.com`, and tell the user. When the address
    contains `|`, `&`, or `\`, ask for another one. Run the following
    commands with the address in place of `<admin email>`, and the directory
-   of this `SKILL.md` in place of `<skill directory>`:
+   of this `SKILL.md` in place of `<skill directory>`. Run the whole block as
+   one shell command, because the variables don't carry over between
+   commands:
 
    ```shell
    admin_email="<admin email>"
    admin_password="$(openssl rand -hex 12)"
    client_secret="$(openssl rand -hex 24)"
-   mkdir -p kickstart
-   sed -e "s|__KICKSTART_KEY__|$(openssl rand -hex 32)|" \
-     -e "s|__ADMIN_EMAIL__|${admin_email}|" \
-     -e "s|__ADMIN_PASSWORD__|${admin_password}|" \
-     -e "s|__CLIENT_SECRET__|${client_secret}|" \
-     "<skill directory>/kickstart.json.txt" > kickstart/kickstart.json
-   printf 'FUSIONAUTH_ADMIN_EMAIL=%s\nFUSIONAUTH_ADMIN_PASSWORD=%s\nFUSIONAUTH_CLIENT_SECRET=%s\n' \
-     "$admin_email" "$admin_password" "$client_secret" >> .env
+   kickstart_key="$(openssl rand -hex 32)"
+   if [ -z "$admin_password" ] || [ -z "$client_secret" ] || [ -z "$kickstart_key" ]; then
+     echo "Couldn't generate the random values; no Kickstart file written"
+   else
+     mkdir -p kickstart
+     sed -e "s|__KICKSTART_KEY__|${kickstart_key}|" \
+       -e "s|__ADMIN_EMAIL__|${admin_email}|" \
+       -e "s|__ADMIN_PASSWORD__|${admin_password}|" \
+       -e "s|__CLIENT_SECRET__|${client_secret}|" \
+       "<skill directory>/kickstart.json.txt" > kickstart/kickstart.json
+     printf 'FUSIONAUTH_ADMIN_EMAIL=%s\nFUSIONAUTH_ADMIN_PASSWORD=%s\nFUSIONAUTH_CLIENT_SECRET=%s\n' \
+       "$admin_email" "$admin_password" "$client_secret" >> .env
+     if grep -q '__[A-Z_]*__' kickstart/kickstart.json; then echo "The Kickstart file still has placeholders"; fi
+   fi
    ```
+
+   When the block prints a message, fix the cause and delete `kickstart/`
+   before you run the block again.
 
    If `openssl` isn't installed, generate the random hex strings another way:
    64 characters for the key, 24 for the password, and 48 for the client
@@ -117,7 +131,10 @@ user can read https://fusionauth.io/docs/get-started/install.
    `docker compose logs fusionauth`, show the user the relevant errors, and
    stop.
 
-9. Tell the user that FusionAuth is running. When you created a Kickstart
+9. Tell the user that FusionAuth is running, and give the full path of the
+   directory that holds `docker-compose.yml` and `.env`. The
+   `integrate-fusionauth` skill reads nothing from that directory, so the user
+   needs the path to copy the client secret. When you created a Kickstart
    file, tell them to log in to the Admin UI at http://localhost:9011/admin
    with the admin email address and the password in
    `FUSIONAUTH_ADMIN_PASSWORD` in `.env`. Kickstart finishes a few seconds
