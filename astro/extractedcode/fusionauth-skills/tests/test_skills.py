@@ -12,7 +12,7 @@ MAX_NAME, MAX_DESCRIPTION = 64, 1024
 MAX_LINE = 80
 KICKSTART_PLACEHOLDERS = ("__KICKSTART_KEY__", "__ADMIN_EMAIL__", "__ADMIN_PASSWORD__", "__CLIENT_SECRET__")
 # a three-part version would go stale; the compose file carries the pin
-VERSION = re.compile(r"\b\d+\.\d+\.\d+\b")
+VERSION = re.compile(r"(?<![\d.])\d+\.\d+\.\d+(?![\d.]*\d)")
 FENCE = re.compile(r"^ *(```|~~~)")
 STEP = re.compile(r"^(\d+)\. ")
 

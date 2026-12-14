@@ -106,7 +106,8 @@ user can read https://fusionauth.io/docs/get-started/install.
    secret. Kickstart needs an API key in the file to send its requests.
    FusionAuth reads the file once, on the first start. Don't read the key,
    the password, or the client secret back, and don't print them. The Local
-   development Application accepts any redirect URL on `localhost`, so it
+   development Application accepts any redirect URL on `localhost` or
+   `127.0.0.1`, so it
    only suits a development instance. Tell the user to keep `.env` and the
    `kickstart` directory out of source control.
 

@@ -29,7 +29,8 @@ authorization code flow. Everything the app needs is in this skill.
 3. Pick the framework's standard, maintained OpenID Connect or OAuth library.
    Then pick the redirect URL for the app's login callback, with the callback
    path that the library expects, such as
-   `http://localhost:3000/auth/callback`.
+   `http://localhost:3000/auth/callback`. A native or desktop app that
+   listens on a loopback port can use `http://127.0.0.1:<port>` instead.
 
    When the instance URL is `http://localhost:9011`, check that the Local
    development Application from the `install-fusionauth-docker` skill accepts
@@ -57,15 +58,15 @@ authorization code flow. Everything the app needs is in this skill.
    for the Application. Then ask for the Application's client Id, which isn't
    a secret. The client secret is on the Application's OAuth tab.
 
-4. Configure the app with the library from step 3. Don't write the OAuth
-   flow by hand. Use these values:
+4. Configure the library from step 3. Don't write the OAuth flow by hand.
+   Use these values:
 
    * Discovery document:
      `<instance URL>/.well-known/openid-configuration`. Prefer discovery over
      typing each endpoint. When the user says the Application isn't in the
-     default tenant, ask for the Id of the Application's tenant, which isn't
+     default Tenant, ask for the Id of the Application's Tenant, which isn't
      a secret, and use
-     `<instance URL>/.well-known/openid-configuration/<tenant Id>`.
+     `<instance URL>/.well-known/openid-configuration/<Tenant Id>`.
    * Client Id: the client Id from step 3.
    * Client secret: ask the user to copy the client secret from step 3 into
      the app's secrets file, under the name the library reads. Don't ask for
@@ -75,6 +76,9 @@ authorization code flow. Everything the app needs is in this skill.
      scope returns a refresh token.
    * PKCE: use PKCE with the `S256` method. A single-page or native app must
      use PKCE.
+
+5. Handle tokens, logout, and sign-up:
+
    * Token storage: in a single-page app, keep tokens out of `localStorage`.
      Prefer a backend that keeps tokens in `HttpOnly` cookies. For the
      options, see https://fusionauth.io/articles/oauth/oauth-token-storage.
@@ -90,27 +94,29 @@ authorization code flow. Everything the app needs is in this skill.
      user to turn on self-service registration on the Application's
      Registration tab.
 
-5. When the app is an API, or the app sends the access token to its own API,
+6. When the app is an API, or the app sends the access token to its own API,
    validate each access token with a JWT library. Check the signature
    against the keys at `<instance URL>/.well-known/jwks.json`, and check the
    `iss`, `aud`, and `exp` claims. The `aud` claim is the client Id. Never
    trust a token that you decode without verifying it.
 
-6. Keep the client secret out of source control. Check that `.gitignore`
+7. Keep the client secret out of source control. Check that `.gitignore`
    covers the file that holds the client secret.
 
-7. Run the app, and ask the user to log in and log out once to confirm the
-   flow works. On an instance from the `install-fusionauth-docker` skill, the
-   admin user can log in, with the email address and password in the `.env`
-   file in the FusionAuth install directory.
+8. Run the app, and ask the user to sign up a test user and log in and log
+   out once to confirm the flow works. Test with an account made for the
+   app, not the FusionAuth admin user, which can change every setting. When
+   the Application has no sign-up, ask the user to create a test user in the
+   Admin UI and register the user for the Application.
 
 A FusionAuth instance from the `install-fusionauth-docker` skill has no email
 server, so verification and password reset emails don't send until the user
 sets up SMTP on the Tenant.
 
 Before production, tell the user to create a separate Application with exact
-HTTPS redirect URLs instead of using the Local development Application. For
-the checklists, see
+HTTPS redirect URLs instead of using the Local development Application, and
+to turn on one-time use refresh tokens on the Tenant, when the library
+handles refresh token rotation. For the checklists, see
 https://fusionauth.io/docs/security/clients/oauth-client-security and
 https://fusionauth.io/docs/deploy/harden/harden-a-production-instance.
 
