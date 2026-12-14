@@ -121,6 +121,9 @@ def check_kickstart():
         return [f"{template} is missing; the install skill copies it"]
     text = template.read_text()
     errors = [f"{template} lacks {p}; the install skill replaces it" for p in KICKSTART_PLACEHOLDERS if p not in text]
+    install = Path("skills/install-fusionauth-docker/SKILL.md").read_text()
+    errors += [f"skills/install-fusionauth-docker/SKILL.md doesn't replace {p}, which {template} uses" for p in KICKSTART_PLACEHOLDERS if p not in install]
+    errors += [f"{template} has {p}, which nothing replaces" for p in sorted(set(re.findall(r"__[A-Z_]+__", text)) - set(KICKSTART_PLACEHOLDERS))]
     try:
         kickstart = json.loads(text)
     except json.JSONDecodeError as error:
