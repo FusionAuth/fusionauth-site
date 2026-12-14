@@ -109,6 +109,41 @@ When you set a truststore, Java uses the truststore instead of the `cacerts` fil
 Set Java arguments with **`FUSIONAUTH_APP_ADDITIONAL_JAVA_ARGS`**, not `JDK_JAVA_OPTIONS`. The image sets `JDK_JAVA_OPTIONS` to `-XX:+ExitOnOutOfMemoryError`, and a new value replaces that setting.
 
   </TabItem>
+  <TabItem label="Kubernetes">
+
+<Steps>
+1. Create `my-truststore.p12` with the `docker run` command in the first step of the Docker tab.
+
+1. Store the truststore in a secret in the namespace where FusionAuth runs:
+
+   ```shell-session
+   kubectl create secret generic fusionauth-truststore --from-file=my-truststore.p12
+   ```
+
+1. Add the following to the `values.yaml` file for the [FusionAuth Helm chart](/docs/deploy/production/kubernetes/fusionauth-deployment). The **environment** value sets **`FUSIONAUTH_APP_ADDITIONAL_JAVA_ARGS`**, and the **extraVolumes** and **extraVolumeMounts** values mount the secret:
+
+   ```yaml title="values.yaml"
+   environment:
+     - name: FUSIONAUTH_APP_ADDITIONAL_JAVA_ARGS
+       value: -Djavax.net.ssl.trustStore=/usr/local/fusionauth/certs/my-truststore.p12
+   extraVolumes:
+     - name: truststore
+       secret:
+         secretName: fusionauth-truststore
+   extraVolumeMounts:
+     - name: truststore
+       mountPath: /usr/local/fusionauth/certs
+       readOnly: true
+   ```
+
+1. Upgrade the release:
+
+   ```shell-session
+   helm upgrade my-release fusionauth/fusionauth -f values.yaml
+   ```
+</Steps>
+
+  </TabItem>
   <TabItem label="ZIP or Package">
 
 <Steps>
@@ -136,6 +171,8 @@ Java reads the certificates in the truststore without the truststore password, s
 ### Import Into the Default Truststore
 
 When you import a certificate authority into `cacerts`, FusionAuth trusts the certificate authority alongside the public ones. Import the certificate authority on every FusionAuth instance.
+
+For the Helm chart, use a custom truststore. The Kubernetes tab in [Use a Custom Truststore](#use-a-custom-truststore) covers the chart values.
 
 <Tabs>
   <TabItem label="Docker">
