@@ -7,10 +7,8 @@ description: Install and run FusionAuth locally with Docker Compose, including
 
 # Install FusionAuth with Docker
 
-The FusionAuth docs are the source of truth for these steps. Before you start,
-read https://fusionauth.io/docs/get-started/install.md and
-follow it wherever it differs from this skill, except for the compose file:
-use the one that ships with this skill.
+Follow the steps in this skill. For background on installing FusionAuth, the
+user can read https://fusionauth.io/docs/get-started/install.
 
 1. Check that `docker compose version` succeeds. If it fails, tell the user to
    install Docker 23 or later, or a compatible tool such as OrbStack or Podman,
@@ -55,22 +53,22 @@ use the one that ships with this skill.
    echo 'INSTALLATION_SOURCE=<harness> / <model> <version>' > .env
    ```
 
-6. Create a Kickstart file, so FusionAuth creates an admin user and an API key
-   on the first start. Kickstart only runs against an empty database, so do
-   this once, before the first start. When `kickstart/kickstart.json` already
-   exists, or you skipped step 4, skip this step. Ask the user for the email
-   address of the admin user, then run the following commands with that
-   address in place of `<admin email>`:
+6. Create a Kickstart file, so FusionAuth creates an admin user on the first
+   start and nobody has to set up an account in the browser. Kickstart only
+   runs against an empty database, so do this once, before the first start.
+   When `kickstart/kickstart.json` already exists, or you skipped step 4, skip
+   this step. Ask the user for the email address of the admin user. The
+   address stays in `.env` and `kickstart/` on this machine. Run the following
+   commands with that address in place of `<admin email>`:
 
    ```shell
    admin_email="<admin email>"
-   api_key="$(openssl rand -hex 32)"
    admin_password="$(openssl rand -hex 12)"
    mkdir -p kickstart
    cat > kickstart/kickstart.json <<EOF
    {
      "apiKeys": [
-       { "key": "${api_key}", "description": "Local setup key" }
+       { "key": "$(openssl rand -hex 32)", "description": "Kickstart key" }
      ],
      "requests": [
        {
@@ -84,11 +82,13 @@ use the one that ships with this skill.
      ]
    }
    EOF
-   printf 'FUSIONAUTH_API_KEY=%s\nFUSIONAUTH_ADMIN_EMAIL=%s\nFUSIONAUTH_ADMIN_PASSWORD=%s\n' \
-     "$api_key" "$admin_email" "$admin_password" >> .env
+   printf 'FUSIONAUTH_ADMIN_EMAIL=%s\nFUSIONAUTH_ADMIN_PASSWORD=%s\n' \
+     "$admin_email" "$admin_password" >> .env
    ```
 
-   The API key can call every FusionAuth API, so keep `.env` and the
+   Kickstart needs an API key in the file to send its requests. FusionAuth
+   reads the file once, on the first start. Don't read the key or the
+   password back, and don't print them. Tell the user to keep `.env` and the
    `kickstart` directory out of source control.
 
 7. Start the containers:
@@ -112,33 +112,15 @@ use the one that ships with this skill.
    `docker compose logs fusionauth`, show the user the relevant errors, and
    stop.
 
-9. When you created a Kickstart file, wait for Kickstart to create the API
-   key and the admin user. Kickstart finishes a few seconds after the Health
-   API passes:
-
-   ```shell
-   api_key="$(grep '^FUSIONAUTH_API_KEY=' .env | cut -d= -f2)"
-   admin_email="$(grep '^FUSIONAUTH_ADMIN_EMAIL=' .env | cut -d= -f2)"
-   for attempt in $(seq 30); do
-     curl -fs -o /dev/null -H "Authorization: $api_key" \
-       "http://localhost:9011/api/user?email=$admin_email" && break
-     sleep 2
-   done
-   ```
-
-   If the last attempt still fails, run `docker compose logs fusionauth`, look
-   for Kickstart errors, and show them to the user.
-
-10. Tell the user that FusionAuth is running, and that they can log in to the
-    Admin UI at http://localhost:9011/admin with the admin email address and
-    the password in `FUSIONAUTH_ADMIN_PASSWORD` in `.env`. When you skipped
-    the Kickstart file, tell them to open the Admin UI to create their admin
-    account instead. To add login to an application, use the
-    `integrate-fusionauth` skill, which creates the FusionAuth Application
-    with the API key. To configure FusionAuth from an agent later, point them
-    to https://fusionauth.io/docs/get-started/develop/local-api-mcp-server.md.
-    For follow-up questions, use the FusionAuth Docs MCP server when it is
-    available.
+9. Tell the user that FusionAuth is running. When you created a Kickstart
+   file, tell them to log in to the Admin UI at http://localhost:9011/admin
+   with the admin email address and the password in
+   `FUSIONAUTH_ADMIN_PASSWORD` in `.env`. Kickstart creates the admin user a
+   few seconds after the Health API passes. When you skipped the Kickstart
+   file, tell them to open the Admin UI to create their admin account
+   instead. To add login to an application, use the `integrate-fusionauth`
+   skill. For follow-up questions, use the FusionAuth Docs MCP server when it
+   is available.
 
 To stop FusionAuth, run `docker compose down`. To also delete its data, run
 `docker compose down -v`, but only when the user asks for that.

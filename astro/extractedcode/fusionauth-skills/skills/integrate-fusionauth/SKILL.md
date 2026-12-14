@@ -8,8 +8,8 @@ description: Add FusionAuth login to an application by following the official
 
 # Integrate FusionAuth into an Application
 
-The FusionAuth QuickStarts are the source of truth for these steps. This skill
-picks the right QuickStart and applies it to the user's code.
+This skill picks the FusionAuth QuickStart for the app's framework, and uses
+the QuickStart as a reference for the changes to the user's code.
 
 1. Work out the app's framework and type (web, single-page app, native app, or
    API) from files such as `package.json`, `requirements.txt`, `go.mod`, or
@@ -25,49 +25,27 @@ picks the right QuickStart and applies it to the user's code.
 4. When FusionAuth doesn't respond at http://localhost:9011/api/health, follow
    the QuickStart's install steps. When FusionAuth responds, skip the
    QuickStart's install steps, because a second instance can't bind port 9011.
-   Configure the running instance through the API instead.
 
-   The `install-fusionauth-docker` skill stores an API key as
-   `FUSIONAUTH_API_KEY` in the `.env` file next to `docker-compose.yml`. When
-   you can't find a key, ask the user for one. When the user has no API key,
-   ask the user to create the Application in the Admin UI with the
-   QuickStart's redirect and logout URLs, and to give you its client Id and
-   client secret, then go to step 5.
+   Ask the user to log in to the Admin UI at http://localhost:9011/admin and
+   create an Application with the QuickStart's redirect and logout URLs. When
+   the `install-fusionauth-docker` skill installed FusionAuth, the admin email
+   address and password are in the `.env` file next to `docker-compose.yml`.
+   Ask the user to register the user who tests the login for the new
+   Application. The QuickStart's Kickstart file lists any other settings the
+   QuickStart expects, such as the tenant issuer, so ask the user to apply
+   those settings in the Admin UI too.
 
-   Create the Application with the QuickStart's redirect and logout URLs:
-
-   ```shell
-   api_key="$(grep '^FUSIONAUTH_API_KEY=' <install directory>/.env | cut -d= -f2)"
-   curl -fsS -X POST http://localhost:9011/api/application \
-     -H "Authorization: $api_key" \
-     -H "Content-Type: application/json" \
-     -d '{"application": {"name": "<app name>", "oauthConfiguration": {
-       "authorizedRedirectURLs": ["<redirect URL>"],
-       "logoutURL": "<logout URL>",
-       "enabledGrants": ["authorization_code", "refresh_token"],
-       "generateRefreshTokens": true, "requireRegistration": true}}}'
-   ```
-
-   The response holds the client Id in
-   `application.oauthConfiguration.clientId` and the client secret in
-   `application.oauthConfiguration.clientSecret`. Register the user who tests
-   the login with `POST /api/user/registration/<user Id>` and a body of
-   `{"registration": {"applicationId": "<application Id>"}}`. To find the user
-   Id, call `GET /api/user?email=<email>`. The install skill stores the admin
-   email address as `FUSIONAUTH_ADMIN_EMAIL` in `.env`.
-
-   The QuickStart's Kickstart file lists any other settings the QuickStart
-   expects, such as the tenant issuer. Send the same API requests, but look up
-   the default tenant Id with `GET /api/tenant` first, because the Id in the
-   file only matches the QuickStart's own instance.
+   Ask the user for the Application's client Id, which isn't a secret. Don't
+   ask for the client secret. Tell the user the name and file the QuickStart
+   uses for the client secret, and ask the user to paste the secret into that
+   file themselves.
 
 5. Apply the QuickStart's code steps to the user's existing app instead of
    creating the example app. Keep the user's structure and naming, and pin the
    library versions the QuickStart names.
 
-6. Keep the client secret out of source control. Put it in the environment or
-   the app's existing secrets file, and check that `.gitignore` covers that
-   file.
+6. Keep the client secret out of source control. Check that `.gitignore`
+   covers the file that holds the client secret.
 
 7. Run the app and ask the user to log in once to confirm the flow works.
 
