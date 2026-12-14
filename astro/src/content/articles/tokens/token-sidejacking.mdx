@@ -1,0 +1,63 @@
+---
+title: Token Sidejacking
+htmlTitle: Prevent Token Sidejacking
+datePublished: 2026-12-14
+description: Learn how token sidejacking works, how a fingerprint cookie stops a stolen access token from working elsewhere, and which FusionAuth features prevent the attack.
+tags: jwt, token sidejacking, token theft, access token, fingerprint cookie, dpop, sender-constrained tokens, xss, token storage, token security, security
+author: Nathan Contino
+icon: /img/icons/tokens.svg
+darkIcon: /img/icons/tokens-dark.svg
+section: Tokens
+---
+
+Most [[Access Token::access tokens]] are [[Bearer Token::bearer tokens]]. An API accepts a bearer token from any client that presents the token. An attacker who copies the token can use the token from another machine until the token expires. This attack is called token sidejacking.
+
+An attacker can copy a token in several ways. Cross-site scripting (XSS) can read a token from `localStorage` or from JavaScript memory. A token can also leak through logs, a browser extension, or a misconfigured proxy.
+
+## How a Fingerprint Cookie Works
+
+Earlier versions of the OWASP JSON Web Token Cheat Sheet described a defense that ties the token to a cookie that JavaScript can't read. When the app gets a token, the server creates a random value called a fingerprint. The server sends the fingerprint to the browser in an [[HttpOnly Cookie::HttpOnly cookie]], and the token carries a SHA-256 hash of the fingerprint in a claim. On each request, the API hashes the cookie value and compares the hash with the claim. The API rejects a request without a matching cookie.
+
+```mermaid title="The API accepts the token only with the fingerprint cookie, so a stolen token fails on another machine."
+sequenceDiagram
+    participant Browser
+    participant Backend as App backend
+    participant API
+    participant Attacker
+    Backend ->> Browser : Access token, and the fingerprint in an HttpOnly cookie
+    Browser ->> API : Access token in the Authorization header, with the fingerprint cookie
+    API ->> API : Check the fingerprint against the token
+    API ->> Browser : Data
+    Attacker ->> API : Stolen access token, without the cookie
+    API ->> Attacker : 401 Unauthorized
+```
+
+A script that steals the token through XSS can't read the `HttpOnly` cookie. Requests from the attacker's machine arrive without the cookie, so the API rejects the stolen token.
+
+The fingerprint has the following limits:
+
+* XSS can still send requests from the victim's browser, and the browser attaches the cookie to those requests. The fingerprint only stops replay from another machine.
+* The browser sends the cookie only to the site that set the cookie, so the API must share a site with the backend.
+* The backend must handle every token issue and refresh, so the backend can set a cookie for each new token.
+
+## Fingerprints With FusionAuth
+
+In the OWASP design, the fingerprint hash goes into the token before the token is signed. FusionAuth signs the access token, so the hash would have to come from a [JWT populate lambda](/docs/lambdas/tokens/jwt-populate). Lambdas have no `crypto` object, so a lambda can't create a secure random value or a SHA-256 hash. The lambda would have to call an outside service with [lambda HTTP Connect](/docs/lambdas/lambda-remote-api-calls) on every token issue. Lambda HTTP Connect requires the Essentials plan. The outside service would also have to store the raw fingerprint for the backend to fetch, because a lambda can only change the token. Each of those parts adds latency to every login, and another way for logins to fail.
+
+A backend can bind the cookie to the token without changing the token. Every FusionAuth access token has a unique `jti` claim. The backend sets the cookie to an [[HMAC]] of the `jti`, made with a key that the backend and your APIs share. The API computes the HMAC from the `jti` in the token, and compares the result with the cookie:
+
+<ExtractedCode title="Create and check a fingerprint that is bound to the token's jti" lang="javascript" src="example-token-fingerprint/fingerprint.snippet.fingerprint.js" />
+
+Send the fingerprint in a cookie with the `HttpOnly`, `Secure`, and `SameSite=Strict` attributes, and give the cookie name the `__Secure-` prefix. Set a new cookie after every refresh, because each new access token has a new `jti`. Every API that checks the fingerprint needs the HMAC key, so protect the key like any other signing secret.
+
+## Choose a Defense
+
+The current OWASP cheat sheet recommends sender-constrained tokens, such as DPoP, and short expiration times, in place of the fingerprint cookie. For the current guidance, see the [OWASP JSON Web Token Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_Cheat_Sheet.html#replay-protection).
+
+A fingerprint cookie adds a backend step to every token issue and refresh. Before you build one, check whether one of the following designs keeps the token away from the attacker:
+
+* Keep the token out of JavaScript. When your backend or the FusionAuth [Hosted Backend](/docs/apis/hosted-backend) stores the access token in an `HttpOnly` cookie, XSS can't read the token. Your API then reads the token from the cookie. For a comparison of storage options, see [OAuth Token Storage](/articles/oauth/oauth-token-storage).
+* Bind the token to a key. [[DPoP]] binds each token to a key pair that the client holds, so a stolen token fails without the private key. The FusionAuth JavaScript SDKs generate the key pair in the browser. DPoP requires the Enterprise plan and FusionAuth `1.63.0` or later. For more information, see [Use DPoP in a Browser App](/docs/authentication/oauth/dpop/browser-app).
+* Shorten the window. Short access token lifetimes and [[Refresh Token Rotation::refresh token rotation]] limit how long a stolen token works. For more information, see [How to Manage JWT Expiration and Revoke JWTs](/articles/tokens/revoking-jwts).
+
+A fingerprint cookie fits a narrow case: the API needs the token in the `Authorization` header, the API shares a site with your backend, and DPoP isn't available.
