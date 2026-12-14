@@ -22,11 +22,44 @@ picks the right QuickStart and applies it to the user's code.
 
 3. Fetch the QuickStart's `.md` URL and read all of it before you change code.
 
-4. If FusionAuth already responds at http://localhost:9011/api/health, skip the
+4. When FusionAuth doesn't respond at http://localhost:9011/api/health, follow
+   the QuickStart's install steps. When FusionAuth responds, skip the
    QuickStart's install steps, because a second instance can't bind port 9011.
-   Ask the user to create an Application in the Admin UI with the QuickStart's
-   redirect and logout URLs, and to give you its client Id and client secret.
-   Otherwise, follow the QuickStart's install steps.
+   Configure the running instance through the API instead.
+
+   The `install-fusionauth-docker` skill stores an API key as
+   `FUSIONAUTH_API_KEY` in the `.env` file next to `docker-compose.yml`. When
+   you can't find a key, ask the user for one. When the user has no API key,
+   ask the user to create the Application in the Admin UI with the
+   QuickStart's redirect and logout URLs, and to give you its client Id and
+   client secret, then go to step 5.
+
+   Create the Application with the QuickStart's redirect and logout URLs:
+
+   ```shell
+   api_key="$(grep '^FUSIONAUTH_API_KEY=' <install directory>/.env | cut -d= -f2)"
+   curl -fsS -X POST http://localhost:9011/api/application \
+     -H "Authorization: $api_key" \
+     -H "Content-Type: application/json" \
+     -d '{"application": {"name": "<app name>", "oauthConfiguration": {
+       "authorizedRedirectURLs": ["<redirect URL>"],
+       "logoutURL": "<logout URL>",
+       "enabledGrants": ["authorization_code", "refresh_token"],
+       "generateRefreshTokens": true, "requireRegistration": true}}}'
+   ```
+
+   The response holds the client Id in
+   `application.oauthConfiguration.clientId` and the client secret in
+   `application.oauthConfiguration.clientSecret`. Register the user who tests
+   the login with `POST /api/user/registration/<user Id>` and a body of
+   `{"registration": {"applicationId": "<application Id>"}}`. To find the user
+   Id, call `GET /api/user?email=<email>`. The install skill stores the admin
+   email address as `FUSIONAUTH_ADMIN_EMAIL` in `.env`.
+
+   The QuickStart's Kickstart file lists any other settings the QuickStart
+   expects, such as the tenant issuer. Send the same API requests, but look up
+   the default tenant Id with `GET /api/tenant` first, because the Id in the
+   file only matches the QuickStart's own instance.
 
 5. Apply the QuickStart's code steps to the user's existing app instead of
    creating the example app. Keep the user's structure and naming, and pin the
