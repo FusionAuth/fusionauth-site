@@ -113,7 +113,9 @@ async function main() {
   const axeSource = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   const local = opts.base ? null : await serveDist(dist);
   const base = opts.base ?? local.base;
-  const browser = await chromium.launch();
+  // CI sets A11Y_BROWSER_CHANNEL=chrome to use the runner's preinstalled Chrome, skipping the browser download
+  const channel = process.env.A11Y_BROWSER_CHANNEL;
+  const browser = await chromium.launch(channel ? { channel } : {});
   const results = [];
   try {
     for (const mode of opts.modes) {

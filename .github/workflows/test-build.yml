@@ -94,9 +94,7 @@ jobs:
         id: cache-a11y
         uses: actions/cache@v6
         with:
-          path: |
-            astro/a11y/node_modules
-            ~/.cache/ms-playwright
+          path: astro/a11y/node_modules
           key: ${{ runner.os }}-a11y-${{ hashFiles('astro/a11y/package-lock.json') }}
 
       - name: Install accessibility check dependencies
@@ -106,22 +104,16 @@ jobs:
           npm ci
         shell: bash
 
-      # the browser download is cached; --with-deps still installs the system libraries
-      - name: Install the accessibility check browser
-        run: |
-          cd astro/a11y
-          npx playwright install --with-deps chromium
-        shell: bash
-
-      # only the pages this PR affects; run the Check accessibility workflow for the whole site
+      # changed pages in light desktop only; the weekly Check accessibility run covers every page in every mode
       - name: Check accessibility of changed pages
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: HEAD^1
           HEAD_REF: HEAD
+          A11Y_BROWSER_CHANNEL: chrome
         run: |
           cd astro
-          npm run a11y -- --changed
+          npm run a11y -- --changed --modes light-desktop
         shell: /usr/bin/bash -e -o pipefail {0}
 
       - name: Check APIs for completeness against client libs

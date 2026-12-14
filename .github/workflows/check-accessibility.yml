@@ -1,7 +1,10 @@
 name: Check accessibility
 
-# Checks built pages against WCAG 2.2 A and AA with axe-core. The whole site takes a long time; PRs check only their changed pages in the Shakedown build.
+# Checks built pages against WCAG 2.2 A and AA with axe-core. The whole site takes a long time; PRs check only their changed pages in light desktop in the Shakedown build.
 on:
+  # every page in every mode; a failure opens an issue
+  schedule:
+    - cron: '0 9 * * 1'
   workflow_dispatch:
     inputs:
       scope:
@@ -64,9 +67,7 @@ jobs:
         id: cache-a11y
         uses: actions/cache@v6
         with:
-          path: |
-            astro/a11y/node_modules
-            ~/.cache/ms-playwright
+          path: astro/a11y/node_modules
           key: ${{ runner.os }}-a11y-${{ hashFiles('astro/a11y/package-lock.json') }}
 
       - name: Install accessibility check dependencies
@@ -74,12 +75,6 @@ jobs:
         run: |
           cd astro/a11y
           npm ci
-
-      # the browser download is cached; --with-deps still installs the system libraries
-      - name: Install the accessibility check browser
-        run: |
-          cd astro/a11y
-          npx playwright install --with-deps chromium
 
       - name: Build
         run: |
@@ -91,10 +86,12 @@ jobs:
         env:
           BASE_REF: origin/main
           HEAD_REF: HEAD
-          SCOPE: ${{ inputs.scope }}
-          MODES: ${{ inputs.modes }}
-          MAX_PAGES: ${{ inputs.max_pages }}
-          WORKERS: ${{ inputs.workers }}
+          # scheduled runs have no inputs, so fall back to the dispatch defaults
+          SCOPE: ${{ inputs.scope || 'all' }}
+          MODES: ${{ inputs.modes || 'light-desktop,dark-desktop,light-phone,dark-phone' }}
+          MAX_PAGES: ${{ inputs.max_pages || '200' }}
+          WORKERS: ${{ inputs.workers || '4' }}
+          A11Y_BROWSER_CHANNEL: chrome
         run: |
           cd astro
           npm run a11y -- "--$SCOPE" --modes "$MODES" --max-pages "$MAX_PAGES" --workers "$WORKERS" --json a11y-report.json
@@ -107,3 +104,15 @@ jobs:
         with:
           name: accessibility-report
           path: astro/a11y-report.json
+
+  # scheduled runs only, so a manual run of changed pages can't close the issue
+  report:
+    needs: check
+    if: ${{ !cancelled() && github.event_name == 'schedule' }}
+    uses: ./.github/workflows/report-scheduled-run.yml
+    with:
+      result: ${{ needs.check.result }}
+      details: 'The accessibility-report artifact on the run lists every violation. To reproduce the run locally, build the site and run `npm run a11y -- --all` from `astro/`.'
+    permissions:
+      contents: read
+      issues: write
