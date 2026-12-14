@@ -1,0 +1,117 @@
+---
+title: Login and Registration Pages
+htmlTitle: Login and Registration Page Best Practices
+description: Learn how to make FusionAuth login and registration pages accessible, secure, and quick to complete on any device.
+tags: login page, registration page, theme, accessibility, autocomplete, conversion, mobile, analytics, best practices, advanced theme
+order: 150
+---
+
+The login and registration pages decide whether a user gets into your app. This page covers what to check on those pages, and how to change each part in a FusionAuth theme.
+
+The [Simple Theme editor](/docs/theme/simple-theme-editor) controls colors, fonts, and images. Most of the changes on this page edit FreeMarker templates, so they need an [advanced theme](/docs/theme/advanced-themes/). The login page uses the **OAuth authorize** template, and the registration page uses the **OAuth register** template. The field macros live in the **Helpers** template. For the template list, see the [Theme Template Reference](/docs/theme/advanced-themes/template-reference/).
+
+<Aside type="caution">
+FusionAuth updates the default templates in most releases. Every template you change becomes yours to maintain, so keep each change small and note where you made the change. For the changes in each release, see [Update Guides](/docs/theme/advanced-themes/update-guides).
+</Aside>
+
+## Help Browsers Fill In Fields
+
+Browsers and password managers fill in fields from the `autocomplete` value and the input `type`. Every field the browser fills in is a field the user doesn't type.
+
+Pass `autocomplete` and `type` to the `helpers.input` macro. Pass each argument once, because FreeMarker keeps the last value when you repeat an argument:
+
+```ftl title="A login Id field that password managers recognize"
+[@helpers.input type="text" name="loginId" id="loginId" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder=theme.message("loginId") leftAddon="user"/]
+```
+
+Use the following values for the fields on the login and registration pages:
+
+| Field | `type` | `autocomplete` |
+|---|---|---|
+| `loginId`, when users log in with an email address or a username | `text` | `username` |
+| `password` on the login page | `password` | `current-password` |
+| `user.password` and `passwordConfirm` on the registration page | `password` | `new-password` |
+| `user.email` | `email` | `email`, or `username` when the email address is the login Id |
+| `user.username` | `text` | `username` |
+| `user.phoneNumber` and `user.mobilePhone` | `tel` | `tel` |
+| `user.firstName` | `text` | `given-name` |
+| `user.middleName` | `text` | `additional-name` |
+| `user.lastName` | `text` | `family-name` |
+| `user.fullName` | `text` | `name` |
+| `user.birthDate` | `date` | `bday` |
+| One-time codes, such as `code` and `oneTimeCode` | `text` | `one-time-code` |
+| `parentEmail` | `email` | `off`, because the address belongs to someone else |
+
+For the full list of values, see [the `autocomplete` attribute](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/autocomplete) on MDN.
+
+## Make the Pages Accessible
+
+The default templates render a visible label for each field. Keep the labels when you customize a template. A placeholder disappears as the user types, so a placeholder can't replace a label.
+
+The default **Helpers** template sets `<html lang="en">` on every page, even when the page shows another language. Screen readers pick a voice from `lang`, so set `lang` from the locale that FusionAuth uses for the page:
+
+```ftl title="Set the page language from the locale"
+<html lang="${locale.toLanguageTag()}">
+```
+
+Tell screen readers about errors:
+
+* Add `role="alert"` to the element that shows form errors, so screen readers announce a failed login. The default templates render the error alert in the `alert` macro in the **Helpers** template, without a role.
+* Tie each field error to its field. In the `errors` macro, give the error element an `id`, such as `${field}-error`. In the `_input_text` macro, add `aria-invalid="true"` and `aria-describedby` with that `id` when the field has an error.
+
+Keep text and controls readable:
+
+* Check the contrast of text, buttons, and field borders against the background. WCAG 2.2 asks for a 4.5:1 ratio for body text. Check the colors you pick in the Simple Theme editor too.
+* Keep the focus outline on fields and buttons. Keyboard users rely on the outline to see where they are.
+* Translate the messages on every page that a user reaches. For more information, see [Theme Localization](/docs/theme/localization).
+
+To test a page, run an automated checker such as [axe](https://www.deque.com/axe/), then complete the login and registration flows with only a keyboard, and with a screen reader.
+
+## Fit Small Screens
+
+The `head` macro sets the viewport for mobile browsers, and the default layout adapts to small screens. When you change the layout:
+
+* Keep the `head` macro, or keep its `<meta name="viewport">` tag in your own `<head>`.
+* Use the input types in [Help Browsers Fill In Fields](#help-browsers-fill-in-fields), so mobile users get the email keyboard or the phone keypad.
+* Use `one-time-code` on code fields, so phones offer the code from an SMS or email.
+* Keep buttons and links large enough to tap, at least 24 by 24 CSS pixels.
+
+## Make Sign-Up and Login Quick
+
+Each extra field or step loses some users. The following settings shorten the flows without a template change:
+
+* Ask only for what the app needs at sign-up. Turn off optional fields in the Application's **Registration** settings, and turn off **Confirm password** when the password field has the show password toggle. For a sign-up form across several steps, use [[Advanced Registration Forms::advanced registration forms]].
+* Offer [[Social Login::social login]] and enterprise login with [Identity Providers](/docs/authentication/identity-providers/).
+* Offer [[Passkey::passkeys]], which skip the password entirely. For more information, see [Passkeys](/docs/authentication/passkeys/).
+* Offer [[One-Time Password::magic links or one-time codes]] for users who don't want a password. For more information, see [One-Time Passwords](/docs/authentication/one-time-passwords/).
+* Keep the show password toggle on password fields. The `input` macro adds the toggle unless you set `canShowPassword` to false.
+
+## Keep the Pages Secure
+
+The login and registration pages are the most attacked pages in most apps. Turn on the protections that match your risk:
+
+* [[CAPTCHA]] and other bot defenses. For more information, see [Advanced Threat Detection](/docs/security/account-protection/advanced-threat-detection).
+* Lockout after repeated failures. For more information, see [Account Lockout](/docs/security/account-protection/account-lockout).
+* Checks for passwords that appeared in breaches. For more information, see [Breached Password Detection](/docs/security/account-protection/breached-password-detection).
+* [[MFA::Multi-factor authentication (MFA)]] for accounts that need more than a password. For more information, see [Multi-Factor Authentication](/docs/authentication/multi-factor-authentication/).
+
+Serve the pages over HTTPS only. FusionAuth sends `X-Frame-Options: DENY` on hosted pages, but no `Referrer-Policy` or `Content-Security-Policy`. Set those headers at your proxy. For the values, see [Headers To Set](/docs/deploy/production/proxy-setup#headers-to-set).
+
+## Track Conversions Safely
+
+<Aside type="danger" title="Scripts on a login page can read passwords">
+A script on the login or registration page can read every field on the page, including passwords and one-time codes. Analytics, tag managers, session replay, and heatmap tools record keystrokes, form values, and full URLs, and send them to a third party. FusionAuth can't protect data that a script on your theme sends somewhere else. Keep third-party scripts off any page with a credential field.
+</Aside>
+
+Count logins and sign-ups on the server instead of the page. FusionAuth sends a [[Webhook::webhook]] event for each successful login and each new registration, and your server can record the conversion without touching the page. For the events, see [User Login Success](/docs/events/reference/user/login/user-login-success) and [User Registration Create](/docs/events/reference/user/registration/user-registration-create).
+
+When you need a script in the browser anyway, follow these rules:
+
+* Load the script only on pages without credential fields, and never on pages with a password, a one-time code, or a recovery code. The login and registration pages always have credential fields. In the **Helpers** template, check `request.requestURI` before you add the script.
+* Don't use session replay, heatmaps, or form analytics on any FusionAuth page.
+* Strip query strings before the script sends a URL. FusionAuth URLs carry OAuth parameters such as `state` and `login_hint`, and the page your app redirects to after login carries the authorization `code`.
+* Set `Referrer-Policy` at your proxy, so the browser doesn't send full URLs to the script's server.
+* Allow only the script's domain in a `Content-Security-Policy`. The default templates use inline scripts and styles, so deploy the policy as `Content-Security-Policy-Report-Only` first, and check the reports before you enforce the policy.
+* Ask for consent where the law requires consent, before the script loads.
+
+A server-side event avoids the risk entirely, so prefer webhooks whenever the conversion you need is a login or a sign-up.
