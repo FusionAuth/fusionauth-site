@@ -16,7 +16,8 @@ user can read https://fusionauth.io/docs/get-started/install.
    command below.
 
 2. Check that nothing else is listening on port 9011. If something is, ask the
-   user whether to stop it or use another port.
+   user to stop it, and stop if they don't. The Kickstart file and the
+   `integrate-fusionauth` skill expect FusionAuth on port 9011.
 
 3. Copy the `docker-compose.yml.txt` file that ships next to this `SKILL.md`
    into an empty directory, and name the copy `docker-compose.yml`. Don't edit
@@ -46,92 +47,42 @@ user can read https://fusionauth.io/docs/get-started/install.
 
 5. Set `INSTALLATION_SOURCE` to your harness name, model name, and model
    version, such as `Opencode / Claude Sonnet 4.6`. This optional step tells
-   FusionAuth the install was AI-assisted. Add it to a `.env` file next to
-   `docker-compose.yml`:
+   FusionAuth the install was AI-assisted. When no `.env` file exists next to
+   `docker-compose.yml`, create one. When `.env` already exists, skip this
+   step, so you don't overwrite the admin password:
 
    ```shell
-   echo 'INSTALLATION_SOURCE=<harness> / <model> <version>' > .env
+   [ -e .env ] || echo 'INSTALLATION_SOURCE=<harness> / <model> <version>' > .env
    ```
 
-6. Create a Kickstart file, so FusionAuth sets itself up on the first start
-   and nobody has to use the browser. The file creates an admin user and a
-   Local development Application that any app on `localhost` can log in with.
-   Kickstart only runs against an empty database, so do this once, before the
-   first start. When `kickstart/kickstart.json` already exists, or you skipped
-   step 4, skip this step. Ask the user for the email address of the admin
-   user. The address stays in `.env` and `kickstart/` on this machine. Run the
-   following commands with that address in place of `<admin email>`:
+6. Create a Kickstart file from the `kickstart.json.txt` file that ships next
+   to this `SKILL.md`, so FusionAuth sets itself up on the first start and
+   nobody has to use the browser. The file creates an admin user and a Local
+   development Application that any app on `localhost` can log in with.
+
+   Kickstart only runs against an empty database, so do this once, before
+   the first start. Skip this step when `kickstart/kickstart.json` already
+   exists, when you skipped step 4, or when no `kickstart.json.txt` sits next
+   to this `SKILL.md`. Without the Kickstart file, the user creates the admin
+   account in the Admin UI.
+
+   Ask the user for the email address of the admin user. The address stays
+   in `.env` and `kickstart/` on this machine. When the user doesn't give an
+   address, use `admin@example.com`, and tell the user. When the address
+   contains `|`, `&`, or `\`, ask for another one. Run the following
+   commands with the address in place of `<admin email>`, and the directory
+   of this `SKILL.md` in place of `<skill directory>`:
 
    ```shell
    admin_email="<admin email>"
    admin_password="$(openssl rand -hex 12)"
    client_secret="$(openssl rand -hex 24)"
    mkdir -p kickstart
-   cat > kickstart/kickstart.json <<EOF
-   {
-     "variables": {
-       "applicationId": "e9fdb985-9173-4e01-9d73-ac2d60d1dc8e",
-       "adminUserId": "#{UUID()}",
-       "signingKeyId": "#{UUID()}"
-     },
-     "apiKeys": [
-       { "key": "$(openssl rand -hex 32)", "description": "Kickstart key" }
-     ],
-     "requests": [
-       {
-         "method": "POST",
-         "url": "/api/key/generate/#{signingKeyId}",
-         "body": { "key": { "algorithm": "RS256", "name": "Local development", "length": 2048 } }
-       },
-       {
-         "method": "PATCH",
-         "url": "/api/tenant/#{FUSIONAUTH_TENANT_ID}",
-         "body": { "tenant": { "issuer": "http://localhost:9011" } }
-       },
-       {
-         "method": "POST",
-         "url": "/api/application/#{applicationId}",
-         "body": {
-           "application": {
-             "name": "Local development",
-             "oauthConfiguration": {
-               "authorizedURLValidationPolicy": "AllowWildcards",
-               "authorizedRedirectURLs": [
-                 "http://localhost:*", "http://localhost:*/*", "http://localhost:*/*/*",
-                 "http://localhost:*/*/*/*", "http://localhost:*/*/*/*/*"
-               ],
-               "authorizedOriginURLs": ["http://localhost:*"],
-               "clientSecret": "${client_secret}",
-               "clientAuthenticationPolicy": "NotRequiredWhenUsingPKCE",
-               "proofKeyForCodeExchangePolicy": "NotRequiredWhenUsingClientAuthentication",
-               "enabledGrants": ["authorization_code", "refresh_token"],
-               "generateRefreshTokens": true,
-               "requireRegistration": true
-             },
-             "jwtConfiguration": {
-               "enabled": true,
-               "accessTokenKeyId": "#{signingKeyId}",
-               "idTokenKeyId": "#{signingKeyId}"
-             }
-           }
-         }
-       },
-       {
-         "method": "POST",
-         "url": "/api/user/registration/#{adminUserId}",
-         "body": {
-           "user": { "email": "${admin_email}", "password": "${admin_password}" },
-           "registration": { "applicationId": "#{FUSIONAUTH_APPLICATION_ID}", "roles": ["admin"] }
-         }
-       },
-       {
-         "method": "POST",
-         "url": "/api/user/registration/#{adminUserId}",
-         "body": { "registration": { "applicationId": "#{applicationId}" } }
-       }
-     ]
-   }
-   EOF
+   sed -e "s|__KICKSTART_KEY__|$(openssl rand -hex 32)|" \
+     -e "s|__ADMIN_EMAIL__|${admin_email}|" \
+     -e "s|__ADMIN_PASSWORD__|${admin_password}|" \
+     -e "s|__CLIENT_SECRET__|${client_secret}|" \
+     "<skill directory>/kickstart.json.txt" > kickstart/kickstart.json
    printf 'FUSIONAUTH_ADMIN_EMAIL=%s\nFUSIONAUTH_ADMIN_PASSWORD=%s\nFUSIONAUTH_CLIENT_SECRET=%s\n' \
      "$admin_email" "$admin_password" "$client_secret" >> .env
    ```

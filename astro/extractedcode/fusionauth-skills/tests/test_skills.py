@@ -1,4 +1,4 @@
-"""Cheap checks for every skills/<name>/SKILL.md (frontmatter, line length, step numbers, no pinned FusionAuth version), the plugin manifests, and the bundled compose file."""
+"""Cheap checks for every skills/<name>/SKILL.md (frontmatter, line length, step numbers, no pinned FusionAuth version), the plugin manifests, the bundled compose file, and the Kickstart template."""
 
 import json
 import re
@@ -10,6 +10,7 @@ NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 MAX_NAME, MAX_DESCRIPTION = 64, 1024
 # the docs page shows each skill in a code block that doesn't wrap
 MAX_LINE = 80
+KICKSTART_PLACEHOLDERS = ("__KICKSTART_KEY__", "__ADMIN_EMAIL__", "__ADMIN_PASSWORD__", "__CLIENT_SECRET__")
 # a three-part version would go stale; the compose file carries the pin
 VERSION = re.compile(r"\b\d+\.\d+\.\d+\b")
 FENCE = re.compile(r"^ *(```|~~~)")
@@ -94,7 +95,7 @@ def check_manifests():
         errors.append('"privacyPolicyUrl" in .claude-plugin/plugin.json must be set and match "privacyPolicyURL" in plugin.json')
     if server_urls(claude_mcp) != server_urls(openai_mcp):
         errors.append("MCP servers differ between .mcp.json and mcp.json")
-    return errors + check_compose() + check_openai_limits(openai.get("extensions", {}).get("com.openai", {}))
+    return errors + check_compose() + check_kickstart() + check_openai_limits(openai.get("extensions", {}).get("com.openai", {}))
 
 
 def check_compose():
@@ -111,6 +112,24 @@ def check_compose():
     if missing:
         return [f"{bundled} lacks {', '.join(missing)}; the install skill replaces them, so run scripts/update_fusionauth_version.sh to regenerate it"]
     return []
+
+
+def check_kickstart():
+    # the install skill fills in these placeholders, and the integrate skill relies on the Application Id
+    template = Path("skills/install-fusionauth-docker/kickstart.json.txt")
+    if not template.is_file():
+        return [f"{template} is missing; the install skill copies it"]
+    text = template.read_text()
+    errors = [f"{template} lacks {p}; the install skill replaces it" for p in KICKSTART_PLACEHOLDERS if p not in text]
+    try:
+        kickstart = json.loads(text)
+    except json.JSONDecodeError as error:
+        return errors + [f"{template} isn't valid JSON: {error}"]
+    application_id = kickstart.get("variables", {}).get("applicationId", "")
+    for skill in ("install-fusionauth-docker", "integrate-fusionauth"):
+        if application_id not in Path(f"skills/{skill}/SKILL.md").read_text():
+            errors.append(f"skills/{skill}/SKILL.md doesn't name the Local development Application Id {application_id} from {template}")
+    return errors
 
 
 def check_openai_limits(extension):
