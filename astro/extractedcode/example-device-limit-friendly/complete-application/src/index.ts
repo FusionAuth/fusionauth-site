@@ -40,7 +40,7 @@ const validateUser = (userTokenCookie?: { access_token?: string }): Promise<JwtP
     return Promise.resolve(false);
   }
   return new Promise((resolve) => {
-    verify(userTokenCookie.access_token as string, getKey, undefined, (err, decoded) => resolve(err || !decoded ? false : decoded));
+    verify(userTokenCookie.access_token as string, getKey, { algorithms: ['RS256'] }, (err, decoded) => resolve(err || !decoded ? false : decoded));
   });
 };
 

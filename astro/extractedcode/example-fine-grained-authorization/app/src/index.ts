@@ -64,7 +64,7 @@ const validateUser = async (userTokenCookie: { access_token: string }, permissio
 
     const key = await getKey; // Await the key first
     const decodedFromJwt = await new Promise<any>((resolve, reject) => {
-      verify(userTokenCookie.access_token, key, undefined, (err, decoded) => {
+      verify(userTokenCookie.access_token, key, { algorithms: ['RS256'] }, (err, decoded) => {
         if (err) {
           reject(err);
         } else {

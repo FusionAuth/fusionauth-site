@@ -9,6 +9,7 @@ builder.Services.AddAuthentication().AddJwtBearer(options =>
     options.RequireHttpsMetadata = false;
     options.MapInboundClaims = false;
     options.TokenValidationParameters.RoleClaimType = "roles";
+    options.TokenValidationParameters.ValidAlgorithms = ["RS256"];
 });
 builder.Services.AddAuthorization();
 

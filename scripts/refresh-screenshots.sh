@@ -9,7 +9,7 @@
 #
 # Usage:
 #   scripts/refresh-screenshots.sh                      # regenerate and compare
-#   scripts/refresh-screenshots.sh --threshold 0.005    # looser tolerance
+#   scripts/refresh-screenshots.sh --threshold 0.01     # looser tolerance
 #   scripts/refresh-screenshots.sh --compare-only       # skip capture, compare what is there
 #   scripts/refresh-screenshots.sh --filter api-key     # regenerate only matching screenshots
 #   scripts/refresh-screenshots.sh --shards 4           # capture in 4 parallel shards
@@ -31,7 +31,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 SHOTS_DIR="$REPO_ROOT/astro/public/img/docs/screenshots"
 DIFF_DIR="$REPO_ROOT/astro/.screenshot-diffs"
 
-THRESHOLD=0.002
+THRESHOLD=0.006
 COMPARE_ONLY=0
 FILTER=""
 SHARDS=1

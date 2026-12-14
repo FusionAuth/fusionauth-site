@@ -47,7 +47,7 @@ For more information, see [Migration Types](/docs/migrate/migration-types).
 
 Map each Azure AD B2C user attribute to a field of the FusionAuth [User](/docs/apis/users/). Azure AD B2C configures custom attributes at the directory level. Store custom attributes and other attributes without a FusionAuth field in **`user.data`**, which accepts any valid JSON value. For more information, see [Map User Data](/docs/migrate/plan-a-migration#map-user-data).
 
-Azure AD B2C user Ids are UUIDs. The sample Azure Function and the import script keep each user's Azure AD B2C Id as the FusionAuth user Id. For more information, see [Preserve User Ids](/docs/migrate/plan-a-migration#preserve-user-ids).
+Azure AD B2C user Ids are [[UUID::UUIDs]]. The sample Azure Function and the import script keep each user's Azure AD B2C Id as the FusionAuth user Id. For more information, see [Preserve User Ids](/docs/migrate/plan-a-migration#preserve-user-ids).
 
 ### One Tenant or Many
 
@@ -71,8 +71,8 @@ Migrate configuration other than users, such as app clients and password policie
 * Users log in to Azure AD B2C [App Registrations](https://learn.microsoft.com/en-us/azure/active-directory-b2c/app-registrations-training-guide). FusionAuth [Applications](/docs/concepts/types/applications) are similar. Azure AD B2C gives users access to every application in a tenant by default. FusionAuth connects each user to an Application with a [Registration](/docs/concepts/types/registrations). You can migrate the Client Id and Client Secret of each app client from Azure AD B2C to FusionAuth.
 * Azure AD B2C sends emails, such as forgot password notifications. FusionAuth also sends emails from [customizable templates](/docs/email/).
 * Azure AD B2C offers the [[Client Credentials grant]]. FusionAuth offers a constrained version of the grant with [Entity Management](/docs/concepts/types/entity-management), which requires the Starter plan or higher.
-* [[Refresh Token::Refresh tokens]] let applications refresh JWTs without a new login. Migrate refresh tokens from Azure AD B2C with the [Import Refresh Tokens API](/docs/apis/users/import-refresh-tokens).
-* Azure AD B2C supports multi-factor authentication (MFA). FusionAuth also [supports MFA](/docs/authentication/multi-factor-authentication/). You can enable MFA for a Tenant and configure MFA for a user at any time.
+* [[Refresh Token::Refresh tokens]] let applications refresh [[JWT::JWTs]] without a new login. Migrate refresh tokens from Azure AD B2C with the [Import Refresh Tokens API](/docs/apis/users/import-refresh-tokens).
+* Azure AD B2C supports [[MFA::multi-factor authentication (MFA)]]. FusionAuth also [supports MFA](/docs/authentication/multi-factor-authentication/). You can enable MFA for a Tenant and configure MFA for a user at any time.
 
 Azure AD B2C uses [a pricing model](https://learn.microsoft.com/en-us/azure/active-directory-b2c/billing) based on [[monthly active users]] (MAUs). FusionAuth has no user limit. The resources of the FusionAuth instance, such as memory, CPU, and database capacity, set the limit instead.
 
@@ -104,10 +104,10 @@ The slow migration needs the following components in Azure:
 
 * An App Registration with an [ROPC flow](https://learn.microsoft.com/en-us/azure/active-directory-b2c/add-ropc-policy?tabs=app-reg-ga&pivots=b2c-user-flow), which checks user credentials.
 * A [Microsoft Graph application](https://learn.microsoft.com/en-us/azure/active-directory-b2c/microsoft-graph-get-started?tabs=app-reg-ga), which reads the user's profile.
-* An [Azure Function](https://learn.microsoft.com/en-us/azure/azure-functions/functions-overview), which receives login requests from FusionAuth over TLS. The Function logs the user in with the ROPC flow, reads the user's profile from Microsoft Graph, and returns the user to FusionAuth.
+* An [Azure Function](https://learn.microsoft.com/en-us/azure/azure-functions/functions-overview), which receives login requests from FusionAuth over [[TLS]]. The Function logs the user in with the ROPC flow, reads the user's profile from Microsoft Graph, and returns the user to FusionAuth.
 
 <Aside type="caution">
-FusionAuth Connectors send user credentials to Azure AD B2C through the Azure Function. Secure the data in transit and the Azure Function endpoint. In this guide, all traffic uses TLS, and the Azure Function requires a unique query string code. For other security features, see [Securing Azure Functions](https://learn.microsoft.com/en-us/azure/azure-functions/security-concepts?tabs=v4).
+FusionAuth Connectors send user credentials to Azure AD B2C through the Azure Function. Secure the data in transit and the Azure Function endpoint. In this guide, all traffic uses [[TLS]], and the Azure Function requires a unique query string code. For other security features, see [Securing Azure Functions](https://learn.microsoft.com/en-us/azure/azure-functions/security-concepts?tabs=v4).
 
 [[Rate limiting]] and identity protection systems monitor the Azure AD B2C ROPC endpoint. When failed logins exceed a dynamic threshold, the identity protection system may flag a repeated IP address, such as the Azure Function's address, as an attacker. To reduce the risk, deploy the Function to several regions, or self-host the Function on a known IP address.
 </Aside>
@@ -123,7 +123,7 @@ Create one App Registration for the ROPC flow and another for Microsoft Graph. T
     ![An ROPC App Registration configured for the migration.](/img/docs/lifecycle/migrate-users/provider-specific/azureadb2c/ropc-app-registration-configuration.png)
 
 1. Save the configuration. The new app client appears in the list of app clients.
-1. Record the **Application (client) ID**, a UUID such as `022c5902-d8ee-43b0-ac1f-c2719b799657`. Also record the name of the ROPC flow. The Azure Function settings need both values.
+1. Record the **Application (client) ID**, a [[UUID]] such as `022c5902-d8ee-43b0-ac1f-c2719b799657`. Also record the name of the ROPC flow. The Azure Function settings need both values.
 
     ![The app client Id of the ROPC App Registration.](/img/docs/lifecycle/migrate-users/provider-specific/azureadb2c/ropc-app-client-id.png)
 
@@ -386,7 +386,7 @@ To confirm that users move into FusionAuth:
 
 </Steps>
 
-After the login, FusionAuth redirects to a URL such as `https://example.com/?code=FlZF97WIYLNxt4SGD_22qvpRh4fZ6kg_N89ZbBAy1E4&locale=fr&userState=Authenticated`. No web application handles the authorization code redirect yet. To build one, follow a [quickstart](/docs/quickstarts/).
+After the login, FusionAuth redirects to a URL such as `https://example.com/?code=FlZF97WIYLNxt4SGD_22qvpRh4fZ6kg_N89ZbBAy1E4&locale=fr&userState=Authenticated`. No web application handles the authorization code redirect yet. To build one, follow a [[QuickStart]].
 
 When the login fails or the user doesn't move, turn on **Enable debug logging** in the Generic Connector at <Breadcrumb>Settings -> Connectors</Breadcrumb>. Log in again, and look for errors in <Breadcrumb>System -> Event Log</Breadcrumb>.
 

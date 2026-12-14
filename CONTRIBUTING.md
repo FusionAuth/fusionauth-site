@@ -189,9 +189,19 @@ FusionAuth creates the [[Default Tenant]] during installation.
 Each [[Tenant::tenant]] has its own settings.
 ```
 
-The name can be the term, an alias, or an abbreviation, in any case. Mark a term where a reader might not know the term, usually at the first use on a page. Terms don't work in headings or links. In an `.astro` file, import `GlossaryTerm` from `astro-better-glossary/GlossaryTerm.astro` and use `<GlossaryTerm term="Default Tenant" />`. For the full syntax and options, see the [astro-better-glossary docs](https://better-static-sites.github.io/content/glossary).
+The name can be the term, an alias, or an abbreviation, in any case.
 
-To add a term, add an entry to `astro/src/data/glossary.json`. Key the entry by the full name in title case, such as `JSON Web Token`. Each entry needs a **`definition`** of one or two sentences and a **`link`** to the page that explains the term. A definition can use inline markdown: links, `monospace`, **bold**, and _italics_. Tooltips show the text of a link but not the link, because keyboard focus can't reach a tooltip. The optional fields are **`abbreviations`**, **`aliases`**, **`standards`** (an array of `{ "name", "url" }` objects), and **`plan`**. When the FusionAuth feature behind a term requires a paid plan, set **`plan`** to `licensed`, `starter`, `essentials`, or `enterprise`. The Glossary then shows a plan badge on the entry. Add only terms that readers need defined. Add a general tool only when FusionAuth integrates with the tool tightly, such as Elasticsearch or Kafka, not Docker.
+Link glossary abbreviations as follows:
+
+* At the first use on a page, write the full name followed by the abbreviation in parentheses, and link the whole phrase: `[[RBAC::Role-Based Access Control (RBAC)]]`.
+* After the first use, write only the abbreviation. Link the first use in each paragraph, list item, or table row, and leave later uses in the same paragraph as plain text, so links don't crowd together: `[[RBAC]]`, then `RBAC`.
+* For a plural, keep the plural in the label: `[[JWT::JWTs]]`.
+
+For a term without an abbreviation, mark the term where a reader might not know the term, usually at the first use on a page.
+
+Terms don't work in headings, including a heading inside a list item, or in link text. Leave terms out of bold field names, inline code, `Breadcrumb` text, component attributes, and raw HTML blocks. In an `.astro` file, import `GlossaryTerm` from `astro-better-glossary/GlossaryTerm.astro` and use `<GlossaryTerm term="Default Tenant" />`. For the full syntax and options, see the [astro-better-glossary docs](https://better-static-sites.github.io/content/glossary).
+
+To add a term, add an entry to `astro/src/data/glossary.json`. Key the entry by the full name in title case, such as `JSON Web Token`. Each entry needs a **`definition`** of one or two sentences and a **`link`** to the page that explains the term. A **`link`** starts with `/docs/` or `https://`, so link a page outside the docs, such as an article, by its full URL. The tooltip shows only the **`definition`**, so a definition for an abbreviation spells out the full name. A definition can use inline markdown: links, `monospace`, **bold**, and _italics_. Tooltips show the text of a link but not the link, because keyboard focus can't reach a tooltip. The optional fields are **`abbreviations`**, **`aliases`**, **`standards`** (an array of `{ "name", "url" }` objects), and **`plan`**. When the FusionAuth feature behind a term requires a paid plan, set **`plan`** to `licensed`, `starter`, `essentials`, or `enterprise`. The Glossary then shows a plan badge on the entry. Add only terms that readers need defined. Add a general tool only when FusionAuth integrates with the tool tightly, such as Elasticsearch or Kafka, not Docker.
 
 The build fails on an unknown term and suggests the closest matches.
 
@@ -312,8 +322,8 @@ For most PRs, the following checklist covers everything:
 1. Decide whether readers need to know about the change. See [When to Add an Entry](#when-to-add-an-entry).
 1. Copy the template from [Write an Entry](#write-an-entry) into a new file in `astro/src/content/docs-changes`.
 1. Pick a category, and write a title that starts with the page or feature that changed.
-1. Write one to three sentences that add what the title doesn't say: the detail a reader needs, and why the change matters.
-1. Link to the page that changed.
+1. Write one to three sentences, in 300 characters or fewer, that add what the title doesn't say: the detail a reader needs, and why the change matters.
+1. Link to the page that changed, in the first sentence.
 
 ### When to Add an Entry
 
@@ -352,7 +362,7 @@ The [CLI](/docs/cli/) section has guides for local instances, themes and templat
 
 Set the following front matter:
 
-* **`date`** is the day the PR merges. The date places the entry in a week on the page, and dates the entry in the feed. When the PR merges later than you planned, update the date, so Slack doesn't skip the entry as older than entries it already posted. Entries with the same date post in PR number order, so Slack can skip an entry whose PR merges after a higher-numbered PR on the same day.
+* **`date`** is the day the PR merges. The date places the entry in a week on the page. When the PR merges later than you planned, update the date, so the entry appears in the right week. The feed dates each entry by the time the PR merges, so Slack posts entries in merge order.
 * **`category`** is one of the following values:
   * `new` for a page or section about something the docs didn't cover before.
   * `improved` for new examples, steps, diagrams, fields, or limits on an existing page.
@@ -366,20 +376,21 @@ Set the following front matter:
 Write the body for a reader outside FusionAuth:
 
 * The page shows the title above the body, so don't repeat the title. The title says what changed. The body adds the detail a reader needs, and why the change matters. For the title "Log Users Out guide covered each way users log in", write "`/oauth2/logout` leaves refresh tokens valid, so revoke the token with `/api/logout` before you end the SSO session," not "The Log Users Out guide added a section for each way users log in."
-* Write one to three sentences, and include a link to the page or section that changed.
+* Write one to three sentences, and keep the body to 300 characters or fewer, not counting link targets or markdown syntax. Slack cuts a longer description, and the cut drops whatever comes last.
+* Put the link to the page or section that changed in the first sentence, so the link survives in Slack.
 * When the feature requires a paid plan or a minimum FusionAuth version, say so in the body: "Token exchange requires the Enterprise plan and FusionAuth `1.70.0` or later."
 * Write what FusionAuth does, what a page contains, and what the reader can do in the present tense. When the body describes the old, wrong text in a correction, use the past tense: "The page said that the default is `20`." Don't use "now", because the page can change again later.
 * Use a root-relative link, and link to the new location of a moved page.
 * Name the behavior or task, not the PR mechanics. Write "The Logout page explains what each login type ends," not "Refactored the logout partials."
 * Follow the rest of this guide. Don't name private repositories or internal tools.
 
-The build fails on a title that starts with "The", "A", or "An", on code formatting or ending punctuation in a title, on "now" in the body, and on an unknown category. Reviewers check that a docs PR adds an entry when the change needs one.
+The build fails on a title that starts with "The", "A", or "An", on code formatting or ending punctuation in a title, on "now" in the body, on a body longer than 300 characters, and on an unknown category. Reviewers check that a docs PR adds an entry when the change needs one.
 
 ## Blog
 
 Blog posts follow the rest of this guide, plus the following:
 
-* When you update a post, add `updated_date: YYYY-MM-DD` to the front matter instead of changing the date.
+* Add or change `updated_date: YYYY-MM-DD` only when the post's content changes substantially, such as a rewrite, a new section, or a correction to the post's main advice. Google treats a new date on a lightly edited page as fake freshness. The date shows on the post, goes into the page's structured data, and moves the post up the blog index, but the RSS feed keeps the original publish date. Leave the date alone for small fixes, such as typos, broken links, a corrected value, or an added note, and check with the docs team when you're not sure. Never change the original `date`. The same rule applies to `dateModified` on articles.
 * Give every post at least one category. Add comma-separated tags. The first tag drives related posts unless the post sets `featuredTag`.
 * Put images in `/astro/public/img/blogs/<post-name>/` and use markdown image syntax.
 * The front matter `image` is also the social preview image. The build makes a 1200x630 copy of a PNG, JPEG, or WebP image, and generates a title card for an SVG image. To use a different preview image, set `ogImage`.

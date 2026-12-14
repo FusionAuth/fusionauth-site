@@ -39,7 +39,7 @@ app.post('/webhook', (req, res) => {
 async function requireValidJWT(req, res, next) {
   const token = (req.header('Authorization') || '').replace(/^Bearer /, '');
   try {
-    const { payload } = await jose.jwtVerify(token, jwks, { issuer, audience: applicationId });
+    const { payload } = await jose.jwtVerify(token, jwks, { issuer, audience: applicationId, algorithms: ['RS256'] });
     if (isRevoked(payload)) {
       res.sendStatus(401);
       return;

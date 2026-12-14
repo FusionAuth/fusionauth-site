@@ -3,7 +3,7 @@ title: Harden
 htmlTitle: Secure a FusionAuth Instance
 description: Learn how to secure the network, database, and configuration of a self-hosted FusionAuth instance.
 order: 3
-tags: security, network security, firewall, port configuration, secure installation, hardening, network ports, certificate authority
+tags: security, network security, firewall, port configuration, secure installation, hardening, network ports, certificate authority, truststore, self-signed certificate, tls
 ---
 
 These pages cover securing the servers, network, and configuration of a FusionAuth instance. To change the settings that ship with development-friendly defaults, see [Harden a Production Instance](/docs/deploy/harden/harden-a-production-instance). To protect user accounts and tokens, see [Security](/docs/security/).
@@ -56,50 +56,165 @@ The FusionAuth App is [configured](/docs/deploy/production/configuration) using 
 
 ## Custom Certificate Authority
 
-FusionAuth ships with the default `cacerts` file from OpenJDK, which contains a list of root certificate authorities. There are times when you need to add a certificate authority to this file. This might occur if:
+FusionAuth ships with the default `cacerts` file from OpenJDK, which lists the root certificate authorities that Java trusts. FusionAuth rejects a TLS connection to a server whose certificate comes from a certificate authority outside that list. Add a certificate authority when a server FusionAuth connects to uses one of the following:
 
-* You are using a self signed certificate.
-* Your certificate authority does not ship with the version of Java that FusionAuth uses.
+* A self-signed certificate.
+* A certificate from a private certificate authority, or from a certificate authority that the Java version in FusionAuth doesn't include.
 
 <Aside type="caution">
-This operation affects the security of your FusionAuth installation. Ensure that you know the provenance of this certificate and trust the issuer.
+A trusted certificate authority can vouch for any server. Before you add a certificate authority, confirm where the certificate came from, and trust the issuer.
 </Aside>
 
-In some cases, such as with [webhooks](/docs/events/webhooks/securing), you may provide your own certificate via the FusionAuth API or UI, but you may need to install a certificate authority globally. 
+Webhooks, Generic Messengers, and Generic Connectors accept a certificate for a single endpoint in the Admin UI or the API. For webhooks, see [Securing Webhooks](/docs/events/webhooks/securing). To trust a certificate authority for every connection FusionAuth makes, use one of the following approaches:
 
-You can either specify a custom keystore and truststore in the Java runtime arguments, or import the certificate into the default keystore that FusionAuth uses.
+* Point FusionAuth at a custom truststore with a Java argument. This approach needs no custom Docker image.
+* Import the certificate authority into the `cacerts` file of the Java runtime that runs FusionAuth.
 
-### Custom Keystore
+To trust a server, FusionAuth only needs a truststore. In Java, a keystore holds a client certificate for servers that require mutual TLS, so you don't need a keystore to trust a certificate authority.
 
-To specify it in the Java runtime arguments with a custom keystore, use the `fusionauth-app.additional-java-args` and `fusionauth-search.additional-java-args` configuration parameters. 
+The examples in this section use a certificate authority file named `my-ca.pem`.
 
-Create a keystore and truststore as documented by the [Java documentation](https://docs.oracle.com/javase/9/tools/keytool.htm). Let's assume you have created a keystore called `my-keystore` and a truststore called `my-truststore`, and placed them both at `/usr/local/fusionauth/config/` using a configuration management tool with the passwords of `changeit`. With this setup, here is an example the property you might add to the `fusionauth.properties` file.
+### Use a Custom Truststore
 
-```properties
-fusionauth-app.additional-java-args=-Djavax.net.ssl.keyStore=/usr/local/fusionauth/config/my-keystore -Djavax.net.ssl.keyStorePassword=changeit -Djavax.net.ssl.trustStore=/usr/local/fusionauth/config/my-truststore -Djavax.net.ssl.trustStorePassword=changeit
+When you set a truststore, Java uses the truststore instead of the `cacerts` file. A truststore that holds only your certificate authority makes FusionAuth reject every public certificate authority, so connections to public servers fail. Build the truststore from a copy of `cacerts`.
+
+<Tabs>
+  <TabItem label="Docker">
+
+<Steps>
+1. Create the truststore with the `keytool` in the FusionAuth image. The image keeps Java at `/opt/openjdk`. Run the following command in the folder that holds `my-ca.pem`, and use the image tag that you deploy:
+
+   ```shell-session
+   docker run --rm --user root -v "$PWD:/certs" --entrypoint sh fusionauth/fusionauth-app:1.72.0 -c 'cp /opt/openjdk/lib/security/cacerts /certs/my-truststore.p12 && keytool -importcert -noprompt -keystore /certs/my-truststore.p12 -storepass changeit -alias my-ca -file /certs/my-ca.pem && chmod 644 /certs/my-truststore.p12'
+   ```
+
+1. Mount the truststore into the FusionAuth container, and set **`FUSIONAUTH_APP_ADDITIONAL_JAVA_ARGS`** to the truststore path. Add the following to the `fusionauth` service in `docker-compose.yml`:
+
+   ```yaml
+   services:
+     fusionauth:
+       environment:
+         FUSIONAUTH_APP_ADDITIONAL_JAVA_ARGS: -Djavax.net.ssl.trustStore=/usr/local/fusionauth/certs/my-truststore.p12
+       volumes:
+         - ./my-truststore.p12:/usr/local/fusionauth/certs/my-truststore.p12:ro
+   ```
+
+1. Recreate the container:
+
+   ```shell-session
+   docker compose up -d fusionauth
+   ```
+</Steps>
+
+Set Java arguments with **`FUSIONAUTH_APP_ADDITIONAL_JAVA_ARGS`**, not `JDK_JAVA_OPTIONS`. The image sets `JDK_JAVA_OPTIONS` to `-XX:+ExitOnOutOfMemoryError`, and a new value replaces that setting.
+
+  </TabItem>
+  <TabItem label="Kubernetes">
+
+<Steps>
+1. Create `my-truststore.p12` with the `docker run` command in the first step of the Docker tab.
+
+1. Store the truststore in a secret in the namespace where FusionAuth runs:
+
+   ```shell-session
+   kubectl create secret generic fusionauth-truststore --from-file=my-truststore.p12
+   ```
+
+1. Add the following to the `values.yaml` file for the [FusionAuth Helm chart](/docs/deploy/production/kubernetes/fusionauth-deployment). The **environment** value sets **`FUSIONAUTH_APP_ADDITIONAL_JAVA_ARGS`**, and the **extraVolumes** and **extraVolumeMounts** values mount the secret:
+
+   ```yaml title="values.yaml"
+   environment:
+     - name: FUSIONAUTH_APP_ADDITIONAL_JAVA_ARGS
+       value: -Djavax.net.ssl.trustStore=/usr/local/fusionauth/certs/my-truststore.p12
+   extraVolumes:
+     - name: truststore
+       secret:
+         secretName: fusionauth-truststore
+   extraVolumeMounts:
+     - name: truststore
+       mountPath: /usr/local/fusionauth/certs
+       readOnly: true
+   ```
+
+1. Upgrade the release:
+
+   ```shell-session
+   helm upgrade my-release fusionauth/fusionauth -f values.yaml
+   ```
+</Steps>
+
+  </TabItem>
+  <TabItem label="ZIP or Package">
+
+<Steps>
+1. Copy `cacerts` from the Java runtime that runs FusionAuth, and import your certificate authority into the copy. FusionAuth keeps Java at `/usr/local/fusionauth/java/current` by default:
+
+   ```shell-session
+   cp /usr/local/fusionauth/java/current/lib/security/cacerts /usr/local/fusionauth/config/my-truststore.p12
+   /usr/local/fusionauth/java/current/bin/keytool -importcert -noprompt -keystore /usr/local/fusionauth/config/my-truststore.p12 -storepass changeit -alias my-ca -file my-ca.pem
+   ```
+
+1. Add the truststore path to `fusionauth.properties`:
+
+   ```properties
+   fusionauth-app.additional-java-args=-Djavax.net.ssl.trustStore=/usr/local/fusionauth/config/my-truststore.p12
+   ```
+
+1. Restart FusionAuth.
+</Steps>
+
+  </TabItem>
+</Tabs>
+
+Java reads the certificates in the truststore without the truststore password, so you don't need to set `javax.net.ssl.trustStorePassword`. Use a truststore path without spaces, because the FusionAuth start script splits the Java arguments on spaces. For every way to set **`fusionauth-app.additional-java-args`**, see the [Configuration Reference](/docs/deploy/production/configuration).
+
+### Import Into the Default Truststore
+
+When you import a certificate authority into `cacerts`, FusionAuth trusts the certificate authority alongside the public ones. Import the certificate authority on every FusionAuth instance.
+
+For the Helm chart, use a custom truststore. The Kubernetes tab in [Use a Custom Truststore](#use-a-custom-truststore) covers the chart values.
+
+<Tabs>
+  <TabItem label="Docker">
+
+Build a custom image from the FusionAuth image. Put the following `Dockerfile` next to `my-ca.pem`:
+
+```dockerfile
+FROM fusionauth/fusionauth-app:1.72.0
+COPY my-ca.pem /tmp/my-ca.pem
+RUN keytool -importcert -noprompt -cacerts -storepass changeit -alias my-ca -file /tmp/my-ca.pem
 ```
 
-Learn more about [configuration options](/docs/deploy/production/configuration).
+Build the image, and use the image in place of `fusionauth/fusionauth-app` in `docker-compose.yml`. Each FusionAuth image ships a new `cacerts` file, so rebuild the custom image when you update FusionAuth.
 
-If you are using the docker image, you'll have to put the keystore and truststore in a file location accessible to the docker image, as well as define the configuration options using the environment variable syntax. 
+  </TabItem>
+  <TabItem label="ZIP or Package">
 
-### Importing Into the FusionAuth Keystore
-
-To import it into the standard keystore, import the certificate representing this authority in every one of your FusionAuth instances. 
-
-To add a certificate authority, use the `keytool` to add a value to the Java keystore. First, find the Java installation that is running FusionAuth. This is typically at `FA_INSTALL_DIR/java/` where `FA_INSTALL_DIR` is where you installed FusionAuth. This is typically located at `/usr/local/fusionauth` but may vary.
-
-If your Java installation is at `/usr/local/fusionauth/java/current/`, the `/usr/local/fusionauth/java/current/lib/security/cacerts` file should be modified. Let's also assume the new certificate authority public key file is located at `newcacert.pem`, and that you haven't changed your keystore password from the default value, which is `changeit`.
-
-Import the certificate with this command:
+Import the certificate authority with the `keytool` in the Java runtime that runs FusionAuth, then restart FusionAuth:
 
 ```shell-session
-/usr/local/fusionauth/java/current/bin/keytool -importcert -file newcacert.pem -keystore fusionauth/java/current/lib/security/cacerts -storepass changeit  -alias faselfsignedcert
+/usr/local/fusionauth/java/current/bin/keytool -importcert -noprompt -cacerts -storepass changeit -alias my-ca -file my-ca.pem
 ```
 
-Then, restart FusionAuth. 
+A Java update replaces the `cacerts` file, so repeat the import after each FusionAuth update that changes the Java version. The [release notes](/docs/release-notes) call out Java updates.
 
-You'll have to repeat these steps every time the FusionAuth Java version is updated. This is a major change and will be highlighted in the [release notes](/docs/release-notes).
+  </TabItem>
+</Tabs>
 
-If you are using the docker image, you'll have to build a custom Dockerfile based on the FusionAuth Dockerfile which runs the `keytool` import command. The base FusionAuth Dockerfile is available in the [fusionauth-containers repo](https://github.com/fusionauth/fusionauth-containers).
+### Check the Certificate Authority
 
+To confirm that the truststore or `cacerts` holds your certificate authority, list the alias with `keytool`. In Docker, run `keytool` in the container:
+
+```shell-session
+docker compose exec fusionauth keytool -list -cacerts -storepass changeit -alias my-ca
+```
+
+For a custom truststore, replace `-cacerts` with `-keystore` and the truststore path. When the certificate authority is missing, `keytool` reports that the alias doesn't exist.
+
+When a webhook fails on a certificate, the FusionAuth log doesn't show the certificate error. A webhook that fails a transaction returns a `WebhookTransactionException` that says the webhook was unreachable. To see the certificate error, add `-Djavax.net.debug=ssl:handshake` to the Java arguments, restart FusionAuth, and retry the connection. Java then logs each TLS handshake to the console, which Docker shows in `docker compose logs fusionauth`. The following line means that FusionAuth doesn't trust the server's certificate authority:
+
+```plaintext
+Fatal (CERTIFICATE_UNKNOWN): PKIX path building failed
+```
+
+Remove `-Djavax.net.debug` when you finish, because the flag logs every TLS handshake.

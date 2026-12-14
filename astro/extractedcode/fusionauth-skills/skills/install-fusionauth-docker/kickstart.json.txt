@@ -1,0 +1,77 @@
+{
+  "variables": {
+    "applicationId": "e9fdb985-9173-4e01-9d73-ac2d60d1dc8e",
+    "adminUserId": "#{UUID()}",
+    "signingKeyId": "#{UUID()}"
+  },
+  "apiKeys": [
+    { "key": "__KICKSTART_KEY__", "description": "Kickstart key" }
+  ],
+  "requests": [
+    {
+      "method": "POST",
+      "url": "/api/key/generate/#{signingKeyId}",
+      "body": { "key": { "algorithm": "RS256", "name": "Local development", "length": 2048 } }
+    },
+    {
+      "method": "PATCH",
+      "url": "/api/tenant/#{FUSIONAUTH_TENANT_ID}",
+      "body": { "tenant": { "issuer": "http://localhost:9011" } }
+    },
+    {
+      "method": "POST",
+      "url": "/api/application/#{applicationId}",
+      "body": {
+        "application": {
+          "name": "Local development",
+          "oauthConfiguration": {
+            "authorizedURLValidationPolicy": "AllowWildcards",
+            "authorizedRedirectURLs": [
+              "http://localhost:*",
+              "http://localhost:*/*",
+              "http://localhost:*/*/*",
+              "http://localhost:*/*/*/*",
+              "http://localhost:*/*/*/*/*",
+              "http://127.0.0.1:*",
+              "http://127.0.0.1:*/*",
+              "http://127.0.0.1:*/*/*",
+              "http://127.0.0.1:*/*/*/*",
+              "http://127.0.0.1:*/*/*/*/*"
+            ],
+            "authorizedOriginURLs": ["http://localhost:*", "http://127.0.0.1:*"],
+            "logoutURL": "http://localhost:3000/logout",
+            "clientSecret": "__CLIENT_SECRET__",
+            "clientAuthenticationPolicy": "NotRequiredWhenUsingPKCE",
+            "proofKeyForCodeExchangePolicy": "NotRequiredWhenUsingClientAuthentication",
+            "enabledGrants": ["authorization_code", "refresh_token"],
+            "generateRefreshTokens": true,
+            "requireRegistration": true
+          },
+          "registrationConfiguration": {
+            "enabled": true,
+            "type": "basic",
+            "loginIdType": "email"
+          },
+          "jwtConfiguration": {
+            "enabled": true,
+            "accessTokenKeyId": "#{signingKeyId}",
+            "idTokenKeyId": "#{signingKeyId}"
+          }
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "url": "/api/user/registration/#{adminUserId}",
+      "body": {
+        "user": { "email": "__ADMIN_EMAIL__", "password": "__ADMIN_PASSWORD__" },
+        "registration": { "applicationId": "#{FUSIONAUTH_APPLICATION_ID}", "roles": ["admin"] }
+      }
+    },
+    {
+      "method": "POST",
+      "url": "/api/user/registration/#{adminUserId}",
+      "body": { "registration": { "applicationId": "#{applicationId}" } }
+    }
+  ]
+}
