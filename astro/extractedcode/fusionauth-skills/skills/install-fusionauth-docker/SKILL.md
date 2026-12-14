@@ -98,26 +98,27 @@ user can read https://fusionauth.io/docs/get-started/install.
    fi
    ```
 
-   When the block prints a message, fix the cause and delete `kickstart/`
-   before you run the block again.
+7. Check the result of step 6. When you skipped step 6, skip this step.
 
-   If `openssl` isn't installed, generate the random hex strings another way:
-   64 characters for the key, 24 for the password, and 48 for the client
-   secret. Kickstart needs an API key in the file to send its requests.
-   FusionAuth reads the file once, on the first start. Don't read the key,
-   the password, or the client secret back, and don't print them. The Local
-   development Application accepts any redirect URL on `localhost` or
-   `127.0.0.1`, so it
-   only suits a development instance. Tell the user to keep `.env` and the
-   `kickstart` directory out of source control.
+   * When the block printed a message, fix the cause, delete `kickstart/`,
+     and run step 6 again.
+   * If `openssl` isn't installed, generate the random hex strings another
+     way: 64 characters for the key, 24 for the password, and 48 for the
+     client secret.
+   * Don't read the key, the password, or the client secret back, and don't
+     print them. Kickstart needs the key to send its requests, and FusionAuth
+     reads the file once, on the first start.
+   * Tell the user to keep `.env` and the `kickstart` directory out of source
+     control. The Local development Application accepts any redirect URL on
+     `localhost` or `127.0.0.1`, so it only suits a development instance.
 
-7. Start the containers:
+8. Start the containers:
 
    ```shell
    docker compose up -d
    ```
 
-8. Wait for FusionAuth to report healthy. The first start can take a few
+9. Wait for FusionAuth to report healthy. The first start can take a few
    minutes while Docker pulls images. This polls the Health API every 5 seconds
    for up to 5 minutes:
 
@@ -132,7 +133,7 @@ user can read https://fusionauth.io/docs/get-started/install.
    `docker compose logs fusionauth`, show the user the relevant errors, and
    stop.
 
-9. Tell the user that FusionAuth is running, and give the full path of the
+10. Tell the user that FusionAuth is running, and give the full path of the
    directory that holds `docker-compose.yml` and `.env`. The
    `integrate-fusionauth` skill reads nothing from that directory, so the user
    needs the path to copy the client secret. When you created a Kickstart

@@ -14,7 +14,7 @@ Record from this folder:
 vhs demo.tape
 ```
 
-The session runs in `~/fusionauth-demo` and removes the folder, containers, and volumes at the end. To find the idle stretches to cut, run:
+The session runs in `/tmp/fusionauth-demo` with a copy of the plugin in `/tmp/fusionauth-plugin`, so the video shows no home directory. The tape removes both folders, the containers, and the volumes at the end. `launch.sh` starts Claude Code in the default permission mode with updates turned off, so the video shows no auto mode label or update banner. To find the idle stretches to cut, run:
 
 ```console
 ffmpeg -i demo-raw.webm -vf "freezedetect=n=0.001:d=3" -map 0:v -f null - 2>&1 | grep freeze_

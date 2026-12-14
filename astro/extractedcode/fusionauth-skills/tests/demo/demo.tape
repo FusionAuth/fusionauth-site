@@ -37,6 +37,6 @@ Hide
 Type "/exit"
 Enter
 Sleep 2s
-Type "(cd ~/fusionauth-demo && docker compose down -v) && rm -rf ~/fusionauth-demo"
+Type "(cd /tmp/fusionauth-demo && docker compose down -v) && rm -rf /tmp/fusionauth-demo /tmp/fusionauth-plugin"
 Enter
 Sleep 15s

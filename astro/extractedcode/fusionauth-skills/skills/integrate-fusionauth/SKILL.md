@@ -79,6 +79,9 @@ authorization code flow. Everything the app needs is in this skill.
 
 5. Handle tokens, logout, and sign-up:
 
+   * ID and access tokens: use the ID token to identify the user in the app.
+     Send the access token to APIs. Never send the ID token to an API as a
+     credential.
    * Token storage: in a single-page app, keep tokens out of `localStorage`.
      Prefer a backend that keeps tokens in `HttpOnly` cookies. For the
      options, see https://fusionauth.io/articles/oauth/oauth-token-storage.
@@ -98,7 +101,10 @@ authorization code flow. Everything the app needs is in this skill.
    validate each access token with a JWT library. Check the signature
    against the keys at `<instance URL>/.well-known/jwks.json`, and check the
    `iss`, `aud`, and `exp` claims. The `aud` claim is the client Id. Never
-   trust a token that you decode without verifying it.
+   trust a token that you decode without verifying it. For authorization,
+   check the `roles` claim, which lists the user's roles for the
+   Application. Ask the user to create roles on the Application's Roles tab,
+   and to assign roles on each user's registration.
 
 7. Keep the client secret out of source control. Check that `.gitignore`
    covers the file that holds the client secret.
