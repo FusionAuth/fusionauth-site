@@ -49,7 +49,7 @@ To regenerate the screenshots and keep only the ones that changed beyond a pixel
 scripts/refresh-screenshots.sh --shards 4
 ```
 
-The weekly Update screenshots workflow runs each of 4 shards on a separate runner with `--shard <index>/<count>`. A final job collects the captures and runs the refresh script with `--capture-log`, which compares the collected images and reports the failed screenshots from the shard logs. To change the count, edit the **`shard`** list in the workflow matrix.
+The weekly Update screenshots workflow runs each of 4 shards on a separate runner with `--shard <index>/<count>`. A final job collects the captures and runs the refresh script with `--capture-log`, which compares the collected images and reports the failed screenshots from the shard logs. To change the count, edit the **`shard`** list in the workflow matrix. When screenshots change beyond the tolerance, the workflow opens a PR with the new images. When some screenshots fail to capture, the workflow still opens a PR with the screenshots that changed, and the failure issue links that PR. When nothing changes and every capture works, the workflow pushes nothing and opens no issue.
 
 To check whether screenshots have drifted from the committed references (CI use):
 

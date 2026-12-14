@@ -362,7 +362,7 @@ The [CLI](/docs/cli/) section has guides for local instances, themes and templat
 
 Set the following front matter:
 
-* **`date`** is the day the PR merges. The date places the entry in a week on the page, and dates the entry in the feed. When the PR merges later than you planned, update the date, so Slack doesn't skip the entry as older than entries it already posted. Entries with the same date post in PR number order, so Slack can skip an entry whose PR merges after a higher-numbered PR on the same day.
+* **`date`** is the day the PR merges. The date places the entry in a week on the page. When the PR merges later than you planned, update the date, so the entry appears in the right week. The feed dates each entry by the time the PR merges, so Slack posts entries in merge order.
 * **`category`** is one of the following values:
   * `new` for a page or section about something the docs didn't cover before.
   * `improved` for new examples, steps, diagrams, fields, or limits on an existing page.
