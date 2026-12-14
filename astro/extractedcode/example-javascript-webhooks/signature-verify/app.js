@@ -31,7 +31,8 @@ app.post(webhookListenerPath, async function (req, res) {
   const jwt = Buffer.from(req.get(signatureHeader) || '', 'utf8');
 
   try {
-    const { payload, protectedHeader } = await jose.jwtVerify(jwt, cachedRemoteJWKS);
+    // match the algorithm of your webhook signing key
+    const { payload, protectedHeader } = await jose.jwtVerify(jwt, cachedRemoteJWKS, { algorithms: ['RS256'] });
 
     const body_sha256 = crypto.createHash('sha256').update(hashPayload).digest('base64');
 

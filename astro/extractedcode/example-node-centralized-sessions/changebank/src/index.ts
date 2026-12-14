@@ -45,7 +45,7 @@ const validateUser = async (userTokenCookie: { access_token: string }) => {
   }
   try {
     let decodedFromJwt;
-    await verify(userTokenCookie.access_token, await getKey, undefined, (err, decoded) => {
+    await verify(userTokenCookie.access_token, await getKey, { algorithms: ['RS256'] }, (err, decoded) => {
       decodedFromJwt = decoded as JwtPayload;
       //console.log(decodedFromJwt);
       if (!decodedFromJwt) {

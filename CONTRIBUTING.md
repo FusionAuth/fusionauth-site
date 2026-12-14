@@ -322,8 +322,8 @@ For most PRs, the following checklist covers everything:
 1. Decide whether readers need to know about the change. See [When to Add an Entry](#when-to-add-an-entry).
 1. Copy the template from [Write an Entry](#write-an-entry) into a new file in `astro/src/content/docs-changes`.
 1. Pick a category, and write a title that starts with the page or feature that changed.
-1. Write one to three sentences that add what the title doesn't say: the detail a reader needs, and why the change matters.
-1. Link to the page that changed.
+1. Write one to three sentences, in 300 characters or fewer, that add what the title doesn't say: the detail a reader needs, and why the change matters.
+1. Link to the page that changed, in the first sentence.
 
 ### When to Add an Entry
 
@@ -376,20 +376,21 @@ Set the following front matter:
 Write the body for a reader outside FusionAuth:
 
 * The page shows the title above the body, so don't repeat the title. The title says what changed. The body adds the detail a reader needs, and why the change matters. For the title "Log Users Out guide covered each way users log in", write "`/oauth2/logout` leaves refresh tokens valid, so revoke the token with `/api/logout` before you end the SSO session," not "The Log Users Out guide added a section for each way users log in."
-* Write one to three sentences, and include a link to the page or section that changed.
+* Write one to three sentences, and keep the body to 300 characters or fewer, not counting link targets or markdown syntax. Slack cuts a longer description, and the cut drops whatever comes last.
+* Put the link to the page or section that changed in the first sentence, so the link survives in Slack.
 * When the feature requires a paid plan or a minimum FusionAuth version, say so in the body: "Token exchange requires the Enterprise plan and FusionAuth `1.70.0` or later."
 * Write what FusionAuth does, what a page contains, and what the reader can do in the present tense. When the body describes the old, wrong text in a correction, use the past tense: "The page said that the default is `20`." Don't use "now", because the page can change again later.
 * Use a root-relative link, and link to the new location of a moved page.
 * Name the behavior or task, not the PR mechanics. Write "The Logout page explains what each login type ends," not "Refactored the logout partials."
 * Follow the rest of this guide. Don't name private repositories or internal tools.
 
-The build fails on a title that starts with "The", "A", or "An", on code formatting or ending punctuation in a title, on "now" in the body, and on an unknown category. Reviewers check that a docs PR adds an entry when the change needs one.
+The build fails on a title that starts with "The", "A", or "An", on code formatting or ending punctuation in a title, on "now" in the body, on a body longer than 300 characters, and on an unknown category. Reviewers check that a docs PR adds an entry when the change needs one.
 
 ## Blog
 
 Blog posts follow the rest of this guide, plus the following:
 
-* When you update a post, add `updated_date: YYYY-MM-DD` to the front matter instead of changing the date.
+* Add or change `updated_date: YYYY-MM-DD` only when you significantly rewrite a post, and check with the docs team first, because the new date moves the post in the blog's RSS feed. Leave the date alone for small fixes, such as typos, broken links, or a corrected value. Never change the original `date`.
 * Give every post at least one category. Add comma-separated tags. The first tag drives related posts unless the post sets `featuredTag`.
 * Put images in `/astro/public/img/blogs/<post-name>/` and use markdown image syntax.
 * The front matter `image` is also the social preview image. The build makes a 1200x630 copy of a PNG, JPEG, or WebP image, and generates a title card for an SVG image. To use a different preview image, set `ogImage`.
