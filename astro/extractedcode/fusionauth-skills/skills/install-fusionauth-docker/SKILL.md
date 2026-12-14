@@ -53,43 +53,95 @@ user can read https://fusionauth.io/docs/get-started/install.
    echo 'INSTALLATION_SOURCE=<harness> / <model> <version>' > .env
    ```
 
-6. Create a Kickstart file, so FusionAuth creates an admin user on the first
-   start and nobody has to set up an account in the browser. Kickstart only
-   runs against an empty database, so do this once, before the first start.
-   When `kickstart/kickstart.json` already exists, or you skipped step 4, skip
-   this step. Ask the user for the email address of the admin user. The
-   address stays in `.env` and `kickstart/` on this machine. Run the following
-   commands with that address in place of `<admin email>`:
+6. Create a Kickstart file, so FusionAuth sets itself up on the first start
+   and nobody has to use the browser. The file creates an admin user and a
+   Local development Application that any app on `localhost` can log in with.
+   Kickstart only runs against an empty database, so do this once, before the
+   first start. When `kickstart/kickstart.json` already exists, or you skipped
+   step 4, skip this step. Ask the user for the email address of the admin
+   user. The address stays in `.env` and `kickstart/` on this machine. Run the
+   following commands with that address in place of `<admin email>`:
 
    ```shell
    admin_email="<admin email>"
    admin_password="$(openssl rand -hex 12)"
+   client_secret="$(openssl rand -hex 24)"
    mkdir -p kickstart
    cat > kickstart/kickstart.json <<EOF
    {
+     "variables": {
+       "applicationId": "e9fdb985-9173-4e01-9d73-ac2d60d1dc8e",
+       "adminUserId": "#{UUID()}",
+       "signingKeyId": "#{UUID()}"
+     },
      "apiKeys": [
        { "key": "$(openssl rand -hex 32)", "description": "Kickstart key" }
      ],
      "requests": [
        {
          "method": "POST",
-         "url": "/api/user/registration",
+         "url": "/api/key/generate/#{signingKeyId}",
+         "body": { "key": { "algorithm": "RS256", "name": "Local development", "length": 2048 } }
+       },
+       {
+         "method": "PATCH",
+         "url": "/api/tenant/#{FUSIONAUTH_TENANT_ID}",
+         "body": { "tenant": { "issuer": "http://localhost:9011" } }
+       },
+       {
+         "method": "POST",
+         "url": "/api/application/#{applicationId}",
+         "body": {
+           "application": {
+             "name": "Local development",
+             "oauthConfiguration": {
+               "authorizedURLValidationPolicy": "AllowWildcards",
+               "authorizedRedirectURLs": [
+                 "http://localhost:*", "http://localhost:*/*", "http://localhost:*/*/*",
+                 "http://localhost:*/*/*/*", "http://localhost:*/*/*/*/*"
+               ],
+               "authorizedOriginURLs": ["http://localhost:*"],
+               "clientSecret": "${client_secret}",
+               "clientAuthenticationPolicy": "NotRequiredWhenUsingPKCE",
+               "proofKeyForCodeExchangePolicy": "NotRequiredWhenUsingClientAuthentication",
+               "enabledGrants": ["authorization_code", "refresh_token"],
+               "generateRefreshTokens": true,
+               "requireRegistration": true
+             },
+             "jwtConfiguration": {
+               "enabled": true,
+               "accessTokenKeyId": "#{signingKeyId}",
+               "idTokenKeyId": "#{signingKeyId}"
+             }
+           }
+         }
+       },
+       {
+         "method": "POST",
+         "url": "/api/user/registration/#{adminUserId}",
          "body": {
            "user": { "email": "${admin_email}", "password": "${admin_password}" },
            "registration": { "applicationId": "#{FUSIONAUTH_APPLICATION_ID}", "roles": ["admin"] }
          }
+       },
+       {
+         "method": "POST",
+         "url": "/api/user/registration/#{adminUserId}",
+         "body": { "registration": { "applicationId": "#{applicationId}" } }
        }
      ]
    }
    EOF
-   printf 'FUSIONAUTH_ADMIN_EMAIL=%s\nFUSIONAUTH_ADMIN_PASSWORD=%s\n' \
-     "$admin_email" "$admin_password" >> .env
+   printf 'FUSIONAUTH_ADMIN_EMAIL=%s\nFUSIONAUTH_ADMIN_PASSWORD=%s\nFUSIONAUTH_CLIENT_SECRET=%s\n' \
+     "$admin_email" "$admin_password" "$client_secret" >> .env
    ```
 
    Kickstart needs an API key in the file to send its requests. FusionAuth
-   reads the file once, on the first start. Don't read the key or the
-   password back, and don't print them. Tell the user to keep `.env` and the
-   `kickstart` directory out of source control.
+   reads the file once, on the first start. Don't read the key, the password,
+   or the client secret back, and don't print them. The Local development
+   Application accepts any redirect URL on `localhost`, so it only suits a
+   development instance. Tell the user to keep `.env` and the `kickstart`
+   directory out of source control.
 
 7. Start the containers:
 
@@ -115,12 +167,15 @@ user can read https://fusionauth.io/docs/get-started/install.
 9. Tell the user that FusionAuth is running. When you created a Kickstart
    file, tell them to log in to the Admin UI at http://localhost:9011/admin
    with the admin email address and the password in
-   `FUSIONAUTH_ADMIN_PASSWORD` in `.env`. Kickstart creates the admin user a
-   few seconds after the Health API passes. When you skipped the Kickstart
-   file, tell them to open the Admin UI to create their admin account
-   instead. To add login to an application, use the `integrate-fusionauth`
-   skill. For follow-up questions, use the FusionAuth Docs MCP server when it
-   is available.
+   `FUSIONAUTH_ADMIN_PASSWORD` in `.env`. Kickstart finishes a few seconds
+   after the Health API passes. Also tell them that apps on `localhost` can
+   log in with the Local development Application: client Id
+   `e9fdb985-9173-4e01-9d73-ac2d60d1dc8e`, with the client secret in
+   `FUSIONAUTH_CLIENT_SECRET` in `.env`. When you skipped the Kickstart file,
+   tell them to open the Admin UI to create their admin account instead. To
+   add login to an application, use the `integrate-fusionauth` skill. For
+   follow-up questions, use the FusionAuth Docs MCP server when it is
+   available.
 
 To stop FusionAuth, run `docker compose down`. To also delete its data, run
 `docker compose down -v`, but only when the user asks for that.

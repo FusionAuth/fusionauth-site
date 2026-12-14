@@ -26,19 +26,38 @@ the QuickStart as a reference for the changes to the user's code.
    the QuickStart's install steps. When FusionAuth responds, skip the
    QuickStart's install steps, because a second instance can't bind port 9011.
 
-   Ask the user to log in to the Admin UI at http://localhost:9011/admin and
-   create an Application with the QuickStart's redirect and logout URLs. When
-   the `install-fusionauth-docker` skill installed FusionAuth, the admin email
-   address and password are in the `.env` file next to `docker-compose.yml`.
-   Ask the user to register the user who tests the login for the new
-   Application. The QuickStart's Kickstart file lists any other settings the
-   QuickStart expects, such as the tenant issuer, so ask the user to apply
-   those settings in the Admin UI too.
+   Check whether the instance has the Local development Application that the
+   `install-fusionauth-docker` skill creates, and whether the Application
+   accepts the QuickStart's redirect URL. The check loads the public login
+   page and sends no credentials:
 
-   Ask the user for the Application's client Id, which isn't a secret. Don't
-   ask for the client secret. Tell the user the name and file the QuickStart
-   uses for the client secret, and ask the user to paste the secret into that
-   file themselves.
+   ```shell
+   curl -sG http://localhost:9011/oauth2/authorize \
+     --data-urlencode client_id=e9fdb985-9173-4e01-9d73-ac2d60d1dc8e \
+     --data-urlencode response_type=code \
+     --data-urlencode "redirect_uri=<redirect URL>" \
+     | grep -q 'name="loginId"' && echo "Local development Application ready"
+   ```
+
+   When the check prints the message, use the client Id
+   `e9fdb985-9173-4e01-9d73-ac2d60d1dc8e` and the issuer
+   `http://localhost:9011`. Ask the user to copy the value of
+   `FUSIONAUTH_CLIENT_SECRET` from the `.env` file next to
+   `docker-compose.yml` into the app's secrets file, under the name the
+   QuickStart uses. Don't read the value yourself. A single-page or mobile app
+   that uses PKCE needs no client secret. The admin user can already log in to
+   the Application, with the email address and password in that `.env` file.
+
+   When the check prints nothing, ask the user to log in to the Admin UI at
+   http://localhost:9011/admin and create an Application with the
+   QuickStart's redirect and logout URLs. Ask the user to register the user
+   who tests the login for the new Application. The QuickStart's Kickstart
+   file lists any other settings the QuickStart expects, such as the tenant
+   issuer, so ask the user to apply those settings in the Admin UI too. Ask
+   the user for the Application's client Id, which isn't a secret. Don't ask
+   for the client secret. Tell the user the name and file the QuickStart uses
+   for the client secret, and ask the user to paste the secret into that file
+   themselves.
 
 5. Apply the QuickStart's code steps to the user's existing app instead of
    creating the example app. Keep the user's structure and naming, and pin the
