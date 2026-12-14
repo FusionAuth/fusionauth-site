@@ -31,7 +31,7 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$repo_root/scripts/lib/run-locally.sh"
 source "$repo_root/scripts/lib/fusionauth-version.sh"
 pin_file=fusionauth-version
-copies=(astro/public/docs/docker-compose.yml astro/screenshots/docker-compose.yml astro/src/content/docs/deploy/production/install/fusionauth-app.mdx
+copies=(astro/public/docs/docker-compose.yml astro/screenshots/docker-compose.yml astro/src/content/docs/deploy/production/install/fusionauth-app.mdx astro/src/content/docs/deploy/harden/index.mdx
         astro/extractedcode/example-lambdas/docker-compose.yml astro/src/content/docs/deploy/production/marketplaces/heroku.mdx astro/src/llms/intro.mdx
         astro/extractedcode/fusionauth-skills/skills/install-fusionauth-docker/docker-compose.yml.txt
         astro/extractedcode/fusionauth-skills/.claude-plugin/plugin.json astro/extractedcode/fusionauth-skills/plugin.json)
