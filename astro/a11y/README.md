@@ -46,4 +46,6 @@ The output lists each violation by page and mode, then a summary of each rule ac
 
 ## CI
 
-The Shakedown build checks the pages that each PR changes. The Check accessibility workflow checks the whole site or the changed pages on demand, and uploads the JSON report as an artifact.
+The Shakedown build checks the pages that each PR changes, in `light-desktop` only. The Check accessibility workflow checks every page in every mode each Monday, and opens an issue when the run finds a violation. You can also run the workflow on demand for the whole site or the changed pages. Each run uploads the JSON report as an artifact.
+
+CI runs the check in the Google Chrome that comes with the GitHub runner, so CI skips the Playwright browser download. To use an installed Chrome locally, set `A11Y_BROWSER_CHANNEL=chrome`.
