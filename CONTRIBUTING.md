@@ -390,7 +390,7 @@ The build fails on a title that starts with "The", "A", or "An", on code formatt
 
 Blog posts follow the rest of this guide, plus the following:
 
-* Add or change `updated_date: YYYY-MM-DD` only when you significantly rewrite a post, and check with the docs team first, because the new date moves the post in the blog's RSS feed. Leave the date alone for small fixes, such as typos, broken links, or a corrected value. Never change the original `date`.
+* Add or change `updated_date: YYYY-MM-DD` only when the post's content changes substantially, such as a rewrite, a new section, or a correction to the post's main advice. Google treats a new date on a lightly edited page as fake freshness. The date shows on the post, goes into the page's structured data, and moves the post up the blog index, but the RSS feed keeps the original publish date. Leave the date alone for small fixes, such as typos, broken links, a corrected value, or an added note, and check with the docs team when you're not sure. Never change the original `date`. The same rule applies to `dateModified` on articles.
 * Give every post at least one category. Add comma-separated tags. The first tag drives related posts unless the post sets `featuredTag`.
 * Put images in `/astro/public/img/blogs/<post-name>/` and use markdown image syntax.
 * The front matter `image` is also the social preview image. The build makes a 1200x630 copy of a PNG, JPEG, or WebP image, and generates a title card for an SVG image. To use a different preview image, set `ogImage`.
