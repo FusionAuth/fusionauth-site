@@ -4,7 +4,7 @@ import math
 from os import environ as env
 from urllib.parse import quote_plus, urlencode
 from authlib.integrations.flask_client import OAuth
-from authlib.jose import jwt as jwt_decoder
+from authlib.jose import JsonWebToken
 from dotenv import find_dotenv, load_dotenv
 from flask import Flask, redirect, render_template, session, url_for, request, make_response
 from fusionauth.fusionauth_client import FusionAuthClient
@@ -315,7 +315,7 @@ def get_anon_user_id_from_cookie():
   with urllib.request.urlopen(jwks_url) as response:
     jwks = response.read().decode("utf-8") 
   try:
-    claims = jwt_decoder.decode(anon_jwt, key=jwks)
+    claims = JsonWebToken(['RS256']).decode(anon_jwt, key=jwks)
   except ValueError:
     print("couldn't get claims")
     return None

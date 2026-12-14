@@ -4,7 +4,8 @@ import rss from '@astrojs/rss';
 function convertToRSS(post) {
   return {
     title: post.data.title || 'uh-oh, no title',
-    pubDate: post.data.dateModified || post.data.datePublished,
+    // rss pubDate is the publication date, so an update doesn't resurface the article
+    pubDate: post.data.datePublished,
     description: post.data.description || 'uh-oh, no desc',
     link: `/articles/${post.id}`,
     author: post.data.author,

@@ -12,6 +12,7 @@ Rails.application.config.middleware.use OmniAuth::Builder do
     name: :fusionauth,
     issuer: FUSIONAUTH_URL,
     discovery: true,
+    client_signing_alg: :RS256,
     scope: [:openid, :profile, :email],
     pkce: true,
     callback_path: '/oauth-callback',
