@@ -27,7 +27,7 @@ Your [[MCP]] client configuration stores the FusionAuth API key that the API MCP
 FusionAuth is not responsible for potentially leaking sensitive information.
 </Aside>
 
-{/* Snapshot from FusionAuth/fusionauth-mcp-api README.md at d03f3e21eec1a27edaecd3c002ed7263a49a21e7. The MCP server remains maintained in its own repository. */}
+{/* Snapshot from FusionAuth/fusionauth-mcp-api README.md at d03f3e21eec1a27edaecd3c002ed7263a49a21e7, with tool counts measured on @fusionauth/mcp-api 1.0.2. The MCP server remains maintained in its own repository. */}
 
 ## Prerequisites
 
@@ -60,22 +60,22 @@ Next, add the API [[MCP]] server to your MCP client. For example, to add the API
 }
 ```
 
-The `USE_TOOLS` environment variable above restricts the available tools to read-only operations. To allow full access, omit `USE_TOOLS`. Full access requires a model with a context window of about 200k tokens.
+The `USE_TOOLS` environment variable above enables only the read-only tools, 130 tools and about 17k tokens. When you leave out `USE_TOOLS`, the API [[MCP]] server enables every tool. Every tool needs a model with a context window of about 218k tokens for the tool definitions alone.
 
 For the steps to add an [[MCP]] server to other clients, see your client's documentation.
 
 ## Example Prompts
 
-* "which tools do you have access to?" lists all the FusionAuth API tools.
+* "which tools do you have access to?" lists the FusionAuth API tools that `USE_TOOLS` enables.
 * "how many fusionauth applications do I have?"
 * "how many users do I have in my fusionauth instance?"
-* "add a user with an email address of test@example.com and a password of 'password'" requires write tools, so leave out `USE_TOOLS` or include `create`.
+* "add a user with an email address of test@example.com and a password of 'password'" requires write tools, so add `create` to `USE_TOOLS`.
 
 ## Restricting Tools
 
-By default, the API [[MCP]] server has a tool for every FusionAuth API endpoint, which comes to over 300 tools. The tools, descriptions, requests, and responses add up to nearly 200k tokens. Many MCP clients have a smaller context window.
+The API [[MCP]] server has a tool for every FusionAuth API endpoint, 364 tools in all. The tools, descriptions, requests, and responses add up to about 218k tokens. Many MCP clients have a smaller context window.
 
-To restrict the tools that the API [[MCP]] server makes available, set the `USE_TOOLS` environment variable as shown above. Each tool belongs to a group by the tool's prefix. The prefixes are:
+To restrict the tools that the API [[MCP]] server makes available, set the `USE_TOOLS` environment variable to a comma-separated list of tool groups. Each tool belongs to a group by the tool's prefix. The prefixes are:
 
 * `create`
 * `delete`
@@ -86,16 +86,24 @@ To restrict the tools that the API [[MCP]] server makes available, set the `USE_
 
 The `other` group contains every tool with another prefix. The `all` group contains all tools and is the default value.
 
-When you don't need any `delete` or `patch` methods, use the following setting to reduce the tool list by 20%:
+The following table shows the size of common settings. The token counts are estimates of the tool definitions alone:
 
-```shell
-USE_TOOLS="create,update,retrieve,search,other"
-```
+| `USE_TOOLS` | Tools | Tokens |
+|---|---|---|
+| `retrieve,search` | 130 | About 17k |
+| `create,update,retrieve,search,other` | 294 | About 168k |
+| `all`, the default | 364 | About 218k |
 
-To allow only read-only operations, use the following setting to reduce the tool list by 66%:
+Start with the read-only tools:
 
 ```shell
 USE_TOOLS="retrieve,search"
+```
+
+When the agent needs to change something, add the groups the change needs, such as `create` and `update`. Leaving out `delete` keeps the agent from deleting configuration:
+
+```shell
+USE_TOOLS="create,update,retrieve,search,other"
 ```
 
 ## Securing Your MCP Server

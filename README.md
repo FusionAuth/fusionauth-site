@@ -130,9 +130,9 @@ For the first submission, select **Upload new or existing plugin**, choose the v
 * Domain verification: the portal generates a token. Set `openaiAppsChallenge` in `docs/src/index.ts` of the [fusionauth-mcp](https://github.com/fusionauth-eng/fusionauth-mcp) repository to the token, and deploy. The server then returns the token at `https://ai.fusionauth.io/.well-known/openai-apps-challenge`. Select **Verify Domain**, and leave the token in place after verification.
 * Demo recording: `review.demo_recording_url` in `plugin.json` points to [`fusionauth-plugin-demo.webm`](astro/public/img/docs/fusionauth-plugin-demo.webm), a Claude Code session that runs the install skill and a Docs MCP server question. OpenAI requires a recording for MCP review. Record a new demo when a skill changes what the agent does.
 * Tool annotation justifications, for both `ask_fusionauth_question` and `search_fusionauth_sources`:
-  * Read-only: "The tool searches the FusionAuth docs, GitHub issues, and videos and returns text. The tool creates, changes, and deletes nothing."
+  * Read-only: "The tool searches the FusionAuth docs, YouTube channel, community forum, GitHub issues, and Terraform provider code, and returns text. The tool creates, changes, and deletes nothing."
   * Not destructive: "The tool performs no writes, so the tool can't destroy data."
-  * Not open world: "The tool only queries the kapa.ai index of FusionAuth docs, GitHub issues, and videos. The tool doesn't browse the web or reach arbitrary sites."
+  * Not open world: "The tool only queries the kapa.ai index of the FusionAuth docs, YouTube channel, community forum, GitHub issues, and Terraform provider code. The tool doesn't browse the web or reach arbitrary sites."
 * Reviewer credentials: none. The server needs no sign-in.
 
 ## Refresh external content

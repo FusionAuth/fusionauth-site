@@ -10,13 +10,13 @@ import InstallAgentSkills from 'src/content/docs/_shared/_install-agent-skills.m
 FusionAuth publishes agent skills in the [FusionAuth/fusionauth-skills](https://github.com/FusionAuth/fusionauth-skills) repository. A skill is a `SKILL.md` file with instructions that your agent follows when you ask for the task the skill covers. The repository contains the following skills:
 
 * `install-fusionauth-docker` installs and runs FusionAuth on your machine with Docker Compose, including PostgreSQL and OpenSearch, and then confirms that FusionAuth is healthy.
-* `integrate-fusionauth` adds FusionAuth login to your app. The skill picks the [QuickStart](/docs/quickstarts/) for your framework and applies the QuickStart's steps to your existing code.
+* `integrate-fusionauth` adds FusionAuth login to your existing app with [[OIDC::OpenID Connect]] and your framework's standard library. The skill works with FusionAuth on your machine or on a hosted instance.
 
 ## Prerequisites
 
 The skills require the following:
 
-* An agent that runs commands on your machine, such as Claude Code, Codex, or Cursor.
+* An agent that runs commands on your machine, such as Claude Code, Codex, or Cursor, in a POSIX shell, as on macOS, Linux, or WSL.
 * [Node.js](https://nodejs.org/) `22.20` or later, to run the `skills` CLI.
 * [Docker](https://docs.docker.com/get-started/get-docker/) 23 or later, for `install-fusionauth-docker`.
 
@@ -44,9 +44,25 @@ Ask your agent for the task in natural language. The agent loads the matching sk
 
 * "Install FusionAuth on my machine."
 * "Add FusionAuth login to this app."
-* "Which FusionAuth QuickStart fits my stack?"
 
-After `install-fusionauth-docker` finishes, open the Admin UI at `http://localhost:9011/admin` and create the admin account.
+`install-fusionauth-docker` asks for an email address for the admin user. The skill writes a [[Kickstart]] file that creates the admin user and a Local development Application on the first start. The skill stores the email address, a random admin password, and a random client secret in the `.env` file next to `docker-compose.yml`. After the skill finishes, log in to the Admin UI at `http://localhost:9011/admin` with that email address and password. Keep `.env` and the `kickstart` directory out of source control.
+
+The Kickstart file gives the Local development Application the following settings:
+
+| Setting | Value |
+|---|---|
+| Client Id | `e9fdb985-9173-4e01-9d73-ac2d60d1dc8e`, which the [QuickStarts](/docs/quickstarts/) also use |
+| Client secret | `FUSIONAUTH_CLIENT_SECRET` in `.env` |
+| Redirect URLs | Any port and path on `http://localhost` or `http://127.0.0.1`, up to four path segments |
+| Client authentication | The client secret, or PKCE without a secret for single-page and native apps |
+| Token signing | An RS256 key |
+| Issuer | `http://localhost:9011` |
+| Logout URL | `http://localhost:3000/logout`, when the app sends no `post_logout_redirect_uri` |
+| Sign-up | The login page links to a registration form |
+
+Because the Application accepts any loopback redirect URL, use the Application only on a development instance. Before production, create a separate Application with exact HTTPS redirect URLs. For the checklist, see [OAuth Client Security](/docs/security/clients/oauth-client-security).
+
+`integrate-fusionauth` configures the app with the Local development Application when the app's redirect URL is on `localhost` or `127.0.0.1`. The skill asks you to copy the client secret from `.env` into your app's secrets file yourself, so the secret doesn't pass through the agent. For a hosted FusionAuth instance, or a redirect URL that the Local development Application doesn't accept, such as a mobile app's custom scheme, the skill asks for your instance URL and asks you to create an Application in the Admin UI. For a complete example app in your framework, see the [QuickStarts](/docs/quickstarts/).
 
 `integrate-fusionauth` answers follow-up questions with the [Docs MCP Server](/docs/get-started/develop/docs-mcp-server) when your agent has the server. The `skills` CLI installs only the skills, so add the Docs [[MCP]] server to your agent separately.
 
