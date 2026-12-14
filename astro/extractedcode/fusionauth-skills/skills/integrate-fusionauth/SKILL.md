@@ -16,16 +16,20 @@ authorization code flow. Everything the app needs is in this skill.
    `requirements.txt`, `go.mod`, or `Gemfile`. If you can't tell, ask the
    user.
 
-2. Find the FusionAuth instance. When FusionAuth responds at
-   http://localhost:9011/api/health, the instance URL is
-   `http://localhost:9011`. Otherwise, ask the user for the URL of their
-   FusionAuth instance, such as `https://example.fusionauth.io`. The URL
-   isn't a secret. When the user has no instance, install FusionAuth with the
-   `install-fusionauth-docker` skill first.
+2. Find the FusionAuth instance:
 
-3. Pick the redirect URL for the app's login callback, such as
-   `http://localhost:3000/auth/callback`. Use the callback path that the OIDC
-   library expects.
+   * When the user names an instance, use that instance's URL.
+   * When the user names none and FusionAuth responds at
+     http://localhost:9011/api/health, use `http://localhost:9011`.
+   * In any other case, ask the user for the URL of their FusionAuth
+     instance, such as `https://example.fusionauth.io`. The URL isn't a
+     secret. When the user has no instance, install FusionAuth with the
+     `install-fusionauth-docker` skill first.
+
+3. Pick the framework's standard, maintained OpenID Connect or OAuth library.
+   Then pick the redirect URL for the app's login callback, with the callback
+   path that the library expects, such as
+   `http://localhost:3000/auth/callback`.
 
    When the instance URL is `http://localhost:9011`, check that the Local
    development Application from the `install-fusionauth-docker` skill accepts
@@ -52,14 +56,15 @@ authorization code flow. Everything the app needs is in this skill.
    for the Application. Then ask for the Application's client Id, which isn't
    a secret. The client secret is on the Application's OAuth tab.
 
-4. Configure the app with the framework's standard, maintained OpenID Connect
-   or OAuth library. Don't write the OAuth flow by hand. Use these values:
+4. Configure the app with the library from step 3. Don't write the OAuth
+   flow by hand. Use these values:
 
    * Discovery document:
      `<instance URL>/.well-known/openid-configuration`. Prefer discovery over
-     typing each endpoint. When the instance has more than one tenant, ask
-     the user for the Id of the Application's tenant, which isn't a secret,
-     and use `<instance URL>/.well-known/openid-configuration/<tenant Id>`.
+     typing each endpoint. When the user says the Application isn't in the
+     default tenant, ask for the Id of the Application's tenant, which isn't
+     a secret, and use
+     `<instance URL>/.well-known/openid-configuration/<tenant Id>`.
    * Client Id: the client Id from step 3.
    * Client secret: ask the user to copy the client secret from step 3 into
      the app's secrets file, under the name the library reads. Don't ask for
