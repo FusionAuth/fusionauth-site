@@ -1,0 +1,48 @@
+{/* show_since: show version badges; false for the POST body, which arrived in 1.37.0 */}
+
+<APIBlock>
+  <APIField name="client_id" type="String" optional>
+    The client Id of the Application that starts the logout. FusionAuth uses the Application to check the **post_logout_redirect_uri** and to find the **Logout URL**.
+
+    When the request includes **id_token_hint**, you can leave out this parameter. When the request includes both, the client Id must match the `aud` claim of the `id_token`.
+
+    When the request includes neither this parameter nor **id_token_hint**, the request doesn't fail. FusionAuth ends the [[SSO]] session and redirects to `/`.
+
+    <AvailableSince since="1.70.0"/> For a [CIMD client](/docs/authentication/oauth/client-registration#client-id-metadata-documents), the client Id is the HTTPS URL of the client's metadata document, and the **tenantId** is required.
+  </APIField>
+  <APIField name="id_token_hint" type="String" optional since="1.10.0" show_since={props.show_since}>
+    The `id_token_hint` parameter as described in the [OpenID Connect RP-Initiated Logout](https://openid.net/specs/openid-connect-rpinitiated-1_0.html#RPLogout) specification.
+
+    The `id_token` that FusionAuth issued for the user's session. FusionAuth uses the `aud` claim of the token to identify the Application. The token takes precedence over **client_id**.
+
+    FusionAuth accepts an expired token, as long as FusionAuth signed the token. Versions before `1.37.0` reject an expired token.
+  </APIField>
+  <APIField name="post_logout_redirect_uri" type="String" optional since="1.10.0" show_since={props.show_since}>
+    The URL that FusionAuth redirects the browser to after logout. The URL must match one of the Application's **Authorized redirect URLs**. For more information, see the [OAuth section of Applications](/docs/concepts/types/applications#oauth).
+
+    When the request leaves out this parameter, FusionAuth redirects to the Application's **Logout URL**. When the Application has no **Logout URL**, FusionAuth uses the Tenant **Logout URL**, and then `/`.
+
+    FusionAuth ignores this parameter when the request includes neither **client_id** nor **id_token_hint**.
+
+    For a [[CIMD]] client, this URL must be one of the `redirect_uris` in the client's metadata document.
+  </APIField>
+  <APIField name="state" type="String" optional since="1.10.0" show_since={props.show_since}>
+    The `state` parameter as described in the [OpenID Connect RP-Initiated Logout](https://openid.net/specs/openid-connect-rpinitiated-1_0.html#RPLogout) specification.
+
+    An opaque value that FusionAuth appends to the redirect URL after logout. Use **state** to keep state between the logout request and the callback.
+  </APIField>
+  <APIField name="tenantId" type="UUID" optional since="1.8.0" show_since={props.show_since}>
+    The Id of the Tenant. FusionAuth uses the Tenant to pick the theme for the logout page.
+
+    This parameter is required in the following cases:
+
+    * The **client_id** belongs to a [universal Application](/docs/concepts/types/universal-applications), and the request doesn't include **id_token_hint**.
+    * The **client_id** is a [[CIMD]] client URL. CIMD clients are available in FusionAuth `1.70.0` and later.
+
+    When the **tenantId** doesn't match the Tenant of the Application, FusionAuth returns an `invalid_client_id` error.
+
+    <AvailableSince since="1.70.0">
+    You can also send the Tenant Id as a URL segment, such as `/oauth2/logout/{tenantId}`. When the request includes both, FusionAuth uses the request parameter.
+    </AvailableSince>
+  </APIField>
+</APIBlock>
