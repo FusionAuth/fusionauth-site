@@ -1,0 +1,105 @@
+---
+title: Session Expiry Warning
+htmlTitle: Warn Users Before a Session Expires
+description: Learn how to show an "are you still there" warning before an idle user's session ends, and log the user out when nobody answers.
+tags: sessions, session timeout, idle timeout, session expiry, inactivity logout, refresh tokens, sliding window, react sdk, hosted backend, logout
+relatedPinFirst: authentication/sessions/configure-session-lifetimes
+order: 37
+---
+
+An idle timeout logs a user out after a period without activity. A warning before the timeout gives the user a chance to stay logged in, such as "Your session expires in 5 minutes. Are you still there?" This guide builds the warning in a React application that uses the FusionAuth React SDK. The same approach works with any client that can refresh tokens.
+
+FusionAuth doesn't tell a browser how long the user has been idle. The browser can't read the refresh token or the [[SSO session]] cookie, so your application tracks activity itself. The example application warns after 25 idle minutes and logs the user out after 30.
+
+## Prerequisites
+
+* An Application that uses the [React SDK](/docs/sdks/react-sdk) with the hosted backend. The SDK requires FusionAuth `1.45.0` or later.
+* On the <Breadcrumb>OAuth</Breadcrumb> tab of the Application, **Enabled grants** includes `Refresh token`, and **Generate refresh tokens** is on.
+* A login request that includes the `offline_access` scope.
+
+The [example project](https://github.com/FusionAuth/fusionauth-site/tree/main/astro/extractedcode/example-session-expiry-warning) contains the full application, a Kickstart file that configures FusionAuth, and browser tests.
+
+## Decide Which Timer Ends the Session
+
+A logged in user has the following timers:
+
+* The [[Access Token::access token]] expires after the **JWT duration**.
+* The [[Refresh Token::refresh token]] expires after the refresh token **Duration**. With a sliding window policy, each refresh grant starts the **Duration** over.
+* The [[SSO session]] expires after the Tenant **Session timeout**. FusionAuth creates the SSO session only when **Keep me signed in** is checked on the login page, which is the default. Only an [[SSO::single sign-on (SSO)]] login to an application starts the timeout over. A refresh grant doesn't extend the SSO session.
+
+No FusionAuth timer measures user activity in the browser. An open tab that refreshes tokens keeps the access token and the refresh token alive, even when nobody uses the tab. So your application runs the idle timer, and the refresh token **Duration** covers the case where the user closes the tab.
+
+When the user closes the tab, the application can't call `startLogout()`, and the SSO session stays alive until the **Session timeout**. A user who returns within the **Session timeout** and clicks <Breadcrumb>Log in</Breadcrumb> logs in again without a password. Choose how to close the gap:
+
+* When only this Application needs the idle timeout, make every login to this Application ask for the password. Add the `prompt=login` parameter to the authorize request. FusionAuth then shows the login form even when an SSO session exists. With the React SDK, set **`authParams`** to `[{ prompt: 'login' }]` in the provider configuration, and the SDK adds the parameter to each login. The `prompt` parameter requires FusionAuth `1.60.0` or later. For the other `prompt` values, see the [Authorize endpoint](/docs/apis/oauth/authorize).
+
+  Users of this Application then never skip the login form, even right after they log in to another Application. Other Applications in the Tenant keep SSO.
+* When every Application in the Tenant needs the idle timeout, set **Session timeout** on <Breadcrumb>Tenants -> Your Tenant -> OAuth</Breadcrumb> to your idle timeout or less.
+
+```mermaid title="The application warns an idle user, then refreshes the token or logs the user out."
+sequenceDiagram
+    participant User
+    participant App as Application
+    participant FusionAuth
+    App ->> App : Idle timer reaches the warning time
+    App ->> User : Show the warning
+    alt User clicks Stay logged in
+        App ->> FusionAuth : POST /app/refresh
+        FusionAuth ->> App : New tokens
+        App ->> App : Restart the idle timer
+    else Nobody answers
+        App ->> FusionAuth : Redirect to /app/logout
+        FusionAuth ->> App : End the SSO session and redirect back
+    end
+```
+
+## Set the Token Lifetimes
+
+<Steps>
+
+1. Navigate to <Breadcrumb>Applications -> Your Application -> JWT</Breadcrumb> and turn on **Enable application-level JWT override**.
+1. Set **JWT duration** shorter than your idle timeout. The example uses `300` seconds.
+1. Set **Expiration policy** to `Sliding window with a maximum lifetime`.
+1. Set refresh token **Duration** to your idle timeout, in minutes. The example uses `30`. A user who closes the tab can return within the **Duration** and stay logged in.
+1. Set **Maximum lifetime** to the longest time a refresh token works, counted from login. The example uses `480` minutes.
+1. Click <Breadcrumb>Save</Breadcrumb>.
+
+</Steps>
+
+The SDK refreshes the access token shortly before the token expires. Each refresh grant starts the refresh token **Duration** over. When the **JWT duration** is longer than the **Duration**, the refresh token expires between refreshes, and the open tab loses the session. For every field and default, see [Session Settings](/docs/authentication/sessions/session-settings).
+
+## Build the Warning
+
+<Steps>
+
+1. Turn on automatic refresh in the provider configuration. With **`shouldAutoRefresh`**, the SDK keeps the access token and the refresh token current while the tab is open:
+
+   <ExtractedCode src="example-session-expiry-warning/app/src/main.tsx" lang="tsx" title="The FusionAuth provider configuration." />
+
+1. Add a hook that tracks the last activity time. The hook stores the time in `localStorage`, so activity in one tab keeps every tab open. When the warning shows, only the warning's button counts as activity, so a stray click or key press doesn't dismiss the warning:
+
+   <ExtractedCode src="example-session-expiry-warning/app/src/useIdleTimeout.ts" lang="typescript" title="A hook that returns the seconds left once the warning period starts." />
+
+1. Add the warning dialog. The `alertdialog` role makes screen readers announce the warning, and the <Breadcrumb>Stay logged in</Breadcrumb> button gets focus:
+
+   <ExtractedCode src="example-session-expiry-warning/app/src/SessionExpiryWarning.tsx" lang="tsx" title="The warning dialog." />
+
+1. Connect the hook and the dialog in your application. When the user clicks <Breadcrumb>Stay logged in</Breadcrumb>, the application calls `refreshToken()`. A successful refresh also confirms that FusionAuth hasn't revoked the session. When the refresh fails, such as after the **Maximum lifetime**, the application logs the user out. When the timer runs out, the application calls `startLogout()`, which ends the SSO session too. An automatic refresh can also fail. The SDK then clears the session in the application and leaves the SSO session alive, so the application calls `startLogout()` in that case too:
+
+   <ExtractedCode src="example-session-expiry-warning/app/src/App.tsx" lang="tsx" title="The application with the idle timeout." />
+
+</Steps>
+
+When the device sleeps, the browser pauses the timer. When the device wakes, the hook compares the stored time with the current time, so an expired session logs out at the next tick.
+
+## Confirm the Result
+
+To see the warning without waiting, start FusionAuth with the example's `docker-compose.yml`. Then, from the example's `app` folder, start the application with short timeouts, in seconds:
+
+```shell-session
+VITE_IDLE_TIMEOUT_SECONDS=60 VITE_WARNING_SECONDS=30 npm run dev
+```
+
+Log in and stop using the page. After 30 seconds, the warning appears. Click <Breadcrumb>Stay logged in</Breadcrumb>, and the browser sends a `POST` request to `/app/refresh/` that returns `200`. Wait again without answering. When the timer runs out, the application logs you out. Click <Breadcrumb>Log in</Breadcrumb>, and FusionAuth asks for your password, because the SSO session ended too.
+
+To check that the tabs share activity, open the application in two tabs and keep using one tab. The other tab doesn't show the warning.

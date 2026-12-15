@@ -1,0 +1,143 @@
+---
+title: Security Prompts
+htmlTitle: Prompt Users to Add MFA, Passkeys, or Verification
+description: Learn how to find users without MFA, a passkey, or a verified email address or phone number, and prompt the users to add one.
+tags: mfa, multi-factor authentication, passkeys, passkey, email verification, phone verification, mfa enrollment, account security, jwt populate, jwt populate lambda, self-service account management
+relatedPinFirst: authentication/multi-factor-authentication/enable
+---
+
+After a user logs in, your application can ask the user to secure the account. Prompt a user who has no [[MFA::multi-factor authentication (MFA)]] method, no [[passkey]], or an unverified email address or phone number. The prompt takes the following steps:
+
+1. Find what the user lacks.
+1. Decide whether the user can dismiss the prompt.
+1. Send the user to a page that adds the missing item.
+
+## Prerequisites
+
+* FusionAuth `1.59.0` or later, for the **`verified`** field on each identity.
+* An Application that your users log into.
+* An [API key](/docs/apis/authentication#api-key-authentication) for your server.
+* The Starter plan or higher, to send users to the [self-service account pages](/docs/users/account-management/).
+
+## Choose How Firmly to Ask
+
+A prompt that the user can dismiss keeps login fast. A requirement blocks the user until the user adds the item. FusionAuth enforces each requirement during login, with no code in your application:
+
+| Item | Prompt from your application | Require at login |
+|---|---|---|
+| MFA method | The user adds a method from your prompt, or dismisses the prompt. | Set **On login policy** to `Required` on the <Breadcrumb>Multi-Factor</Breadcrumb> tab of the Tenant. The [[hosted login pages]] ask a user without a method to add one before the login completes. For more information, see [Configure MFA](/docs/authentication/multi-factor-authentication/configure). |
+| Verified email or phone number | The user verifies from your prompt, or dismisses the prompt. | Set **Unverified behavior** to `Gated`. For more information, see [Gate Users Until They Verify Their Email](/docs/users/verify/gate-accounts-until-user-email-verified). |
+
+FusionAuth can't require a passkey. When the re-authentication workflow is on, the hosted login pages offer a passkey after login, and the user can skip the offer. The rest of this page covers prompts from your application.
+
+## Find What the User Lacks
+
+The user object holds the MFA methods and the verification status of each identity:
+
+* **`user.twoFactor.methods`** lists the user's MFA methods. When the list is empty or missing, the user has no MFA method.
+* **`user.identities[x].verified`** is `true` when the user proved control of the email address or phone number, or when an administrator marked the identity verified. Check the identities with a **`type`** of `email` or `phoneNumber`.
+
+<Aside type="caution" title="The `email_verified` claim doesn't prove verification">
+The `email_verified` and `phone_number_verified` claims and the deprecated **`user.verified`** field are `true` when the user verified the identity, and also when FusionAuth doesn't require verification. A user created while verification was off has `email_verified: true` and an email identity with `verified: false` and `verifiedReason: "Disabled"`. Check **`user.identities[x].verified`** instead.
+</Aside>
+
+Read the user object on your server. Call the [Retrieve a User API](/docs/apis/users/retrieve). To skip the API call, add the values to the access token with a [JWT populate lambda](/docs/lambdas/tokens/jwt-populate). The following lambda adds an `mfa_methods` claim and an `unverified_identities` claim:
+
+<ExtractedCode src="example-lambdas/lambdas/jwt-populate/account-security.js" lang="javascript" title="A lambda that adds the user's MFA methods and unverified identities to the access token." />
+
+The lambda skips identities with a **`verifiedReason`** of `Trusted`. FusionAuth marks an identity `Trusted` when an Identity Provider or a Connector created the identity, so the provider already vouched for the email address or phone number. To prompt those users too, remove the `Trusted` check.
+
+To add the lambda:
+
+<Steps>
+
+1. Navigate to <Breadcrumb>Customizations -> Lambdas</Breadcrumb> and click <IconButton icon="add" />.
+1. Set **Type** to `JWT populate`, and replace the body with the lambda code.
+1. Click <IconButton icon="save" />.
+1. Navigate to <Breadcrumb>Applications</Breadcrumb> and click <IconButton icon="edit" /> on your Application.
+1. On the <Breadcrumb>JWT</Breadcrumb> tab, under <Breadcrumb>Lambda settings</Breadcrumb>, set **Access Token populate lambda** to the new lambda.
+1. Click <IconButton icon="save" />.
+
+</Steps>
+
+For a user with no MFA method and an unverified email address, the access token contains the following claims:
+
+```json
+{
+  "mfa_methods": [],
+  "unverified_identities": ["email"]
+}
+```
+
+Your server reads the claims from the access token. With the hosted backend of a FusionAuth SDK, the access token is an `HttpOnly` cookie, so browser JavaScript can't read the claims. Check the claims in an API that your application calls, and return the prompt to the browser.
+
+FusionAuth runs the lambda at login and at each refresh grant. After the user adds an MFA method or verifies an identity, refresh the access token to update the claims.
+
+The user object doesn't include passkeys, so the lambda can't detect a missing passkey. To check for passkeys, see [Prompt Users to Add a Passkey](/docs/authentication/passkeys/configure#prompt-users-to-add-a-passkey).
+
+## Remember a Dismissal
+
+When the user dismisses the prompt, store the time in **`user.data`** with the [Update a User API](/docs/apis/users/update), so the prompt doesn't return on another device. The following request stores the current time in milliseconds:
+
+```shell-session
+curl -X PATCH -H "Authorization: $API_KEY" \
+  -H "Content-Type: application/json" \
+  "https://auth.example.com/api/user/$USER_ID" \
+  -d "{\"user\": {\"data\": {\"securityPromptDismissedAt\": $(date +%s)000}}}"
+```
+
+To prompt the user again after a period, such as 30 days, compare the stored time with the current time. To read the time from the access token, copy **`user.data.securityPromptDismissedAt`** to a claim in the lambda.
+
+## Send the User to Set Up the Item
+
+Send the user to the page that adds the missing item:
+
+| Item | Destination |
+|---|---|
+| MFA method | The two-factor page of the self-service account pages, at `https://auth.example.com/account/two-factor/?client_id=<clientId>`. Set `<clientId>` to the client Id of your Application. To keep the user on your own pages, use the Two-Factor APIs. For the steps, see [Enable MFA for a User](/docs/authentication/multi-factor-authentication/enable). |
+| Passkey | The add passkey page of the account pages, or your own pages with the WebAuthn API, which needs a paid license. For the steps, see [Prompt Users to Add a Passkey](/docs/authentication/passkeys/configure#prompt-users-to-add-a-passkey). |
+| Email address | A verification email that your server requests. For the steps, see [Verify an Email Address](#verify-an-email-address). |
+| Phone number | A code that your server sends, and a page in your application that collects the code. For the steps, see [Verify a Phone Number](#verify-a-phone-number). |
+
+Besides the Starter plan, the account pages need the following:
+
+* A self-service form on the Application.
+* A user registered for the Application.
+* For MFA, each method turned on for the Tenant. For more information, see [Configure MFA](/docs/authentication/multi-factor-authentication/configure).
+
+The account pages don't send the user back to your application. In FusionAuth `1.69.0` and later, add `redirect_uri` to the Account URL to show a return link on the account index page. For more information, see [Return to Your Application](/docs/users/account-management/#return-to-your-application).
+
+### Verify an Email Address
+
+Turn on verification for email addresses first:
+
+<Steps>
+
+1. Navigate to <Breadcrumb>Tenants -> Your Tenant -> Identities</Breadcrumb>.
+1. Under <Breadcrumb>Identity verification settings</Breadcrumb>, in the <Breadcrumb>Email</Breadcrumb> column, turn on **Verify identity** and set **Verification template**.
+1. To prompt users without blocking login, set **Unverified behavior** to `Allow`.
+1. Click <IconButton icon="save" />.
+
+</Steps>
+
+Then call the [Resend Verification Email API](/docs/apis/users/resend-verification) from your server. FusionAuth emails the user a verification link or code. When verification is off, a request with an API key returns `403`, and a request without an API key returns `200` and sends no email.
+
+A user created while verification was off keeps `verifiedReason: "Disabled"` after you turn verification on. A gate doesn't ask that user to verify, but the Resend Verification Email API works for the user.
+
+### Verify a Phone Number
+
+Turn on verification for phone numbers first. On the same <Breadcrumb>Identities</Breadcrumb> tab, in the <Breadcrumb>Phone</Breadcrumb> column, turn on **Verify identity**, set **Verification template**, and set **Verification strategy** to `Form field`. With `Form field`, FusionAuth sends a code instead of a link. The Tenant also needs a messenger. For how to set up the messenger, see [Gate Users Until They Verify Their Phone](/docs/users/verify/gate-accounts-until-user-phone-verified).
+
+Then use the [Identity Verify API](/docs/apis/identity-verify) from your server:
+
+<Steps>
+
+1. Call the Start Identity Verification API with **`loginId`** set to the phone number and **`loginIdType`** set to `phoneNumber`. FusionAuth returns a **`verificationId`**.
+1. Call the Send Identity Verification API with the **`verificationId`**. FusionAuth sends the code through the Tenant's messenger.
+1. Collect the code on your page, and call the Complete Identity Verification API with the **`verificationId`** and the **`oneTimeCode`**.
+
+</Steps>
+
+## Confirm the Result
+
+Log in as a user with no MFA method, and decode the access token. The `mfa_methods` claim is an empty array, and the application shows the prompt. Add an MFA method on the account pages, and refresh the access token. The `mfa_methods` claim lists the new method, such as `["authenticator"]`, and the prompt no longer appears.
