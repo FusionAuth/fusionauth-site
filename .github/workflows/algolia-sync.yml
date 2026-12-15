@@ -1,0 +1,84 @@
+# Keeps a history of the Algolia search config in git. Changes still happen in
+# the Algolia dashboard. Each day this job copies the live config into
+# algolia/, and opens a PR when anything changed. It never writes to Algolia.
+# See algolia/README.md.
+
+name: Algolia config sync
+
+on:
+  schedule:
+    - cron: '23 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      BRANCH: automation/algolia-sync
+      CRAWLER_USER_ID: ${{ secrets.CRAWLER_USER_ID }}
+      CRAWLER_API_KEY: ${{ secrets.CRAWLER_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Test the script
+        run: node --test scripts/tests/algolia.test.mjs
+
+      # sets `changed` only when the live config differs from algolia/ on main
+      - name: Copy the live config
+        id: pull
+        run: |
+          source scripts/lib/run-locally.sh
+          scripts/algolia.mjs pull
+          git diff --stat -- algolia
+          if [ -n "$(git status --porcelain -- algolia)" ]; then echo 'changed=true' >> "$GITHUB_OUTPUT"; fi
+          run_locally 'node --env-file=.env scripts/algolia.mjs pull'
+
+      # one open sync PR at a time; a new run force-pushes the latest state to it
+      - name: Open or update the sync PR
+        if: steps.pull.outputs.changed == 'true'
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add algolia
+          git commit -m "chore: record Algolia config changes"
+          git push --force origin "$BRANCH"
+
+          # shellcheck disable=SC2016 # the backticks are Markdown for the PR body
+          {
+            printf 'The Algolia search config changed in the Algolia dashboard. This PR records the change in `algolia/`. Merging it changes nothing in Algolia. See `algolia/README.md`.\n\n'
+            printf '### Changes\n\n```diff\n'
+            git diff HEAD~1 HEAD
+            printf '```\n\n### Reproduce locally\n\nRun this from the repo root:\n\n```bash\nnode --env-file=.env scripts/algolia.mjs pull\n```\n'
+          } > "$RUNNER_TEMP/pr-body.md"
+          cat "$RUNNER_TEMP/pr-body.md"
+
+          if [ "$(gh pr list --head "$BRANCH" --state open --json number --jq length)" -gt 0 ]; then
+            echo 'Updated the open sync PR.'
+            exit 0
+          fi
+          # a branch without its PR would leave the failure issue pointing at an orphan
+          if ! gh pr create --base main --head "$BRANCH" \
+            --title "chore: record Algolia config changes" --body-file "$RUNNER_TEMP/pr-body.md"; then
+            git push origin --delete "$BRANCH"
+            exit 1
+          fi
+
+  report:
+    needs: sync
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/report-scheduled-run.yml
+    with:
+      result: ${{ needs.sync.result }}
+    permissions:
+      contents: read
+      issues: write
