@@ -1,0 +1,97 @@
+---
+publish_date: 2026-12-14
+title: What Identity Has To Look Like When Agents Act On Behalf Of Users
+description: The requirements for AI agent identity that hold up under regulatory scrutiny, plus why token exchange beats impersonation.
+authors: Dan Moore
+image: /img/blogs/agentic-identity/agentic-identity-header.png
+categories: Product
+tags: ai, agents, authorization, token exchange, ciam
+excerpt_separator: "{/* more */}"
+---
+
+Agents are now acting on behalf of customers. Tools like ChatGPT, Muse, and Claude.ai have moved beyond just answering questions. That changes what identity has to guarantee. Most permission models weren't built for it.
+
+{/* more */}
+
+## Three rules
+
+At FusionAuth, we believe there are three requirements for any AI rollout that's going to survive contact with a regulator, an auditor, or an angry customer.
+
+### Every agent action needs to trace back to a human identity
+
+Human identity is critical.
+
+The identity could be a team or a single person. It depends on who is accountable for the actions of the agent. But AI simply can't act on its own authority. Someone has to answer for actions it takes.
+
+This only works if the system was built to capture that link from the start. Make sure you capture the human identity associated with agent actions.
+
+### Authentication and authorization must be deterministic
+
+You need guardrails around anything an agent does. Those guardrails can't depend on the AI itself. You can't tell an agent "don't break any rules" and expect that to hold, just like you can't tell a coding agent "don't add any bugs to this system".
+
+These guardrails aren't new. Use well-understood techniques like least privilege, locked-down actions, and deterministic boundaries.
+
+Build the rules into the system around the AI, the same way you'd build them for software you don't fully trust. Because that's what an agent is.
+
+### Permission models built for humans break under AI
+
+The old permission models had certain assumptions that no longer hold.
+
+We've seen [examples of this](https://www.bbc.com/news/articles/cn0nww2qlp7o). Most access control models for interactive systems assume a human on the other end: someone reasonably risk-averse with better things to do than hammer on an edge case for six hours.
+
+An agent doesn't have either constraint. Point it at a goal and it will find side issues, bugs, race conditions, and weird permission combinations that a person would never have stumbled into.
+
+All to achieve that goal.
+
+This means that your authorization and monitoring systems need to be solid.
+
+## Impersonation and delegation produce different outcomes
+
+One other point of confusion for these agents is whether impersonation or delegation is the right approach.
+
+Impersonation is when the agent is acting *as* a human, whereas delegation is when an agent is acting *on behalf of* a human. Here's two hypothetical financial services scenarios, where a user asks an agent to delay a credit card payment.
+
+* Suppose the agent impersonates the user. It then acts with the user's full authority, indistinguishable from the user themselves. The agent can take actions in service of that goal that the user never intended, such as cancelling the card. If a regulator later asks "prove a user didn't cause this," there's no way to answer with confidence, because the agent's actions and the user's actions are indistinguishable.
+* Under the delegation model, the agent gets a token or other credential scoped to the specific action. The blast radius of anything the agent does is limited to what the token allows. If you are logging, you have proof of this for the regulator. A token scoped to "change the payment date on this credit card" can't have cancelled a credit card. Not "probably didn't", but "can't have".
+
+Which one would you want to give to an auditor or regulator? I prefer the second option, myself.
+
+## Passing the user's token is a demo trick
+
+Suppose you have a single request that fans out across different services. It might interact with deterministic APIs, other agents, or other services. Passing the user's original credential to every one of those systems is great.
+
+**For a demo!** It shows the power of the system without overwhelming someone with complexity.
+
+But it is a liability everywhere else. If an agent hands its own token to a sub-agent, that sub-agent inherits every capability of the first agent, including access to systems you never intended it to touch.
+
+The fix is [token exchange](/blog/token-exchange-thoughts). Exchanging tokens let you attenuate authority as requests occur. The incoming token represents the user. Each service in the chain gets a new token scoped down to what it actually needs, isolated to a specific audience representing the service in question.
+
+FusionAuth acts as the gatekeeper in that chain, allowing or disallowing activity:
+
+* "this service can talk to that agent but not directly to that other service"
+* "requests against this service need that token scope"
+* "this agent can never make a request outside of business hours"
+
+FusionAuth records each exchange, so you can reconstruct the full call chain after the fact instead of guessing.
+
+## Bring in a human only when necessary
+
+We've all felt approval fatigue from agent tools that ask permission for everything. Busy users end up reading the permission requests the first ten or twenty times, then accepting everything after. 
+
+The fix for this isn't to remove humans from the loop entirely. That's too risky for customer interactions. It's to be judicious about when the requests occur.
+
+Unfortunately, there's no universal rule here, like "any transaction over $500 needs a human review." Thresholds are going to be different for every business and possibly for every workflow inside that business.
+
+So what can you do? Think about the system's one-way doors. That is actions that are irreversible, especially those with real world impacts. Such actions are prime candidates for humans to approve.
+
+In the context of customer facing agentic systems, there are two types of humans to pull in. Sometimes it's the customer confirming "did you actually mean to request this refund?" Sometimes it's an employee approving an outcome the agent proposed: "this refund is over $100 and the customer is a loyalty program member; is it okay to send this refund?"
+
+Make sure you know which one you need, or if you need both.
+
+## Summing up
+
+None of this is a new cryptographic algorithm or a new protocol (but if you want to know more about [post-quantum cryptography, check out this post](/blog/pqc-move-fast-dont-panic)).
+
+What is needed for agents is the same identity discipline that's always mattered. But it is now controlling a class of actors that doesn't get tired, doesn't take shortcuts out of laziness, and will find the gap in your permission model.
+
+Want to chat more about agentic identity and how you can build secure systems today? [Contact us](/contact).
