@@ -13,20 +13,39 @@ user can read https://fusionauth.io/docs/get-started/install.
 
 1. Check that the shell is a POSIX shell, as on macOS, Linux, or WSL, because
    the commands in this skill need one. On Windows without WSL, tell the user
-   and stop. Check that `command -v curl` succeeds. If it fails, ask the user
-   to install curl, and stop. Then check that `docker compose version`
-   succeeds. If it fails, tell the user to install Docker 23 or later, or a
-   compatible tool such as OrbStack or Podman, and stop. If the user has
-   Podman, replace `docker` with `podman` in every command below.
+   and stop. Check that `command -v curl` and `command -v openssl` succeed.
+   If either fails, ask the user to install the missing tool, and stop. The
+   commands below use `openssl` to generate passwords and secrets.
+
+   Then check that `docker compose version` succeeds. If the user has Podman,
+   replace `docker` with `podman` in every command below. When the check
+   fails but `docker-compose version` succeeds, the user has the old
+   Compose v1, so ask the user to install the Docker Compose plugin, and
+   stop. When both fail, tell the user to install Docker 23 or later, or a
+   compatible tool such as OrbStack or Podman, and stop. When the user
+   can't run containers, point them to
+   https://fusionauth.io/docs/deploy/production/install/fusionauth-app,
+   which installs FusionAuth from a ZIP or a package with a separate
+   database, and stop.
+
+   Then check that `docker info` succeeds. When `docker info` fails, Docker
+   isn't running, so ask the user to start Docker Desktop, OrbStack, or the
+   Docker service, and run the check again. When OrbStack runs but the check
+   still fails, ask the user before you run `docker context use orbstack`,
+   because the command changes the default context for every project. Then
+   check again.
 
 2. Ask the user where to install FusionAuth. When the user has no preference,
    use `~/fusionauth`. Use an empty directory outside the user's projects,
    because the directory holds passwords and secrets. Run every command below
    in this directory.
 
-   When the directory already holds a `docker-compose.yml` from an earlier
-   install, run `docker compose ps --services --status running`. When the
-   output lists `fusionauth`, that install already runs, so skip to step 10.
+   When the directory already holds a `docker-compose.yml`, check that the
+   file comes from an earlier FusionAuth install with
+   `grep -q fusionauth/fusionauth-app docker-compose.yml`. When the check
+   fails, ask the user for another directory. When the check succeeds, run
+   `docker compose ps --services --status running`. When the output lists
+   `fusionauth`, that install already runs, so skip to step 10.
 
 3. Check that nothing else is listening on port 9011. The Kickstart file and
    the `integrate-fusionauth` skill expect FusionAuth on port 9011:
@@ -40,8 +59,8 @@ user can read https://fusionauth.io/docs/get-started/install.
    stop the program on the port, and stop if they don't. A firewall that
    drops local connections also shows as blocked.
 
-4. When the directory already holds a `docker-compose.yml` from an earlier
-   install, keep that file, and skip this step and step 5. The file's
+4. When the directory already holds a FusionAuth `docker-compose.yml`, keep
+   that file, and skip this step and step 5. The file's
    passwords match the existing database, and a new copy would replace them.
 
    Otherwise, copy the `docker-compose.yml.txt` file that ships next to this
@@ -57,21 +76,32 @@ user can read https://fusionauth.io/docs/get-started/install.
 5. Replace the example passwords in the copied file with random values, so
    no two installs share a password. Do this once, before the first start.
    When the file has no `example_` passwords, skip this step, because a
-   changed password no longer matches the existing database:
+   changed password no longer matches the existing database. Run the whole
+   block as one shell command:
 
    ```shell
-   sed -i.bak \
-     -e "s/example_postgres_password_change_me/$(openssl rand -hex 16)/g" \
-     -e "s/example_fusionauth_password_change_me/$(openssl rand -hex 16)/g" \
-     docker-compose.yml && rm docker-compose.yml.bak
+   postgres_password="$(openssl rand -hex 16)"
+   fusionauth_password="$(openssl rand -hex 16)"
+   if [ -n "$postgres_password" ] && [ -n "$fusionauth_password" ] &&
+     sed -i.bak \
+       -e "s/example_postgres_password_change_me/${postgres_password}/g" \
+       -e "s/example_fusionauth_password_change_me/${fusionauth_password}/g" \
+       docker-compose.yml; then
+     rm docker-compose.yml.bak
+     echo "Passwords replaced"
+   else
+     echo "Passwords not replaced"
+   fi
    ```
 
-   If `openssl` isn't installed, generate two random 32-character hex strings
-   another way. Tell the user that the passwords are in `docker-compose.yml`,
-   and that they only protect this local install.
+   When the block prints `Passwords not replaced`, show the user the error,
+   and stop. Otherwise, tell the user that the passwords are in
+   `docker-compose.yml`, and that the passwords only protect this local
+   install.
 
 6. Set `INSTALLATION_SOURCE` to your harness name, model name, and model
-   version, such as `Opencode / Claude Sonnet 4.6`. This optional step tells
+   version, such as `Opencode / Claude Sonnet 4.6`. Use only the names you
+   know, and leave out a version you don't know. This optional step tells
    FusionAuth the install was AI-assisted. When no `.env` file exists next to
    `docker-compose.yml`, create one. When `.env` already exists, skip this
    step, so you don't overwrite the admin password:
@@ -118,9 +148,11 @@ user can read https://fusionauth.io/docs/get-started/install.
      ! grep -q '__[A-Z_]*__' kickstart/kickstart.json; then
      printf 'FUSIONAUTH_ADMIN_EMAIL=%s\nFUSIONAUTH_ADMIN_PASSWORD=%s\nFUSIONAUTH_CLIENT_SECRET=%s\n' \
        "$admin_email" "$admin_password" "$client_secret" >> .env
+     chmod 600 .env
      echo "Kickstart file written"
    else
-     rm -rf kickstart
+     rm -f kickstart/kickstart.json
+     rmdir kickstart 2>/dev/null
      echo "No Kickstart file written"
    fi
    ```
@@ -128,11 +160,8 @@ user can read https://fusionauth.io/docs/get-started/install.
 8. Check the result of step 7. When you skipped step 7, skip this step.
 
    * When the block printed `No Kickstart file written`, the block wrote
-     nothing to `.env` and removed `kickstart/`. Fix the cause, such as a
-     wrong skill directory or a missing `openssl`, and run step 7 again.
-   * If `openssl` isn't installed, generate the random hex strings another
-     way: 64 characters for the key, 24 for the password, and 48 for the
-     client secret.
+     nothing to `.env` and removed `kickstart/kickstart.json`. Fix the cause,
+     such as a wrong skill directory, and run step 7 again.
    * Don't read the key, the password, or the client secret back, and don't
      print them. Kickstart needs the key to send its requests, and FusionAuth
      reads the file once, on the first start.
@@ -146,14 +175,17 @@ user can read https://fusionauth.io/docs/get-started/install.
    docker compose up -d
    ```
 
+   If the command fails, show the user the error, and stop.
+
 10. Wait for FusionAuth to report healthy. The first start can take a few
-   minutes while Docker pulls images. This polls the Health API every 5 seconds
-   for up to 5 minutes, and exits with an error when FusionAuth never answers:
+   minutes while Docker pulls images. The command polls the Health API 60
+   times, 5 seconds apart, and exits with an error when FusionAuth never
+   answers:
 
    ```shell
    healthy=0
    for attempt in $(seq 60); do
-     if curl -fs -o /dev/null http://localhost:9011/api/health; then
+     if curl -fs -o /dev/null --max-time 5 http://localhost:9011/api/health; then
        healthy=1
        echo "FusionAuth is healthy"
        break
