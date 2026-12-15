@@ -2,7 +2,7 @@
 title: Proxy
 htmlTitle: Proxy FusionAuth
 description: Learn more about HTTP proxies and FusionAuth.
-tags: proxy configuration, reverse proxy, nginx, apache, http proxy, load balancer, network configuration, fusionauth proxy
+tags: proxy configuration, reverse proxy, nginx, apache, http proxy, load balancer, network configuration, fusionauth proxy, tls, post-quantum
 order: 36
 ---
 import ProxyTroubleshooting from 'src/content/docs/deploy/production/_proxy-troubleshooting.mdx';
@@ -44,13 +44,15 @@ While you can run FusionAuth without a proxy, there are a number of reasons why 
 * Block or throttle access based on request characteristics such as user agent
 * Cache CSS or other static assets for performance
 * Display custom error pages for 4xx or 5xx errors ([see this issue for more](https://github.com/FusionAuth/fusionauth-issues/issues/404))
-* Terminate TLS before requests reach FusionAuth
+* Terminate [[TLS]] before requests reach FusionAuth
 * Add additional request processing logic
 * Have FusionAuth requests served from a non-standard path such as `/fa/` ([see this issue for more](https://github.com/FusionAuth/fusionauth-issues/issues/88))
 
 ## How To Use a Proxy
 
 This section won't discuss setting up your proxy or proxy specific configuration. For more on that, please consult your proxy package's or server's documentation. 
+
+The proxy's [[TLS]] library decides whether clients can use a post-quantum hybrid group such as `X25519MLKEM768`. For more information, see [Post-Quantum Cryptography](/docs/security/compliance/post-quantum-cryptography#tls).
 
 To correctly set up a proxy in front of FusionAuth, you must forward all requests to FusionAuth, and you must also set the correct headers. 
 
@@ -64,7 +66,7 @@ Below is a list of the headers you must set when using a proxy with FusionAuth. 
 | `X-Forwarded-Proto` | `https` | Typically this will be `https`, as it is typical to run FusionAuth in production using HTTPS. This ensures any redirects and cookies are sent with the appropriate scheme. This will be the scheme of the proxy server. |
 | `X-Forwarded-Host` | `auth.example.com` | The original host requested by the client in the `Host` HTTP request header. This will be the hostname of the proxy server. |
 | `X-Forwarded-Port` | `443` | The original port requested by the client. This will be the port of the proxy server. |
-| `X-Forwarded-For` | `204.98.1.1` | The originating IP address of the client. This varies and is used for logging IP addresses and [enforcing ACLs](/docs/apis/ip-acl). |
+| `X-Forwarded-For` | `204.98.1.1` | The originating IP address of the client. This varies and is used for logging IP addresses and [enforcing ACLs](/docs/apis/ip-acl/). |
 | `X-Forwarded-Server` | `auth.example.com` | The hostname of the proxy server. It should be set by every proxy server in the proxy chain. This may be different from `X-Forwarded-Host` if there are two or more proxy servers. |
 
 Let's say FusionAuth is running at `https://example.fusionauth.io`, and the proxy lives at `https://auth.example.com`. In this case, the headers would have the following values:
@@ -130,7 +132,7 @@ However, `X-Forwarded-Server` should change as requests pass through each proxy.
 
 ### Proxies and Tenants
 
-If you are running [multiple tenants](/docs/concepts/types/tenants) in FusionAuth, a proxy can be useful to add the tenant Id to all requests for a given domain or path. Clients use the domain without needing to know or care about the tenant they are interacting with.
+If you are running [multiple tenants](/docs/concepts/types/tenants/) in FusionAuth, a proxy can be useful to add the tenant Id to all requests for a given domain or path. Clients use the domain without needing to know or care about the tenant they are interacting with.
 
 Suppose we have with two tenants, Pied Piper and Hooli:
 
@@ -139,7 +141,7 @@ Suppose we have with two tenants, Pied Piper and Hooli:
 
 When an API request comes in to `piedpiper.example.com`, the proxy can append an `X-FusionAuth-TenantId` header with the value `edfcf8d6-3044-4b5b-a52a-016f17f635d6`. And, when an API request comes in to `hooli.example.com`, the proxy can append an `X-FusionAuth-TenantId` header with the value `6fec7aed-cad3-45e0-bade-3c23cbeff070`.
 
-When requesting the [hosted login pages](/docs/concepts/integration-points#hosted-login-pages), you can append a `tenantId` query string. Simply add `tenantId=edfcf8d6-3044-4b5b-a52a-016f17f635d6` for all requests to `piedpier.example.com`.
+When requesting the [hosted login pages](/docs/concepts/integration-points#hosted-login-pages), you can append a `tenantId` query string. Add `tenantId=edfcf8d6-3044-4b5b-a52a-016f17f635d6` for all requests to `piedpier.example.com`.
 
 ### Locking FusionAuth Down
 
@@ -173,6 +175,70 @@ If you also want a `Content-Security-Policy`, deploy it as `Content-Security-Pol
 ## Trusting Proxies
 
 When running behind a proxy, FusionAuth uses the `X-Forwarded-For` header to resolve the client's IP address. To prevent man-in-the-middle attacks or IP spoofing via the `X-Forwarded-For` header, FusionAuth allows you to specify a list of trusted proxies. See the [networking configuration](/docs/deploy/harden/networking) section for more information.
+
+## Terminate TLS at FusionAuth
+
+When you self-host FusionAuth without a proxy, FusionAuth can serve HTTPS directly. When a proxy terminates [[TLS]] and you also want the connection from the proxy to FusionAuth encrypted, point the proxy at the FusionAuth HTTPS port. The proxy still sets the headers in [Headers To Set](#headers-to-set).
+
+In FusionAuth `1.71.0` and later, the HTTPS port negotiates the `X25519MLKEM768` post-quantum hybrid group with [[TLS]] 1.3 clients that offer the group. For more information, see [Post-Quantum Cryptography](/docs/security/compliance/post-quantum-cryptography#tls).
+
+FusionAuth serves HTTPS on port `9013` by default. The HTTP port, `9011` by default, stays open when you enable HTTPS. To force clients onto HTTPS, block port `9011` at your firewall.
+
+To enable HTTPS:
+
+<Steps>
+
+1. Get a certificate with an [[RSA]] private key. FusionAuth doesn't accept EC keys, and fails to start with one. Some certificate authorities issue EC keys by default. With Certbot, add `--key-type rsa` to request an RSA key.
+
+1. Make sure the private key is in PKCS#8 PEM format, wrapped in a `-----BEGIN PRIVATE KEY-----` block. When the key starts with `-----BEGIN RSA PRIVATE KEY-----`, convert the key:
+
+   ```shell-session
+   openssl pkcs8 -topk8 -nocrypt -in privkey.pem -out fusionauth-key.pem
+   ```
+
+1. Put the server certificate and every intermediate certificate in one PEM file. Leave out the root certificate. Certbot writes this file as `fullchain.pem`.
+
+1. Set the HTTPS properties in `fusionauth.properties`:
+
+   ```ini title="fusionauth.properties"
+   fusionauth-app.https.enabled=true
+   fusionauth-app.https.port=9013
+   fusionauth-app.https.certificate-file=/usr/local/fusionauth/config/fullchain.pem
+   fusionauth-app.https.private-key-file=/usr/local/fusionauth/config/fusionauth-key.pem
+   ```
+
+   In Docker, set the properties as environment variables, mount the files, and publish the HTTPS port:
+
+   ```yaml title="docker-compose.yml"
+   services:
+     fusionauth:
+       environment:
+         FUSIONAUTH_APP_HTTPS_ENABLED: "true"
+         FUSIONAUTH_APP_HTTPS_CERTIFICATE_FILE: /usr/local/fusionauth/certs/fullchain.pem
+         FUSIONAUTH_APP_HTTPS_PRIVATE_KEY_FILE: /usr/local/fusionauth/certs/fusionauth-key.pem
+       ports:
+         - 443:9013
+       volumes:
+         - ./certs:/usr/local/fusionauth/certs:ro
+   ```
+
+   To pass the PEM content instead of file paths, set **fusionauth-app.https.certificate** and **fusionauth-app.https.private-key**. For every HTTPS property, see the [Configuration Reference](/docs/deploy/production/configuration).
+
+1. Restart FusionAuth. When FusionAuth can't read or parse the certificate or the key, FusionAuth fails to start and logs the error.
+
+1. Check the HTTPS port with the [System Status API](/docs/apis/system/retrieve-system-status):
+
+   ```shell-session
+   curl -v https://auth.example.com:9013/api/status
+   ```
+
+   The response shows your certificate in the [[TLS]] handshake. With the Docker example, use port `443`.
+
+</Steps>
+
+FusionAuth reads the certificate and the key only at startup. When you renew the certificate, restart FusionAuth to load the new certificate.
+
+Use FusionAuth `1.50.0` or later for HTTPS. Earlier versions have [[TLS]] bugs that make some HTTPS requests hang or fail.
 
 ## Troubleshooting
 

@@ -7,6 +7,7 @@ Rails.application.config.middleware.use OmniAuth::Builder do
   scope: [:openid, :email, :profile],
   response_type: :code,
   issuer: Rails.configuration.x.fusionauth.issuer,
+  client_signing_alg: :RS256,
   ssl: false,
   client_options: {
     # discovery doesn't work with local development

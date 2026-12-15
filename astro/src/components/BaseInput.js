@@ -2,7 +2,7 @@
 
 export function border(error, borderless, focusWithin, additionalClasses) {
   let borderValue = borderless ? ["border border-transparent ring-1 ring-transparent relative rounded shadow-sm w-full focus:outline-none"] :
-      ["border border-slate-300 ring-1 ring-transparent relative rounded shadow-sm w-full focus:outline-none dark:border-slate-500"];
+      ["border border-slate-500 ring-1 ring-transparent relative rounded shadow-sm w-full focus:outline-none dark:border-slate-500"];
   if (error) {
     borderValue.push("border-red-500");
 
@@ -13,9 +13,9 @@ export function border(error, borderless, focusWithin, additionalClasses) {
     }
   } else {
     if (focusWithin) {
-      borderValue.push("focus-within:border focus-within:border-indigo-500 focus-within:ring-indigo-500");
+      borderValue.push("focus-within:border focus-within:border-brand-blue-600 focus-within:ring-brand-blue-600");
     } else {
-      borderValue.push("focus:border focus:border-indigo-500 focus:ring-indigo-500");
+      borderValue.push("focus:border focus:border-brand-blue-600 focus:ring-brand-blue-600");
     }
   }
 

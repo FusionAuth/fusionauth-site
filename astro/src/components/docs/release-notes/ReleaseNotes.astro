@@ -6,9 +6,7 @@ import {
   getCategoryLabel,
 } from 'astro-better-release-notes';
 import ReleaseNotesItem from './ReleaseNotesItem.astro';
-import { releaseCategories } from 'src/tools/docs/releaseCategories';
-
-export const categories = releaseCategories;
+import { releaseCategories, impactFilters } from 'src/tools/docs/releaseCategories';
 
 export { getCategoryColor, getCategoryLabel };
 
@@ -18,6 +16,10 @@ const sorted = allUpdates.sort((a, b) => {
   if (dateDiff !== 0) return dateDiff;
   return b.data.version.localeCompare(a.data.version, undefined, { numeric: true });
 });
+
+// release-notes.md keeps the releases from the year before the newest release, and links to the rest
+const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
+const recent = sorted.filter(item => sorted[0].data.date.valueOf() - item.data.date.valueOf() < YEAR_MS).length;
 
 const updates = await Promise.all(
   sorted.map(async item => {
@@ -29,6 +31,7 @@ const updates = await Promise.all(
 
 <BaseReleaseNotes
   {updates}
-  {categories}
+  categories={[...releaseCategories, ...impactFilters]}
   components={{ ReleaseNotesItem }}
+  markdownSections={recent}
 />

@@ -23,27 +23,19 @@ On the other hand, a content management system may have these roles:
 * `contributor`
 * `subscriber`
 
-Roles are available in the [JWT](/docs/authentication/oauth/tokens) upon successful [authorization](/docs/concepts/authentication-authorization) and are also returned as part of the [user's registrations](/docs/apis/registrations).
+Roles are available in the [JWT](/docs/authentication/oauth/tokens) upon successful [authorization](/docs/concepts/authentication-authorization) and are also returned as part of the [user's registrations](/docs/apis/registrations/).
 
-You can associate roles with [users](/docs/concepts/types/users) directly via their [registration](/docs/concepts/types/registrations). Or you can assign an application role to a [group](/docs/concepts/types/groups), and then any users in that group who have access to that application will have that role.
+You can associate roles with [users](/docs/concepts/types/users/) directly via their [registration](/docs/concepts/types/registrations). Or you can assign an application role to a [group](/docs/concepts/types/groups), and then any users in that group who have access to that application will have that role.
 
 ## Core Concepts Relationships
 
-Below is a visual reminder of the relationships between FusionAuth's primary core concepts.
+An Application defines the Role. A User gets the Role through a Registration for the Application, or through a Group that grants the Role. A Group grants the Role only when the User also has a Registration for the Application. For the full model, see [Core Types](/docs/concepts/types/).
 
-```mermaid title="A Role is defined in an Application and assigned to Users and Groups."
-flowchart BT
-    classDef focus stroke:#ff9800,stroke-width:3px;
-    User -->|Belongs to| Tenant
-    User -->|Is in| Group
-    User -->|Assigned| Role
-    Group -->|Belongs to| Tenant
-    Group -->|Assigned| Role
-    Role -->|Defined in| Application
-    Application -->|Belongs to| Tenant
-    Registration -->|Joins| User
-    Registration -->|Joins| Application
-    class Role focus
+```mermaid title="An Application defines a Role, and a Registration or a Group gives the Role to a User."
+flowchart LR
+    Application -->|Defines| Role
+    Registration -->|Holds| Role
+    Group -->|Grants| Role
 ```
 
 ## Role Attributes
@@ -118,7 +110,7 @@ Below are all the roles available in the FusionAuth Admin UI. There is [addition
 | `application_manager`      | `631ecd9d-8d40-4c13-8277-80cedb8236e5` | Can add and edit applications. Can also add, edit and delete roles and scopes.                                                                                                 |
 | `audit_log_viewer`         | `631ecd9d-8d40-4c13-8277-80cedb8236e6` | Can view audit logs.                                                                                                                                                           |
 | `cimd_domain_deleter`      | `631ecd9d-8d40-4c13-8277-80cedb823718` | Can delete [[CIMD]] domains. To reach the CIMD domain list in the Admin UI, a user also needs `cimd_domain_manager`. <AvailableSince since="1.70.0"/>                              |
-| `cimd_domain_manager`      | `631ecd9d-8d40-4c13-8277-80cedb823717` | Can add and edit CIMD domains and their custom OAuth scopes. <AvailableSince since="1.70.0"/>                                                                                  |
+| `cimd_domain_manager`      | `631ecd9d-8d40-4c13-8277-80cedb823717` | Can add and edit [[CIMD]] domains and their custom OAuth scopes. <AvailableSince since="1.70.0"/>                                                                                  |
 | `connector_deleter`        | `631ecd9d-8d40-4c13-8277-80cedb823700` | Can delete Connectors. <AvailableSince since="1.18.0"/>                                                                                                                        |
 | `connector_manager`        | `631ecd9d-8d40-4c13-8277-80cedb823701` | Can add and edit Connectors. <AvailableSince since="1.18.0"inline={true}/>                                                                                                     |
 | `consent_deleter`          | `631ecd9d-8d40-4c13-8277-80cedb8236fc` | Can delete consents.                                                                                                                                                           |
@@ -148,7 +140,7 @@ Below are all the roles available in the FusionAuth Admin UI. There is [addition
                                          |
 | `user_action_manager`      | `631ecd9d-8d40-4c13-8277-80cedb8236f1` | Can add and edit user actions. Can also add, edit and delete user action reasons.                                                                                              |
 | `user_deleter`             | `631ecd9d-8d40-4c13-8277-80cedb8236f2` | Can delete users.                                                                                                                                                              |
-| `user_manager`             | `631ecd9d-8d40-4c13-8277-80cedb8236f3` | Can add and edit users. Please note that because this role can fully manage users, it is similar to the `admin` role. The `user_support_manager` role is recommended in most cases.|
+| `user_manager`             | `631ecd9d-8d40-4c13-8277-80cedb8236f3` | Can add and edit users. Because this role can fully manage users, it is similar to the `admin` role. The `user_support_manager` role is recommended in most cases.|
 | `user_support_manager`     | `631ecd9d-8d40-4c13-8277-80cedb823704` | Allows for a limited scope of user management. See below. <AvailableSince since="1.23.0"/>                                                                                     |
 | `user_support_viewer`      | `631ecd9d-8d40-4c13-8277-80cedb823705` | Can view user information. <AvailableSince since="1.23.0"/>                                                                                                                    |
 | `webhook_event_log_viewer` | `631ecd9d-8d40-4c13-8277-80cedb823713` | Can view the webhook event log. <AvailableSince since="1.53.0"/>                                                                                                               |
@@ -174,7 +166,7 @@ The `user_support_manager` role is a role tuned for tier 1 technical support per
 | user         | Edit a user, except for any identity information that could be used to authenticate. For example, the email and username cannot be modified.                                    |
 | user         | Lock a user account.                                                                                                                                                            |
 | user         | Unlock a user account.                                                                                                                                                          |
-| user         | View 2FA settings if available.                                                                                                                                                 |
+| user         | View [[2FA]] settings if available.                                                                                                                                                 |
 | user         | Action a user.                                                                                                                                                                  |
 | user         | Add a comment to a user.                                                                                                                                                        |
 | user         | Verify a user's email address.                                                                                                                                                  |
@@ -182,19 +174,19 @@ The `user_support_manager` role is a role tuned for tier 1 technical support per
 
 ### The mfa_deleter Role
 
-The `mfa_deleter` role allows an administrator to remove MFA methods from users in the Admin UI without requiring a one-time code from the target user. To reduce abuse risk, this role has additional constraints:
+The `mfa_deleter` role allows an administrator to remove [[MFA]] methods from users in the Admin UI without requiring a one-time code from the target user. To reduce abuse risk, this role has additional constraints:
 
 * The target user cannot be registered to the FusionAuth admin application.
 * The target user must be notifiable through at least one verified primary identity:
   * verified email + configured `tenant.emailConfiguration.adminTwoFactorMethodRemoveEmailTemplateId`, or
   * verified phone number + configured `tenant.phoneConfiguration.adminTwoFactorMethodRemoveTemplateId`.
-* Users with this role removing their own MFA methods still use the standard verification code flow.
+* Users with this role removing their own [[MFA]] methods still use the standard verification code flow.
 
 <Aside type="caution">
-Do not combine `mfa_deleter` with roles that can modify tenant configuration (for example, `email_template_manager`, `message_template_manager`, `tenant_manager`). A user who can both remove MFA methods and change tenant notification templates can weaken these safeguards.
+Do not combine `mfa_deleter` with roles that can modify tenant configuration (for example, `email_template_manager`, `message_template_manager`, `tenant_manager`). A user who can both remove [[MFA]] methods and change tenant notification templates can weaken these safeguards.
 </Aside>
 
-## FusionAuth Tenant Manager roles
+## FusionAuth Tenant Manager Roles
 
 Below are all the roles available for use in the Tenant Manager application.
 

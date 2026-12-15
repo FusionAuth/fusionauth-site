@@ -85,7 +85,6 @@ export const shots = {
     before: (page, { tag }) => tag('register-data', () => document.querySelector('#user-data fieldset:last-child > div')),
   }),
   'register-update-theme-for-tenant': registerShot({ before: selectRegisterTheme }),
-  'register-first-step-with-placeholder': registerShot({ before: firstStep(false), temporaryState: [uncompressedTextInputs] }),
   'register-first-step-with-placeholder-and-labels': registerShot({ before: firstStep(true) }),
   'register-add-custom-field': registerShot({ before: fillField(registerFields[3]) }),
   'register-add-admin-user-form': registerShot(),

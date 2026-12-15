@@ -1,228 +1,170 @@
 ---
 title: Angular SDK
-description: The FusionAuth Angular SDK allows you to add login, logout and registration functionality to your Angular application.
+htmlTitle: Add Login to an Angular App with the FusionAuth Angular SDK
+description: Learn how to add login, logout, and registration to your Angular application with the FusionAuth Angular SDK.
 tags: angular sdk, fusionauth angular, typescript sdk, angular client library, spa authentication, angular auth
 order: 30
 ---
-import HostedBackendWarning from 'src/content/docs/_shared/_hosted-backend-warning.md';
-import SdkUpdatePolicy from 'src/content/docs/sdks/_update-policy.mdx';
+import WebSdkOverview from 'src/content/docs/sdks/_web-sdk-overview.mdx';
+import WebSdkPrerequisites from 'src/content/docs/sdks/_web-sdk-prerequisites.mdx';
 
-{/* Source: https://github.com/FusionAuth/fusionauth-javascript-sdk/blob/db7d152eb45837bb9a6a4a0b1d1cd41874539e7d/packages/sdk-angular/README.md — forDocSite; internal documentation links use current site paths. */}
+The Angular SDK adds login, registration, and logout to an Angular application, and tracks whether the user is logged in. To build a complete application step by step, see the [Angular QuickStart](/docs/quickstarts/spa/quickstart-javascript-angular-web).
 
-This SDK helps manage authentication state for your Angular app and provides functionality to login, register, and logout users. It also can be configured to automatically manage your refresh token.
+<WebSdkOverview framework="Angular" />
 
-Your users will be sent to FusionAuth’s themeable hosted login pages and
-then log in. After that, they are sent back to your Angular application.
+## Prerequisites
 
-Once authentication succeeds, the following secure, HTTP-only cookies
-will be set:
+<WebSdkPrerequisites framework="Angular" version="22.0.0" />
 
--   `app.at` - an OAuth [Access
-    Token](/docs/authentication/oauth/tokens#access-token)
+## Add Login to Your Application
 
--   `app.rt` - a [Refresh
-    Token](/docs/authentication/oauth/tokens#refresh-token)
-    used to obtain a new `app.at`. This cookie will only be set if
-    refresh tokens are enabled on your FusionAuth instance.
+<Steps>
 
-The access token can be presented to APIs to authorize the request and
-the refresh token can be used to get a new access token.
+1. Install the SDK:
 
-There are 2 ways to interact with this SDK:
-1. By hosting your own server that performs the OAuth token exchange and meets the [server code requirements for FusionAuth Web SDKs](https://github.com/FusionAuth/fusionauth-javascript-sdk-express#server-code-requirements).
-2. By using the server hosted on your FusionAuth instance, i.e., not writing your own server code.
+   ```shell-session
+   npm install @fusionauth/angular-sdk
+   ```
 
-If you are hosting your own server, see [server code requirements](https://github.com/FusionAuth/fusionauth-javascript-sdk-express#server-code-requirements).
+1. Add the SDK providers to `src/app/app.config.ts`. Set **`clientId`** to the client Id of your FusionAuth Application, **`serverUrl`** to the URL of your FusionAuth instance, and **`redirectUri`** to the URL you added to **Authorized redirect URLs**:
 
-You can use this library against any version of FusionAuth or any OIDC
-compliant identity server.
+   ```typescript
+   import { ApplicationConfig, importProvidersFrom } from '@angular/core';
+   import { FusionAuthModule } from '@fusionauth/angular-sdk';
 
-## Getting Started
+   export const appConfig: ApplicationConfig = {
+     providers: [
+       importProvidersFrom(
+         FusionAuthModule.forRoot({
+           clientId: 'e9fdb985-9173-4e01-9d73-ac2d60d1dc8e',
+           serverUrl: 'http://localhost:9011',
+           redirectUri: 'http://localhost:4200',
+           shouldAutoRefresh: true,
+         }),
+       ),
+     ],
+   };
+   ```
 
-If you are new to Angular development, you may want to start with the Quickstart guide. If you are already familiar with Angular development, skip to the Installation section.
+   **`shouldAutoRefresh`** refreshes the access token before the token expires. For every option, see [Web SDK Configuration](/docs/sdks/web-sdk-configuration). In an application that uses NgModules, add `FusionAuthModule.forRoot()` to the **`imports`** of the root module instead.
 
-### Quickstart
+1. Inject `FusionAuthService` in a component to add login, registration, and logout buttons:
 
-See the [FusionAuth Angular Quickstart](/docs/quickstarts/spa/quickstart-javascript-angular-web) for a full tutorial on using FusionAuth and Angular.
+   ```typescript
+   import { Component, inject, OnInit, signal } from '@angular/core';
+   import { FusionAuthService, UserInfo } from '@fusionauth/angular-sdk';
 
-### Installation
+   @Component({
+     selector: 'app-auth-buttons',
+     template: `
+       @if (isLoggedIn()) {
+         @if (userInfo()?.given_name) {
+           <p>Welcome {{ userInfo()?.given_name }}!</p>
+         }
+         <button (click)="fusionAuth.logout()">Log Out</button>
+       } @else {
+         <button (click)="fusionAuth.startLogin()">Log In</button>
+         <button (click)="fusionAuth.startRegistration()">Register</button>
+       }
+     `,
+   })
+   export class AuthButtonsComponent implements OnInit {
+     fusionAuth = inject(FusionAuthService);
+     isLoggedIn = this.fusionAuth.isLoggedInSignal;
+     userInfo = signal<UserInfo | null>(null);
 
-NPM:
+     async ngOnInit() {
+       if (this.fusionAuth.isLoggedIn()) {
+         this.userInfo.set(await this.fusionAuth.getUserInfo<UserInfo>());
+       }
+     }
+   }
+   ```
 
-```bash
-npm install @fusionauth/angular-sdk
-```
+   `startLogin` and `startRegistration` send the browser to the FusionAuth login and registration pages. `logout` ends the session and returns the browser to **`redirectUri`**. To return users to a different page after logout, set **`postLogoutRedirectUri`** and add the URL to **Authorized redirect URLs**. The refresh token stays valid in FusionAuth until the token expires. To revoke the refresh token, see [Revoke the Refresh Token at Logout](/docs/authentication/sessions/log-users-out#revoke-the-refresh-token-at-logout).
 
-Yarn:
+1. Start your application and click <Breadcrumb>Log In</Breadcrumb>. The browser opens the FusionAuth login page. After you log in, FusionAuth returns you to your application, and the component shows <Breadcrumb>Log Out</Breadcrumb>.
 
-```bash
-yarn add @fusionauth/angular-sdk
-```
+</Steps>
 
-### Configuring FusionAuthModule
+To load the profile as an RxJS observable, call `getUserInfoObservable` instead of `getUserInfo`. For every method on `FusionAuthService`, see the [Angular SDK reference](https://github.com/FusionAuth/fusionauth-javascript-sdk/tree/main/packages/sdk-angular/docs).
 
-```typescript
-import { NgModule } from '@angular/core';
-import { BrowserModule } from '@angular/platform-browser';
+## Use the Pre-Built Buttons
 
-import { AppRoutingModule } from './app-routing.module';
-import { FusionAuthModule } from '@fusionauth/angular-sdk';
-
-@NgModule({
-  declarations: [],
-  imports: [
-    FusionAuthModule.forRoot({
-      clientId: '', // Your FusionAuth client ID
-      serverUrl: '', // The base URL of the server that performs the token exchange
-      redirectUri: '', // The URI that the user is directed to after the login/register/logout action
-      shouldAutoRefresh: true // option to configure the SDK to automatically handle token refresh. Defaults to false if not specified here.
-      // useDpop: true, // Opt-in to DPoP mode. See "DPoP Mode" below. Defaults to false.
-    }),
-  ],
-  providers: [],
-  bootstrap: []
-})
-export class AppModule { }
-```
-
-For every configuration option, see [Web SDK Configuration](/docs/sdks/web-sdk-configuration).
-
-## Usage
-
-### FusionAuthService
-
-The injectable `FusionAuthService` class provides observable properties to which components may subscribe.
-
-Note, you can also use the non-observable `getUserInfo` method if you wish to implement your observables.
-
-```typescript
-class AppComponent implements OnInit, OnDestroy {
-  private fusionAuthService: FusionAuthService = inject(FusionAuthService);
-
-  isLoggedIn: boolean = this.fusionAuthService.isLoggedIn();
-  userInfo: UserInfo | null = null;
-  isGettingUserInfo: boolean = false;
-  subscription?: Subscription;
-
-  ngOnInit(): void {
-    if (this.isLoggedIn) {
-      this.subscription = this.fusionAuthService
-        .getUserInfoObservable({
-          onBegin: () => (this.isGettingUserInfo = true),
-          onDone: () => (this.isGettingUserInfo = false),
-        })
-        .subscribe({
-          next: (userInfo) => (this.userInfo = userInfo),
-          error: (error) => console.error(error),
-        });
-    }
-  }
-
-  ngOnDestroy(): void {
-    this.subscription?.unsubscribe();
-  }
-}
-```
-
-### Pre-built buttons
-
-There are three pre-styled buttons that are configured to perform
-login/logout/registration. They can be placed anywhere in your app as
-is.
+Instead of writing your own buttons, use the styled buttons from the SDK. Import `FusionAuthModule` in the component, then place the `fa-login`, `fa-register`, and `fa-logout` elements in the template:
 
 ```typescript
 import { Component } from '@angular/core';
+import { FusionAuthModule } from '@fusionauth/angular-sdk';
 
 @Component({
-  selector: 'app-login',
-  template: `<fa-login></fa-login>`,
-  styleUrls: []
+  selector: 'app-header',
+  imports: [FusionAuthModule],
+  template: `
+    <fa-login></fa-login>
+    <fa-register></fa-register>
+    <fa-logout></fa-logout>
+  `,
 })
-export class LoginComponent {}
-
-@Component({
-  selector: 'app-logout',
-  template: `<fa-logout></fa-logout>`,
-  styleUrls: []
-})
-export class LogoutComponent {}
-
-@Component({
-  selector: 'app-register',
-  template: `<fa-register></fa-register>`,
-  styleUrls: []
-})
-export class RegisterComponent {}
+export class HeaderComponent {}
 ```
 
-#### State parameter
+## Return Users to a Page After Login
 
-The `startLogin` and `startRegistration` functions both accept an optional string
-parameter called `state`. The login and register components can also be passed the
-state as an input. The state that is passed in to the function call will be echoed
-back in the state query parameter of the callback uri specified in `redirectUri` on
-the `FusionAuthConfig` used to initialize the `FusionAuthModule`. Though you may
-pass any value you would like for the state parameter, it is often used to indicate
-which page the user was on before redirecting to login or registration, so that the
-user can be returned to that location after a successful authentication.
-
-#### SSR
-
-The SDK supports Angular applications using SSR. No additional configuration is needed.
-
-### DPoP Mode
-
-By default, the SDK calls a Hosted Backend that stores tokens in [[HttpOnly cookies]] (`useDpop: false`, the default). In DPoP mode, the SDK instead calls FusionAuth endpoints directly and binds tokens to a private key generated in the browser. Enable it by setting `useDpop: true` on `FusionAuthConfig`:
+To return users to the page they started from, pass a string to `startLogin` or `startRegistration`. The SDK passes the string to the **`onRedirect`** function when the browser returns from FusionAuth. Set **`onRedirect`** in the `FusionAuthModule.forRoot()` options:
 
 ```typescript
 FusionAuthModule.forRoot({
-  clientId: '',
-  serverUrl: '',
-  redirectUri: '',
-  useDpop: true, // Opt-in to DPoP mode.
-  dpopTokenStorage: 'localStorage', // 'localStorage' (default, persists across reloads) or 'memory'.
+  // ...
+  onRedirect: (state?: string) => {
+    if (state) window.location.assign(state);
+  },
 }),
 ```
 
-When `useDpop: true`, `FusionAuthService` additionally exposes `dpopFetch()`, `generateProof()`, and `getAccessToken()`. These throw a descriptive error if called when `useDpop` is not enabled.
-
 ```typescript
-class AppComponent {
-  private fusionAuthService: FusionAuthService = inject(FusionAuthService);
-
-  async callApi() {
-    // Recommended — handles attaching DPoP headers (and nonce retries) automatically.
-    const response = await this.fusionAuthService.dpopFetch('https://api.example.com/data', { method: 'GET' });
-
-    // For axios or other HTTP libraries that can't use dpopFetch.
-    const accessToken = this.fusionAuthService.getAccessToken();
-    const proof = await this.fusionAuthService.generateProof('https://api.example.com/data', 'GET', accessToken ?? undefined);
-    // axios.get('https://api.example.com/data', {
-    //   headers: { Authorization: `DPoP ${accessToken}`, DPoP: proof }
-    // });
-  }
-}
+this.fusionAuth.startLogin(window.location.pathname);
 ```
 
-### Known Issues
+The `fa-login` and `fa-register` elements accept the same string in the **`state`** input.
 
-None.
+## Use Server-Side Rendering
 
-## Documentation
+The SDK works in Angular applications that use server-side rendering, with no extra configuration. During server rendering, the SDK reports the user as logged out until the application runs in the browser.
 
-[Full library documentation](https://github.com/FusionAuth/fusionauth-javascript-sdk/tree/main/packages/sdk-angular/docs)
+## Call APIs in DPoP Mode
 
-{/* End source: forDocSite */}
+In [[DPoP]] mode, the SDK calls FusionAuth directly instead of the hosted backend, and binds each token to a key that the browser generates. A stolen DPoP token doesn't work without the key. DPoP mode requires Angular SDK `2.1.0` and FusionAuth `1.63.0` or later. To configure FusionAuth for DPoP, see [Use DPoP in a Browser App](/docs/authentication/oauth/dpop/browser-app).
 
+To enable [[DPoP]] mode, set **`useDpop`** to `true`:
 
-## Usage With FusionAuth Cloud
+```typescript
+FusionAuthModule.forRoot({
+  clientId: 'e9fdb985-9173-4e01-9d73-ac2d60d1dc8e',
+  serverUrl: 'http://localhost:9011',
+  redirectUri: 'http://localhost:4200',
+  useDpop: true,
+  dpopTokenStorage: 'localStorage',
+}),
+```
 
-<HostedBackendWarning />
+With `localStorage`, the user stays logged in across page reloads. With `memory`, a reload logs the user out.
 
-## Source Code
+In [[DPoP]] mode, `FusionAuthService` also provides `dpopFetch`, `generateProof`, and `getAccessToken`. Call `dpopFetch` like `fetch`. `dpopFetch` adds the DPoP headers and retries when the server asks for a new nonce:
 
-The source code is available here: https://github.com/FusionAuth/fusionauth-javascript-sdk/tree/main/packages/sdk-angular/
+```typescript
+const response = await this.fusionAuth.dpopFetch('https://api.example.com/data', { method: 'GET' });
+```
 
-## Update Policy
+When you use an HTTP library such as axios, build the headers with `getAccessToken` and `generateProof`:
 
-<SdkUpdatePolicy/>
+```typescript
+const accessToken = this.fusionAuth.getAccessToken();
+const proof = await this.fusionAuth.generateProof('https://api.example.com/data', 'GET', accessToken ?? undefined);
+
+await axios.get('https://api.example.com/data', {
+  headers: { Authorization: `DPoP ${accessToken}`, DPoP: proof },
+});
+```
+
+`dpopFetch`, `generateProof`, and `getAccessToken` throw an error when **`useDpop`** is `false`.

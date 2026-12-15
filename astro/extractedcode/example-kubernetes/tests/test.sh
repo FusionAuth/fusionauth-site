@@ -68,7 +68,10 @@ find . -name '*.yaml' -o -name '*.sh' | grep -v '^./tests/' | xargs sed -i.bak \
   -e 's/<superuser-password>/postgres-test-password/' \
   -e 's/<search-host>/elasticsearch.default.svc.cluster.local/' \
   -e 's/<search-username>/elastic/' \
-  -e 's/<search-password>/search-test-password/'
+  -e 's/<search-password>/search-test-password/' \
+  -e 's/<api-key>/kickstart-test-api-key-0123456789abcdef/' \
+  -e 's/<admin-password>/admin-test-password/' \
+  -e 's/<admin-email>/admin@example.com/'
 find . -name '*.bak' -delete
 if grep -rn '<[a-z-]*>' --include='*.yaml' --include='*.sh' . | grep -v '^./tests/'; then
   fail "a placeholder above has no test value"
@@ -83,7 +86,7 @@ search:
 EOF
 helm() {
   case "${1:-} ${2:-}" in
-    "install my-release" | "upgrade my-release") command helm "$@" -f "$CI_VALUES" ;;
+    "install my-release" | "upgrade my-release") command helm "$@" -f kickstart-values.yaml -f "$CI_VALUES" ;;
     *) command helm "$@" ;;
   esac
 }
@@ -106,6 +109,9 @@ for secret in fusionauth-db-credentials fusionauth-db-root-credentials fusionaut
   grep -qE "name: \"?$secret\"?$" <<< "$rendered" || fail "the deployment doesn't read $secret"
 done
 grep -q 'kind: HTTPRoute' <<< "$rendered" || fail "the chart didn't render an HTTPRoute"
+kickstart_rendered="$(command helm template my-release fusionauth/fusionauth -f values.yaml -f kickstart-values.yaml)"
+grep -q 'FUSIONAUTH_APP_KICKSTART_FILE' <<< "$kickstart_rendered" || fail "the chart didn't set the Kickstart file"
+grep -qE 'name: "?fusionauth-kickstart"?$' <<< "$kickstart_rendered" || fail "the deployment doesn't read fusionauth-kickstart"
 command helm template my-release fusionauth/fusionauth -f values.yaml -f sidecar-values.yaml | grep -q 'name: my-sidecar' || fail "the sidecar isn't in the pod"
 
 echo "Creating a kind cluster..."
@@ -125,6 +131,7 @@ run_minikube get-services.sh
 
 run create-db-secrets.sh
 run create-search-secret.sh
+run create-kickstart-secret.sh
 
 # the guide installs the Gateway API CRDs after FusionAuth, but values.yaml already holds the final HTTPRoute settings
 echo "Installing Envoy Gateway..."
@@ -144,6 +151,25 @@ psql_ssl="$(kubectl exec deploy/postgres -- psql -U postgres -tAc \
   "select count(*) from pg_stat_ssl s join pg_stat_activity a using (pid) where a.usename = 'fusionauth' and s.ssl")"
 [ "${psql_ssl// /}" -gt 0 ] || fail "FusionAuth isn't connected to PostgreSQL over TLS"
 echo "FusionAuth connects to PostgreSQL over TLS."
+
+# kickstart reads the API key from the Secret, so a 200 here means the Secret reached Kickstart
+api_key_status() { curl -s -o /dev/null -w '%{http_code}' -H "Authorization: $1" http://localhost:9011/api/tenant; }
+kickstart_key() { [ "$(api_key_status kickstart-test-api-key-0123456789abcdef)" = 200 ]; }
+wait_for "the Kickstart API key" kickstart_key
+[ "$(api_key_status wrong-api-key)" = 401 ] || fail "FusionAuth accepted an unknown API key"
+echo "Kickstart created the API key from the Secret."
+
+# kickstart runs its requests after creating the API key, so wait for the admin user
+# the FusionAuth application has a fixed Id, so a login with the admin role means the Admin UI is reachable
+admin_login() {
+  curl -s -o "$WORK_DIR/login.json" -w '%{http_code}' -H 'Authorization: kickstart-test-api-key-0123456789abcdef' \
+    -H 'Content-Type: application/json' http://localhost:9011/api/login \
+    -d '{"loginId": "admin@example.com", "password": "admin-test-password", "applicationId": "3c219e58-ed0e-4b18-ad48-f4f92793ae32"}'
+}
+admin_login_ok() { [ "$(admin_login)" = 200 ]; }
+wait_for "the Kickstart admin user" admin_login_ok || fail "the Kickstart admin user can't log in, got HTTP $(admin_login): $(cat "$WORK_DIR/login.json")"
+grep -q '"admin"' "$WORK_DIR/login.json" || fail "the Kickstart admin user doesn't have the admin role"
+echo "Kickstart created an admin user with the password from the Secret."
 
 search_index() {
   kubectl exec deploy/elasticsearch -- bash -c 'curl -sf -u "elastic:$ELASTIC_PASSWORD" "localhost:9200/_cat/indices?h=index"' | grep -q fusionauth_user

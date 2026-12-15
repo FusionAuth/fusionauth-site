@@ -1,107 +1,180 @@
 ---
 title: Custom Admin Forms
-description: How and why to customize forms in the Admin UI.
+description: Learn how to customize the forms that the Admin UI uses to add and edit users and registrations.
 tags: custom admin forms, admin ui customization, user management forms, fusionauth admin, registration forms
+relatedPinFirst: users/register/advanced-registration-forms
 ---
 import AdminCustomFormLimitations from 'src/content/docs/users/_custom-admin-form-limitations.mdx';
 import AdminUserForm from 'src/content/docs/_shared/_admin-user-form.mdx';
 import AdminUserRegistrationForm from 'src/content/docs/_shared/_admin-user-registration-form.mdx';
 
-With custom admin forms, you can modify the Admin UI and customize your view of Users or Registrations. While FusionAuth ships with usable Admin UI forms, if you have user or registration fields that are unique to your use case or business, this feature may be useful to you.
+<AvailableSince since="1.20.0"/>
 
-This can be useful if there are custom data fields that you want to let users of the Admin UI edit, while applying validation rules. With this feature, you are changing the way user data can be edited, not the way it is viewed in the Admin UI.
+Custom admin forms change the forms that the Admin UI uses to add and edit users and Registrations. FusionAuth ships with default Admin UI forms, which use the same feature. Replace the default forms when you have user or Registration fields that are unique to your business. Admin UI users can then edit your custom data, and FusionAuth applies the validation rules of each field.
 
-These fields are like any other custom data fields and [can be searched](/docs/users/search/user-search-with-elasticsearch) in the same way.
+Custom admin forms change how Admin UI users edit data, not how the Admin UI displays data. Custom data fields in admin forms work like any other custom data fields, and you [can search the fields](/docs/users/search/user-search-with-elasticsearch) in the same way.
 
 <PlanBlurb plan="starter" />
+
+Custom admin forms use the same Form Fields as [advanced registration forms](/docs/users/register/advanced-registration-forms/). An [advanced registration form](/docs/users/register/advanced-registration-forms/tutorial) collects data when a user signs up, and an admin form lets your staff change the data later.
+
+## Choose Between User and Registration Fields
+
+You can store custom data in the following fields:
+
+* The **`user.data`** field
+* The **`registration.data`** field
+
+Users exist independent of any other entity, though a Tenant contains each user. Registrations join users with Applications. When a field describes the user, store the field in **`user.data`**. When a field only makes sense for a user in one Application, store the field in **`registration.data`**.
+
+Store the following kinds of fields on the user:
+
+* Unchanging or slowly changing attributes, such as the user's shoe size or favorite color
+* Identifiers that tie the user to other systems
+* Cross-application preferences, such as a timezone
+* Status that several Applications use, such as whether the user is a current client
+
+For example, a real estate business stores a **`user.data.currentClient`** flag on the user. A search application can show more listings to current clients. A mortgage application can show interest rates. Your system can send a welcome email when someone becomes a client.
+
+Store the following kinds of fields on the Registration:
+
+* Application preferences, such as a background color or a profile header image
+* User controllable attributes of a single Application, such as a nickname or a friends list
+* Application data, such as the last access date or the last file opened
+* Search criteria that only one Application uses, such as the minimum and maximum house price in a real estate search application
+
+Each kind of data has a matching admin form. The admin user form edits user data and belongs to the Tenant. The admin registration form edits Registration data and belongs to the Application. You can customize one form or both.
+
+## Plan Where the Data Comes From
+
+Profile data comes from the following sources:
+
+* Registration, when a new user signs up.
+* API calls from other systems to the [User APIs](/docs/apis/users/) or [Registration APIs](/docs/apis/registrations/). A client library with an appropriate API key makes the same calls. For more information, see [Client Libraries and SDKs](/docs/sdks/).
+* The self-service account management pages, where users edit their own data. For more information, see [Update User Profiles and Passwords](/docs/users/account-management/updating-user-data).
+* The admin forms in the Admin UI.
+
+Decide the source of each field. For a real estate business, the email address comes from registration. A closing date might come from an external scheduling system. A customer service rep or a realtor sets the current client status.
+
+Then decide which fields Admin UI users can edit. Leave a field off the admin forms when only the user should change the field, such as a setting to share data with affiliated companies. FusionAuth still shows the value on the <Breadcrumb>User data</Breadcrumb> tab. Leave a field off every form when only software systems set the field.
+
+Some fields exist only for Admin UI users. A **`user.data.notes`** field lets customer service reps record the real estate needs of a client. New clients don't provide notes about themselves at registration. To add a field like that, go to <Breadcrumb>Customizations -> Form Fields</Breadcrumb> and add a Form Field:
+
+<Screenshot url="/admin/field/add" id="register-add-custom-field" alt="The Add Form Field page with a custom field filled in." height={930} />
+
+A Form Field can use any supported validation rule, form control, or data type. For every setting, see [Form Field Settings](/docs/users/register/advanced-registration-forms/reference#form-field-settings).
 
 ## The User Form
 
 <AdminUserForm />
 
+The following admin user form contains the standard user fields and the admin-only notes field:
+
+<Screenshot url="/admin/form/edit/00000000-0000-0000-0000-f50000000005" id="register-add-admin-user-form" alt="The Add Form page with an admin user form." width={1600} height={1200} />
+
+The form settings of the Tenant select the form:
+
+<Screenshot url="/admin/tenant/edit/30663132-6464-6665-3032-326466613934" id="register-associate-admin-user-form" alt="The Tenant form with the admin user form selected." height={850}>
+  <Highlight selector="[data-hl='section-box']" />
+</Screenshot>
+
 ## The Registration Form
 
 <AdminUserRegistrationForm />
 
+The following admin registration form contains the geographic area, minimum price, and maximum price fields of a real estate search application:
+
+<Screenshot url="/admin/form/edit/00000000-0000-0000-0000-f50000000006" id="register-add-admin-registration-form" alt="The Add Form page with an admin registration form." width={1600} height={1200} />
+
+The form settings on the <Breadcrumb>Registration</Breadcrumb> tab of the Application select the form:
+
+<Screenshot url="/admin/application/edit?applicationId=00000000-0000-0000-0000-f50000000001#registration" showHash id="register-associate-admin-registration-form" alt="The Application form with the admin registration form selected." height={1000}>
+  <Highlight selector="[data-hl='section-box']" />
+</Screenshot>
+
+The Admin UI uses the selected forms each time an Admin UI user adds or edits a user or a Registration. You can also select the forms with the [Tenant API](/docs/apis/tenants/) and the [Application API](/docs/apis/applications/). When a form has many fields, add sections to group related fields.
+
 ## Example
 
-Suppose you needed to capture two additional fields for your application:
+Suppose your application needs the following fields:
 
-* a user's favorite color 
-* a user's desired background color on a specific application
+* A user's favorite color
+* A user's desired background color in one Application
 
-If you want these fields to be editable in the Admin UI so that customer service reps could update the colors when the user called in. (You can also make these fields editable by the end user, see [Update User Profiles and Passwords](/docs/users/account-management/updating-user-data) for more.)
+Customer service reps update the colors in the Admin UI when a user calls in. To let users edit the fields themselves, see [Update User Profiles and Passwords](/docs/users/account-management/updating-user-data).
 
-You can create two custom form fields called `user.data.favoriteColor` and `registration.data.backgroundColor`. Then you create a new user form and add the **favoriteColor** field to it.
+To build the forms:
 
-You'd also create a new registration form and add the **backgroundColor** field to it.
+<Steps>
 
-You'd also need to update the theme's messages file as mentioned above in order to have the correct form labels. If you do not, the keys of the fields will be used as the labels.
+1. Create two custom Form Fields: `user.data.favoriteColor` and `registration.data.backgroundColor`.
+1. Create an admin user form, and add the **favoriteColor** field.
+1. Create an admin registration form, and add the **backgroundColor** field.
+1. Add labels for both fields to the messages file of the theme, as described in [The User Form](#the-user-form). Without labels, the Admin UI shows the field keys.
+1. Select the admin user form in the Tenant, and the admin registration form in the Application.
 
-Finally, you'd update the tenant settings to use the new user form, and the application to use the new registration form. 
+</Steps>
 
 ### Results
 
-Here's the admin user form after you've added the **user.data.favoriteColor** field.
+The following admin user form shows the **user.data.favoriteColor** field:
 
 <Screenshot id="manage-admin-forms-user-form" crop="#manage-admin-user-frame" cropPadding={0} chrome={true} url="/admin/user/edit/00000000-0000-0000-0000-100000000006" height={700} alt="The admin user form with the Favorite Color field highlighted.">
   <Highlight selector="[data-hl='custom-field']" />
 </Screenshot>
 
-Here's the admin registration form after you've added the **user.data.favoriteColor** field.
+The following admin registration form shows the **registration.data.backgroundColor** field:
 
 <Screenshot id="manage-admin-forms-registration-form" url="/admin/user/registration/edit/00000000-0000-0000-0000-100000000006/e9fdb985-9173-4e01-9d73-ac2d60d1dc8e?tenantId=30663132-6464-6665-3032-326466613934" height={1100} alt="The admin registration form with the Desired Background Color field highlighted.">
   <Highlight selector="[data-hl='custom-field']" />
 </Screenshot>
 
-Here's an example of a user who has had both custom fields updated. The <Breadcrumb>User data</Breadcrumb> tab will display custom data. 
-
+The <Breadcrumb>User data</Breadcrumb> tab shows the custom data of a user with both fields set:
 
 <Screenshot id="manage-admin-forms-user-data" url="/admin/user/manage/00000000-0000-0000-0000-100000000006#user-data" showHash width={1600} alt="The user data tab showing the custom user and registration data.">
   <Highlight selector="[data-hl='favoriteColor']" />
   <Highlight selector="[data-hl='backgroundColor']" />
 </Screenshot>
 
-The layout and labels of the custom data can't be modified.
+You can't change the layout or labels of the custom data on the <Breadcrumb>User data</Breadcrumb> tab.
 
-## View Only Admin User Data Access
+## Limit Admin UI Access
 
-Custom admin forms are useful for allowing users with access to the Admin UI to edit profile data. If you only want to allow the user to view profile data, you can give them the [appropriate FusionAuth Admin UI role](/docs/concepts/types/roles#fusionauth-admin-ui-roles), typically `user_support_viewer`.
+Custom admin forms let staff manage custom user and Registration data in the Admin UI. Staff who only update profile data don't need the rest of the Admin UI. [FusionAuth Admin UI roles](/docs/concepts/types/roles#fusionauth-admin-ui-roles) limit each Admin UI user to the parts of the Admin UI that the user needs.
 
-They can then navigate to <Breadcrumb>Users -> The User</Breadcrumb> and then to the <Breadcrumb>User data</Breadcrumb> tab.
+To let a user add and edit users, but nothing else:
 
-## Access Paths
+<Steps>
 
-You can have multiple types of custom data fields. You can have fields that are editable in:
+1. Register the user to the FusionAuth application, or edit the existing FusionAuth Registration of the user.
+1. Select the `user_manager` role, and save the Registration.
 
-* the Admin UI, appropriate for fields that should only be edited by admin users
-* the self-service account management UI, appropriate for fields that can be edited by end users
-* neither, appropriate for fields that are used by software systems
+   <Screenshot url="/admin/user/registration/edit/00000000-0000-0000-0000-f50000000009/3c219e58-ed0e-4b18-ad48-f4f92793ae32?tenantId=30663132-6464-6665-3032-326466613934" id="register-set-user-role-user-manager" alt="A user's FusionAuth registration with the user_manager role." height={2100} />
 
-You can always edit custom data fields directly using the [User API](/docs/apis/users) or [Registration API](/docs/apis/registrations). Or, if you prefer not to make raw HTTP API calls, a [client library](/docs/sdks) with an appropriate API key.
+</Steps>
 
-## Difference Between User And Registration Fields
+<Aside type="caution">
+A user with the `user_manager` role can't change the user's own FusionAuth roles, but can change the FusionAuth roles of other users. For most support staff, the `user_support_manager` role is a better fit. For more information, see [The user_support_manager Role](/docs/concepts/types/roles#the-user_support_manager-role).
+</Aside>
 
-You have two options for storing custom data:
+At the next login, the user sees only the parts of the Admin UI that the role allows:
 
-* The **user.data** field
-* The **registration.data** field
+<Screenshot url="/admin/user/manage/00000000-0000-0000-0000-f50000000009" id="register-limited-menu" alt="The FusionAuth Admin UI when viewed with limited privileges." height={1100} />
 
-How can you choose between these? Users exist independent of any other entity, though they are contained within a Tenant, and that Registrations join Users with Applications. Therefore, if a field is part of a User, it should be stored in **user.data**. If, on the other hand, the field only makes sense in the context of a User and an Application, then use the **registration.data** field.
+When the user edits a user, the edit page shows the fields of the custom admin user form:
 
-Examples of fields that should be stored on the user:
+<Screenshot url="/admin/user/edit/00000000-0000-0000-0000-f50000000009?tenantId=30663132-6464-6665-3032-326466613934" id="register-user-edit-screen" alt="The edit user page with the custom admin user form." height={650} />
 
-* Unchanging or slowly changing attributes like the user's shoe size or favorite color
-* Identifiers tying the user to other systems
-* Cross-application preferences like timezone
+Adding or editing a Registration for the Application shows the fields of the custom admin registration form:
 
-Examples of fields that should be stored on the registration:
+<Screenshot url="/admin/user/registration/edit/00000000-0000-0000-0000-f50000000009/00000000-0000-0000-0000-f50000000001?tenantId=30663132-6464-6665-3032-326466613934" id="register-registration-edit-screen" alt="The edit registration page with the custom admin registration form." height={850} />
 
-* Application preferences such as background color or profile header image
-* User controllable attributes related to a single application such as a nick or friends list
-* Application data such as the last access date or last file opened
+When the user opens a URL for another part of the Admin UI, FusionAuth shows an unauthorized message:
+
+![The Admin UI unauthorized message for a user with the user_manager role.](/img/docs/lifecycle/register-users/unauthorized-access-user-manager.png)
+
+To let a user view profile data without editing, assign the `user_support_viewer` role. The user can then go to <Breadcrumb>Users -> The User</Breadcrumb> and open the <Breadcrumb>User data</Breadcrumb> tab.
 
 ## Limitations
 
 <AdminCustomFormLimitations />
-

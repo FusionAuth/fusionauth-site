@@ -30,18 +30,18 @@ Alternatively, you can do a bulk migration and force everyone to reset their pas
 
 This guide assumes intermediate level familiarity with AWS, in particular Cognito, CloudFormation and AWS Lambda.
 
-This guide assumes you have installed FusionAuth. If you have not, please [view our installation guides](/docs/get-started/install) and install FusionAuth before you begin. For more general migration information, please view the [FusionAuth migration guide](/docs/migrate).
+This guide assumes you have installed FusionAuth. If you have not, please [view our installation guides](/docs/get-started/install) and install FusionAuth before you begin. For more general migration information, please view the [FusionAuth migration guide](/docs/migrate/).
 
 
 ## Planning Considerations
 
 ### Slow Migration Or Bulk Migration
 
-To preserve your user's passwords, you need to perform a slow migration. Users log in to FusionAuth with their Cognito credentials, and FusionAuth transparently migrates their data. Slow migrations in FusionAuth use [Connectors](/docs/apis/connectors), a paid feature.
+To preserve your user's passwords, you need to perform a slow migration. Users log in to FusionAuth with their Cognito credentials, and FusionAuth transparently migrates their data. Slow migrations in FusionAuth use [Connectors](/docs/apis/connectors/), a paid feature.
 
 If, on the other hand, resetting user passwords is acceptable, a [Bulk Migration](#bulk-migration) can work for you. Review that section for more details on the required steps. You may also perform a bulk migration after a slow migration has run for a while. Active users can be transparently migrated and infrequent users may not mind resetting their password.
 
-You can learn more about the [types of migrations that FusionAuth supports here](/docs/migrate/#migration-types).
+You can learn more about the [types of migrations that FusionAuth supports here](/docs/migrate/migration-types).
 
 ### Mapping User Attributes
 
@@ -49,11 +49,11 @@ You can learn more about the [types of migrations that FusionAuth supports here]
 
 ### One Tenant or Many
 
-In Cognito, users are placed in [User Pools](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-identity-pools.html). FusionAuth has a similar concept called [Tenants](/docs/concepts/types/tenants). Both of these include data about users, applications and other configuration.
+In Cognito, users are placed in [User Pools](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-identity-pools.html). FusionAuth has a similar concept called [Tenants](/docs/concepts/types/tenants/). Both of these include data about users, applications and other configuration.
 
 Each tenant in FusionAuth is a distinct user space. You may choose to merge multiple Cognito User Pools into one FusionAuth tenant or keep them separate.
 
-Learn more about [FusionAuth tenants](/docs/concepts/patterns/multi-tenant).
+Learn more about [FusionAuth tenants](/docs/concepts/patterns/multi-tenant/).
 
 ### Identity Pools
 
@@ -61,7 +61,7 @@ In Cognito, external identity providers are managed using [Identity Pools](https
 
 Review the supported FusionAuth [Identity Providers](/docs/authentication/identity-providers/) to ensure any you need are supported. At this time, all Cognito external identity providers are supported by FusionAuth, except `Login with Amazon`.
 
-If not supported explicitly, a provider may work with an OIDC or SAML connection. Otherwise, please open a [feature request](https://github.com/fusionauth/fusionauth-issues/).
+If not supported explicitly, a provider may work with an [[OIDC]] or [[SAML]] connection. Otherwise, please open a [feature request](https://github.com/fusionauth/fusionauth-issues/).
 
 <Aside type="note">
 Importing Cognito users stored in an external identity provider is more straightforward because you can use the Import API; you don't have to perform a slow migration. Many of the steps in [Bulk Migration](#bulk-migration) will apply.
@@ -81,9 +81,9 @@ To retrieve the user information, use the approach documented in the [Export Use
 * In Cognito, users log into [app clients](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-app-idp-settings.html) if using the Hosted UI. In FusionAuth, [Applications](/docs/concepts/types/applications) are a similar construct, but users are associated with them through [Registrations](/docs/concepts/types/registrations). You can migrate both your Client Id and Client Secret from Cognito to FusionAuth.
 * Cognito sends emails on your behalf, such as forgot password notifications. FusionAuth can do so too; [the templates are customizable](/docs/email/).
 * Cognito offers the [[Client Credentials grant]]. FusionAuth offers a constrained version of this using [Entity Management](/docs/concepts/types/entity-management); this is available in all paid plans.
-* [[Refresh Token::Refresh tokens]] allow JWTs to be refreshed without a user logging in. These can be migrated from Cognito using the [Import Refresh Tokens API](/docs/apis/users/import-refresh-tokens).
+* [[Refresh Token::Refresh tokens]] allow [[JWT::JWTs]] to be refreshed without a user logging in. These can be migrated from Cognito using the [Import Refresh Tokens API](/docs/apis/users/import-refresh-tokens).
 * Cognito allows for custom attributes, but they must be configured at User Pool creation. In FusionAuth, as mentioned above, custom user attributes are stored on the **user.data** field and are dynamic, searchable and unlimited in size. Any valid JSON value may be stored in this field.
-* Cognito supports MFA. FusionAuth also [supports MFA](/docs/authentication/multi-factor-authentication), which may be enabled for a tenant and configured for a user at any time.
+* Cognito supports [[MFA]]. FusionAuth also [supports MFA](/docs/authentication/multi-factor-authentication/), which may be enabled for a tenant and configured for a user at any time.
 
 <Aside type="note">
 In FusionAuth, users are explicitly mapped to applications with a [Registration](/docs/concepts/types/registrations).
@@ -108,14 +108,18 @@ Once you've planned the migration of other entities, the next step is to set up 
 
 ## Importing Users
 
-Because you are implementing a slow migration, it will take place over time. But you can set up a test environment to confirm it will work before deploying to production. Here are the steps we need to take.
+Because you are implementing a slow migration, it will take place over time. But you can set up a test environment to confirm the migration works before you deploy to production. Set up the test environment with the following steps:
+
+<Steps>
 
 1. Set Up FusionAuth
-2. Set Up AWS
-3. Set Up the Connector
-4. Log In as a Test User
-5. Verify the Import
-6. Migrate Everything Else
+1. Set Up AWS
+1. Set Up the Connector
+1. Log In as a Test User
+1. Verify the Import
+1. Migrate Everything Else
+
+</Steps>
 
 ### Set Up FusionAuth
 
@@ -131,14 +135,14 @@ Because you are implementing a slow migration, it will take place over time. But
 
 ### Set Up AWS
 
-There are two main components you need to set up to enable this migration. The first is an App Client. The second is an [AWS Lambda](https://docs.aws.amazon.com/lambda/latest/dg/welcome.html) to accept login requests from FusionAuth over TLS and proxy them to Cognito.
+There are two main components you need to set up to enable this migration. The first is an App Client. The second is an [AWS Lambda](https://docs.aws.amazon.com/lambda/latest/dg/welcome.html) to accept login requests from FusionAuth over [[TLS]] and proxy them to Cognito.
 
 Set up both of these components for each Cognito User Pool whose users you are migrating.
 
 <Aside type="caution">
 FusionAuth Connectors will send user credentials to Cognito for authentication. Secure both the data in transit and the AWS Lambda endpoint.
 
-In this guide, all communication is over TLS and the Lambda requires a certain `Authorization` header value. You could add additional layers of security, such as:
+In this guide, all communication is over [[TLS]] and the Lambda requires a certain `Authorization` header value. You could add additional layers of security, such as:
 
 * Rotating the header periodically.
 * Requiring a client certificate.
@@ -308,7 +312,7 @@ Now that you've deployed the API backed by your custom AWS lambda, you should ha
 
 Test the login process with the lambda. You can use curl and an account whose username and password you know to do so.
 
-```shell title="Testing the API and AWS Lambda with Curl"
+```shell-session title="Testing the API and AWS Lambda with Curl"
 curl -XPOST -H 'Authorization: <the value of authorizationHeaderValue>' \
 https://j2xbdwi6hf.execute-api.us-east-2.amazonaws.com/prod/  -H 'Content-type: application/json' -d '{
   "loginId": "test@example.com",
@@ -387,7 +391,7 @@ Click the <Breadcrumb>Add policy</Breadcrumb> button to set up a new Connector p
   <Highlight selector="[data-hl='migration-add-policy']" />
 </Screenshot>
 
-Set the **Connector** field value to the name of the Connector created previously. Make sure that the **Migrate to FusionAuth** field is enabled. You can leave the **Domains** field with the value of `*`, which will apply this Connector to every user.
+Set the **Connector** field value to the name of the Connector created previously. Make sure that the **Migrate user** field is enabled. You can leave the **Domains** field with the value of `*`, which will apply this Connector to every user.
 
 After configuration, the Policy entry form should look similar to this:
 
@@ -422,7 +426,7 @@ After enabling enhanced debug messages, try to log in again with the test user. 
 <Aside type="note">
 After a successful test login, the user will be redirected to a URL like `https://example.com/?code=FlZF97WIYLNxt4SGD_22qvpRh4fZ6kg_N89ZbBAy1E4&locale=fr&userState=Authenticated`. This occurs because you haven't set up a web application to handle the authorization code redirect yet.
 
-That is an important next step but is beyond the scope of this document. For an example of how to do this, follow a [quickstart](/docs/quickstarts).
+That is an important next step but is beyond the scope of this document. For an example of how to do this, follow a [[QuickStart]].
 </Aside>
 
 Let's check that the import succeeded in another way: by viewing the user in the Admin UI.
@@ -463,7 +467,7 @@ When using a slow migration, you can estimate how many accounts will be migrated
 
 After this period of time, you may want to bulk migrate the rest of the users, or treat them as inactive and not migrate them. Plan to disable the Connector and remove the tenant's Connector Policy after the slow migration is complete.
 
-Learn more about [general slow migration considerations](/docs/migrate#slow-migration-implementation).
+Learn more about [general slow migration considerations](/docs/migrate/slow-migration).
 
 ### Additional Support
 
@@ -519,7 +523,7 @@ These instructions use the `aws` command line tool. If you don't have that insta
 
 Log in to the AWS console to find your User Pool Id. It will look something like `us-east-2_ud90QwSeF`. Then, get a list of all your users with the `list-users` command:
 
-```shell title="Listing users in a pool"
+```shell-session title="Listing users in a pool"
 aws cognito-idp list-users --user-pool-id us-east-2_ud90QwSeF
 ```
 
@@ -611,7 +615,7 @@ If you have more than a few users, you may need to paginate the results. If this
 
 Use that value in your next call `list-users` request:
 
-```shell title="Listing users in a pool using pagination"
+```shell-session title="Listing users in a pool using pagination"
 aws cognito-idp list-users --user-pool-id us-east-2_ud90QwSeF --starting-token eyJQYWdpbmF0aW9uVG9rZW4iOiBudWxsLCAiYm90b190cnVuY2F0ZV9hbW91bnQiOiAxfQ==
 ```
 
@@ -623,7 +627,7 @@ You are now ready to transform your data. Use a tool like `jq` or any other prog
 * Create any registrations for users for existing FusionAuth Applications.
 * Configure the users to be part of the test tenant by setting their `tenantId`.
 * Set a **user.data** field indicating these users are from a bulk import. That is, set `user.data.importSource` to `"cognito"`.
-* Set the password to a random string, such as a UUID. Set the encryption and salt methods to any valid value, because the password will be reset in the last stage of the bulk migration.
+* Set the password to a random string, such as a [[UUID]]. Set the encryption and salt methods to any valid value, because the password will be reset in the last stage of the bulk migration.
 * Optionally use the `sub` claim from Cognito as your user Id.
 * Ensure that the email address is unique across all users imported to the same tenant.
 
@@ -662,7 +666,7 @@ for file in $JSON_FILE_DIR/*.json; do
 done
 ```
 
-You can also review the [Import scripts repository](https://github.com/FusionAuth/fusionauth-import-scripts) for other example scripts which process export data in a more robust fashion; the Auth0 import script is a good example. Pull requests to add Cognito compatibility are welcome!
+You can also review the [Import scripts repository](https://github.com/FusionAuth/fusionauth-import-scripts) for other example scripts which process export data more thoroughly; the Auth0 import script is a good example. Pull requests to add Cognito compatibility are welcome!
 
 Now that you have all the users imported, you must reset their passwords. Ouch. Don't worry, you can script it.
 
@@ -674,7 +678,7 @@ Users may reset their password using the `Forgot Password` link on the login pag
 This script will send an email to every imported user. Ensure your SMTP server, configured in <Breadcrumb>Tenants -> Your Tenant -> Email</Breadcrumb>, is able to handle the volume.
 </Aside>
 
-Review the `Change Password` template to ensure the messaging is correct. Here is [more information on modifying the template](/docs/email/template-reference#forgot-password).
+Review the `Change Password` template to ensure the messaging is correct. Here is [more information on modifying the template](/docs/email/template-reference/account/forgot-password).
 
 Retrieve the `loginId` from the Cognito JSON export files and place it in a single file. The `loginId` will either be the username or the email address. Update the script below to use the API key created in [Set Up FusionAuth For a Bulk Migration](#set-up-fusionauth-for-a-bulk-migration) step.
 

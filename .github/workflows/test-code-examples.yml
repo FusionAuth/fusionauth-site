@@ -28,7 +28,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          # PRs check out GitHub's merge commit; depth 2 fetches its first parent (the base) for the diff
+          fetch-depth: 2
 
       - id: scan
         name: Scan for changed extractedcode test suites
@@ -60,15 +61,14 @@ jobs:
             done
           else
             # PR: only test suites whose files changed
-            git fetch origin "${{ github.base_ref }}" --depth=1
             dirs=()
             for dir in astro/extractedcode/*/; do
               name=$(basename "$dir")
               is_templates "$name" && continue
-              if ! git diff --quiet "origin/${{ github.base_ref }}...HEAD" -- "astro/extractedcode/$name/"; then
+              if ! git diff --quiet HEAD^1...HEAD -- "astro/extractedcode/$name/"; then
                 dirs+=("$name")
               elif [ "$name" = "configuration-snippets" ] &&
-                ! git diff --quiet "origin/${{ github.base_ref }}...HEAD" -- \
+                ! git diff --quiet HEAD^1...HEAD -- \
                   scripts/fetch_external_content.sh \
                   scripts/lib/ \
                   scripts/tests/test_fetch_external_content.py \
@@ -77,7 +77,7 @@ jobs:
                 # Refresh tooling lives outside its extractedcode suite.
                 dirs+=("$name")
               elif [ "$name" = "example-lambdas" ] &&
-                ! git diff --quiet "origin/${{ github.base_ref }}...HEAD" -- \
+                ! git diff --quiet HEAD^1...HEAD -- \
                   astro/src/content/json/lambdas.json \
                   astro/src/content/json/generated/lambda-types.json \
                   astro/src/content/docs/lambdas/; then

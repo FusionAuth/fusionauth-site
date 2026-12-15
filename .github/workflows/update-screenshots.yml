@@ -8,12 +8,7 @@ on:
       threshold:
         description: differing-pixel ratio that counts as a real change
         required: false
-        default: '0.002'
-        type: string
-      shards:
-        description: number of parallel capture shards, each with its own FusionAuth stack
-        required: false
-        default: '4'
+        default: '0.006'
         type: string
 
 permissions:
@@ -21,8 +16,14 @@ permissions:
   pull-requests: write
 
 jobs:
-  update:
+  # one runner per shard, each with its own FusionAuth stack; add a shard to the list to split further
+  capture:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
 
     steps:
       - uses: actions/checkout@v7
@@ -43,23 +44,74 @@ jobs:
         run: npm ci
         working-directory: ./astro/screenshots
 
-      # script exits 0 when unchanged, 2 when there's something to review, else failed
-      - name: Regenerate and compare
-        id: refresh
+      - name: Capture shard ${{ matrix.shard }}
         run: |
-          set +e
-          scripts/refresh-screenshots.sh --threshold "${{ inputs.threshold || '0.002' }}" --shards "${{ inputs.shards || '4' }}" 2>&1 | tee "$RUNNER_TEMP/refresh.log"
-          status=${PIPESTATUS[0]}
-          set -e
-          if [ "$status" -gt 2 ]; then exit "$status"; fi
-          if [ "$status" -eq 1 ]; then exit 1; fi
-          echo "changed=$([ "$status" -eq 2 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          set -o pipefail
+          rm -f public/img/docs/screenshots/*.png
+          npm run screenshots -- --strict --shard "${{ matrix.shard }}/${{ strategy.job-total }}" 2>&1 | tee capture.log
+        working-directory: ./astro
         env:
           FUSIONAUTH_LICENSE_KEY: ${{ secrets.FUSIONAUTH_LICENSE_KEY }}
 
+      # a failed or killed shard still uploads what it took, so the update job can report it
+      - name: Upload captures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: shard-${{ matrix.shard }}
+          path: |
+            astro/capture.log
+            astro/public/img/docs/screenshots/*.png
+          if-no-files-found: ignore
+
+  update:
+    needs: capture
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    outputs:
+      pr: ${{ steps.pr.outputs.url }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: astro/screenshots/package-lock.json
+
+      # the comparison loads its image libraries from the CLI
+      - name: Install screenshots CLI
+        run: npm ci
+        working-directory: ./astro/screenshots
+
+      - name: Download captures
+        uses: actions/download-artifact@v8
+        with:
+          pattern: shard-*
+          path: ${{ runner.temp }}/shards
+
+      # script exits 0 when unchanged, 2 when changed, 1 when failed (keeps the shots that changed)
+      - name: Compare
+        id: refresh
+        run: |
+          set +e
+          rm -f astro/public/img/docs/screenshots/*.png
+          cp "$RUNNER_TEMP"/shards/*/public/img/docs/screenshots/*.png astro/public/img/docs/screenshots/
+          cat "$RUNNER_TEMP"/shards/*/capture.log > "$RUNNER_TEMP/capture.log"
+          failed=$([ "$CAPTURE_RESULT" = success ] || echo --capture-failed)
+          scripts/refresh-screenshots.sh --threshold "${{ inputs.threshold || '0.006' }}" --capture-log "$RUNNER_TEMP/capture.log" $failed 2>&1 | tee "$RUNNER_TEMP/refresh.log"
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -gt 2 ]; then exit "$status"; fi
+          echo "failed=$([ "$status" -eq 1 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "changed=$([ -n "$(git status --porcelain -- astro/public/img/docs/screenshots)" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+        env:
+          CAPTURE_RESULT: ${{ needs.capture.result }}
+
       # a failed capture still compares the screenshots that worked, so upload its diffs too
       - name: Upload diff images
-        if: ${{ !cancelled() && (steps.refresh.outputs.changed == 'true' || steps.refresh.outcome == 'failure') }}
+        if: ${{ !cancelled() && (steps.refresh.outputs.changed == 'true' || steps.refresh.outputs.failed == 'true' || steps.refresh.outcome == 'failure') }}
         uses: actions/upload-artifact@v7
         with:
           name: screenshot-diffs
@@ -67,10 +119,12 @@ jobs:
           if-no-files-found: ignore
 
       - name: Open PR with updated screenshots
+        id: pr
         if: steps.refresh.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FAILED: ${{ steps.refresh.outputs.failed }}
         run: |
           BRANCH="screenshots/auto-update-$(date +%Y-%m-%d)"
           git config user.name  "github-actions[bot]"
@@ -83,6 +137,7 @@ jobs:
           existing="$(gh pr list --head "$BRANCH" --state open --json url --jq '.[0].url // empty')"
           if [ -n "$existing" ]; then
             git push --force origin "$BRANCH"
+            echo "url=$existing" >> "$GITHUB_OUTPUT"
             echo "Updated $existing."
             printf '### Pull request\n\nUpdated %s with the new screenshots.\n' "$existing" >> "$GITHUB_STEP_SUMMARY"
             exit 0
@@ -90,6 +145,9 @@ jobs:
           git push --force origin "$BRANCH"
 
           {
+            if [ "$FAILED" = true ]; then
+              printf 'Some screenshots failed to capture, so this PR only has the ones that worked and changed. See [this run](%s) for the failures.\n\n' "$RUN_URL"
+            fi
             printf 'Screenshot refresh. Only images whose pixel diff exceeded the tolerance are included; anything within tolerance was reverted to the committed version. Diff images are in the `screenshot-diffs` artifact of [this run](%s).\n\n' "$RUN_URL"
             printf '### Changed files\n\n'
             git diff --name-only HEAD~1 HEAD | sed 's/^/- /'
@@ -105,12 +163,20 @@ jobs:
             git push origin --delete "$BRANCH"
             exit 1
           fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "Opened $url."
           printf '### Pull request\n\nOpened %s with the new screenshots.\n' "$url" >> "$GITHUB_STEP_SUMMARY"
 
       - name: No changes
-        if: steps.refresh.outputs.changed == 'false'
+        if: steps.refresh.outputs.changed == 'false' && steps.refresh.outputs.failed == 'false'
         run: echo "All screenshots are within tolerance, so the run opened no PR." | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # after the PR step, so a failed run still pushes the screenshots that changed
+      - name: Fail on capture errors
+        if: steps.refresh.outputs.failed == 'true'
+        run: |
+          echo "Some screenshots failed to capture. See the Compare step." >&2
+          exit 1
 
   report:
     needs: update
@@ -118,6 +184,7 @@ jobs:
     uses: ./.github/workflows/report-scheduled-run.yml
     with:
       result: ${{ needs.update.result }}
+      details: ${{ needs.update.outputs.pr && format('The screenshots that changed are in {0}.', needs.update.outputs.pr) || '' }}
     permissions:
       contents: read
       issues: write

@@ -1,6 +1,6 @@
 ---
 title: Pros And Cons of JWTs
-datePublished: 2026-09-24
+datePublished: 2019-11-04
 description: The pros and cons of JWTs and why you should (or shouldn't) use them.
 tags: jwt, tokens, token security, authentication, sessions, refresh tokens, ciam, oauth
 author: Brian Pontarelli
@@ -10,10 +10,11 @@ section: Tokens
 # date: 2019-11-04
 # dateModified: 2019-11-04
 ---
+import JwtComponentsDiagram from 'src/content/docs/_shared/_jwt-components-diagram.mdx';
 
 This article provides an analysis of JWTs (JSON Web Tokens, pronounced "jot") from how they are used to pros and cons of using JWTs in your application. 
 
-JWTs are becoming more and more ubiquitous. Customer identity and access management (CIAM) providers everywhere are pushing JWTs as the silver bullet for everything. JWTs are pretty cool, but let's talk about some of the downsides of JWTs and other solutions you might consider.
+JWTs are becoming more and more ubiquitous. [[CIAM]] providers everywhere are pushing JWTs as the silver bullet for everything. JWTs are pretty cool, but let's talk about some of the downsides of JWTs and other solutions you might consider.
 
 One way to describe JWTs is that they are portable units of identity. That means they contain identity information as JSON and can be passed around to services and applications. Any service or application can verify a JWT itself. The service/application receiving a JWT doesn't need to ask the identity provider that generated the JWT if it is valid. Once a JWT is verified, the service or application can use the data inside it to take action on behalf of the user.
 
@@ -21,7 +22,7 @@ One way to describe JWTs is that they are portable units of identity. That means
 
 Here's a diagram that illustrates how the identity provider creates a JWT and how a service can use the JWT without calling back to the identity provider: (yes that is a Palm Pilot in the diagram)
 
-![](/img/articles/pros-and-cons-of-jwts/Lets-talk-about-JWTs-Diagram-1.png)
+![A phone holding a user's JWT sends requests to the identity provider, which has a users database, and to the backend API, which has its own database and also holds the JWT.](/img/articles/pros-and-cons-of-jwts/Lets-talk-about-JWTs-Diagram-1.png)
 
 When you contrast this with an opaque token, you'll see why so many developers are using JWTs. Opaque tokens are just a large string of characters that don't contain any data. A token must be verified by asking the identity provider if it is still valid and returning the user data the service needs.
 
@@ -45,7 +46,7 @@ Since JWTs are cryptographically signed, they require a cryptographic algorithm 
 
 Every signed JWT contains a header, a body or payload, and a signature:
 
-![The components of a JWT, visualized.](/img/shared/json-web-token.png)
+<JwtComponentsDiagram />
 
 On a quad-core MacBook Pro, about 200 JWTs can be created and signed per second using RSA public-private key signing. This number drops dramatically on virtualized hardware like Amazon EC2s. HMAC signing is much faster but lacks the same flexibility and security characteristics. Specifically, if the identity provider uses HMAC to sign a JWT, then all services that want to verify the JWT must have the HMAC secret. This means that all the services can now create and sign JWTs as well. This makes the JWTs less portable (specifically to public services) and less secure.
 
@@ -68,7 +69,7 @@ This means that a JWT could be valid even though the user's account has been sus
 
 This is more a matter of bad coding than flaws that are inherent to JWTs. The "none" algorithm and the "HMAC" hack are both well know exploits of JWTs. I won't go into details about these exploits here, but if you search around a bit you can find many discussions of them.
 
-Both of these exploits have simple fixes. Specifically, you should never allow JWTs that were created using the "none" algorithm. Also, you should not blindly load signing keys using the "kid" header in the JWT. Instead, you should validate that the key is indeed the correct key for the algorithm specified in the header.
+Both of these exploits have simple fixes. Never accept JWTs that use the "none" algorithm. Configure your JWT library with the algorithms you expect, instead of trusting the algorithm in the token's `alg` header, and use each key with one algorithm only. Don't blindly load signing keys using the "kid" header in the JWT. Check that the key is one you trust for the algorithm you expect. For more information, see [Building a Secure Signed JWT](/articles/tokens/building-a-secure-jwt#consuming-a-jwt).
 
 ## Sessions as an Alternative
 

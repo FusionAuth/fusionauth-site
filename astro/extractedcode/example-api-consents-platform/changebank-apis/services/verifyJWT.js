@@ -17,6 +17,7 @@ const verifyJWT = async (req, res, next) => {
       const result = await jose.jwtVerify(access_token, jwksClient, {
         issuer: process.env.BASE_URL,
         audience: process.env.CLIENT_ID,
+        algorithms: ['RS256'],
       });
       req.verifiedToken = access_token;
       next();

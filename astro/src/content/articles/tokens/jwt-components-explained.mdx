@@ -1,6 +1,6 @@
 ---
 title: Components of JWTs Explained
-datePublished: 2026-09-24
+datePublished: 2022-02-24
 description: Technical article explains JSON Web Tokens (JWT), their component parts, and how they are used for authentication. 
 tags: jwt, tokens, authentication, authorization, oauth, token security, api, identity
 author: Dan Moore
@@ -10,11 +10,12 @@ section: Tokens
 # date: 2022-02-24
 # dateModified: 2022-02-24
 ---
+import JwtComponentsDiagram from 'src/content/docs/_shared/_jwt-components-diagram.mdx';
 
 
 A JSON Web Token (commonly shortened to JWT), is a token typically used with standard protocols such as [OAuth2](/articles/oauth/modern-guide-to-oauth). This article explains the component parts of a JWT, and helps explain how the JWT works.
 
-Before we continue, it's important to note that JWTs are often mistakenly referred to as `JWT Tokens`. Adding the `Token` on the end would expand to `JSON Web Token Token`. Therefore, we leave off the trailing `Token` and simply use `JWT` in this article as it is the more correct name. Likewise, because JWTs are often used as part of an authentication and authorization process, some people refer to them as `Authentication Tokens` or `JWT Authentication Tokens`. Technically, a JWT is merely a token that contains [base64 encoded JSON](/dev-tools/base64-encoder-decoder). It can be used in many different use cases _including_ authentication and authorization. Therefore, we don't use this term in this article either, but we discuss how JWTs are used during the authentication process. 
+Before we continue, it's important to note that JWTs are often mistakenly referred to as `JWT Tokens`. Adding the `Token` on the end would expand to `JSON Web Token Token`. Therefore, we leave off the trailing `Token` and simply use `JWT` in this article as it is the more correct name. Likewise, because JWTs are often used as part of an authentication and authorization process, some people refer to them as `Authentication Tokens` or `JWT Authentication Tokens`. Technically, a JWT is merely a token that contains [base64 encoded JSON](/docs/dev-tools/base64-encoder-decoder). It can be used in many different use cases _including_ authentication and authorization. Therefore, we don't use this term in this article either, but we discuss how JWTs are used during the authentication process. 
 
 <details>
   <summary>Summary - Components of JWTs</summary>
@@ -79,24 +80,24 @@ There are a few types of JSON Web Tokens, but I'll focus on signed JWTs as they 
 
 There's a header, which in the case of the JWT above, starts with `eyJhbGc`. Then there is a body or payload, which above starts with `eyJhdWQ`. Finally, there is a signature, which starts with `dee-K` in the example JWT.
 
-![The components of a JWT, visualized.](/img/shared/json-web-token.png)
+<JwtComponentsDiagram />
 
 How does a JWT work? Let's break this example JWT apart and dig a bit deeper.
 
 ## The JWT Header Explained
 
-`eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImY1ODg5MGQxOSJ9` is the header of the JWT. The JWT header contains metadata about a JWT, including the key identifier, what algorithm was used to sign in and other information.
+`eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImY1ODg5MGQxOSJ9` is the header of the JWT. The JWT header contains metadata about a JWT, including the key identifier, what algorithm was used to sign it and other information.
 
-If you run the above header through a [base64 decoder](/dev-tools/base64-encoder-decoder):
+If you run the above header through a [base64 decoder](/docs/dev-tools/base64-encoder-decoder):
 
-```bash
+```shell-session
 echo 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImY1ODg5MGQxOSJ9'|base64 -d
 ```
 
 You will see this JSON:
 
 ```json
-{"alg":"HS256","typ":"JWT","kid":"f58890d19"}%   
+{"alg":"HS256","typ":"JWT","kid":"f58890d19"}
 ```
 
 `HS256` indicates that the JWT was signed with a symmetric algorithm, specifically HMAC using SHA-256. 
@@ -121,6 +122,8 @@ The list of algorithms and implementation support level is below.
 
 This table is drawn from RFC 7518. As only HS256 is required to be compliant with the spec, consult the software or library used to create JWTs for details on supported algorithms.
 
+The `alg` header says how the token was signed, but a consumer should never trust the header to decide how to verify the token. Configure your JWT library with the algorithms you expect, and reject any other value, including `none`. For why, see [Building a Secure Signed JWT](/articles/tokens/building-a-secure-jwt#consuming-a-jwt).
+
 Other metadata is also stored in this part of the JWT. The `typ` header indicates the type of the JWT. In this case, the value is `JWT`, but other values are valid. For instance, if the JWT conforms to RFC 9068, it may have the value `at+JWT` indicating it is an access token.
 
 [![A call to action image displaying a link to download an ebook on this topic.](/img/cta/jwt-guide-cta.png 'Download this article as an ebook')](/ebooks/breaking-down-json-web-tokens?utm_medium=cta&utm_source=articles&utm_campaign=jwt_ebook)
@@ -139,9 +142,9 @@ Here's the payload from the example JWT:
 eyJhdWQiOiI4NWEwMzg2Ny1kY2NmLTQ4ODItYWRkZS0xYTc5YWVlYzUwZGYiLCJleHAiOjE2NDQ4ODQxODUsImlhdCI6MTY0NDg4MDU4NSwiaXNzIjoiYWNtZS5jb20iLCJzdWIiOiIwMDAwMDAwMC0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJqdGkiOiIzZGQ2NDM0ZC03OWE5LTRkMTUtOThiNS03YjUxZGJiMmNkMzEiLCJhdXRoZW50aWNhdGlvblR5cGUiOiJQQVNTV09SRCIsImVtYWlsIjoiYWRtaW5AZnVzaW9uYXV0aC5pbyIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJhcHBsaWNhdGlvbklkIjoiODVhMDM4NjctZGNjZi00ODgyLWFkZGUtMWE3OWFlZWM1MGRmIiwicm9sZXMiOlsiY2VvIl19
 ```
 
-If you run the sample payload through a [base64 decoder](/dev-tools/base64-encoder-decoder):
+If you run the sample payload through a [base64 decoder](/docs/dev-tools/base64-encoder-decoder):
 
-```bash
+```shell-session
 echo 'eyJhdWQiOiI4NWEwMzg2Ny1kY2NmLTQ4ODItYWRkZS0xYTc5YWVlYzUwZGYiLCJleHAiOjE2NDQ4ODQxODUsImlhdCI6MTY0NDg4MDU4NSwiaXNzIjoiYWNtZS5jb20iLCJzdWIiOiIwMDAwMDAwMC0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJqdGkiOiIzZGQ2NDM0ZC03OWE5LTRkMTUtOThiNS03YjUxZGJiMmNkMzEiLCJhdXRoZW50aWNhdGlvblR5cGUiOiJQQVNTV09SRCIsImVtYWlsIjoiYWRtaW5AZnVzaW9uYXV0aC5pbyIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJhcHBsaWNhdGlvbklkIjoiODVhMDM4NjctZGNjZi00ODgyLWFkZGUtMWE3OWFlZWM1MGRmIiwicm9sZXMiOlsiY2VvIl19' |base64 -d
 ```
 
@@ -191,7 +194,7 @@ Avoid putting unused claims into a JWT. While there is no limit to the size of a
 
 The claims of a signed JWT are visible to anyone who possesses the token.
 
-As you saw above, all you need to view the claims in plaintext is a [base64 decoder](/dev-tools/base64-encoder-decoder), which is available at every command line and everywhere in the internet.
+As you saw above, all you need to view the claims in plaintext is a [base64 decoder](/docs/dev-tools/base64-encoder-decoder), which is available at every command line and everywhere in the internet.
 
 Therefore, you shouldn't put anything that should remain secret into a JWT. This includes:
 
@@ -285,4 +288,4 @@ Be mindful of additional time taken to transport longer JWT; this can be tested 
 
 ## Conclusion
 
-Signed JWTs have a header, body, and signature. Each plays a vital auth role in ensuring that JWTs can be used to safely store and transmit critical information, whether about identities or not. Understanding all three of these components are critical to the correct use of JWT as well.
+Signed JWTs have a header, body, and signature. Each plays a vital auth role in ensuring that JWTs can be used to safely store and transmit critical information, whether about identities or not. Understanding all three of these components is critical to the correct use of JWT as well.

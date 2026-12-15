@@ -1,7 +1,8 @@
 import ModerationStatusRequest from 'src/content/docs/apis/_shared/_moderation_status_request.mdx';
 import UserDataEmailFieldImportRequest from 'src/content/docs/apis/_shared/_user-data-email-field-import-request.mdx';
+import EventInfoRequestBody from 'src/content/docs/apis/_shared/_event-info-request-body.mdx';
 
-You must provide either the **email** or the **username** field for each User. This will be used to authenticate the User and is also the User's unique identifier. These fields are marked as optional below, but you must provide one of them. The **password** field (plaintext or hash) is also required.
+Each User needs at least one of **email**, **phoneNumber** (in FusionAuth `1.59.0` and later), or **username**. The User logs in with the value, and FusionAuth requires the value to be unique. The fields below are marked optional, because each one is optional on its own. In FusionAuth `1.59.0` and later, the **password** field is optional.
 
 <APIBlock>
   <APIField name="encryptionScheme" type="String" optional>
@@ -20,6 +21,7 @@ You must provide either the **email** or the **username** field for each User. T
     * **[phpass-sha512](/docs/migrate/password-hashes/algorithms#phpass-sha-512)**
   </APIField>
 
+  <EventInfoRequestBody />
   <APIField name="factor" type="Integer" optional>
     The factor used to encrypt plaintext passwords encountered in the request. If this value is omitted the system configured value will be used.
   </APIField>
@@ -76,7 +78,7 @@ You must provide either the **email** or the **username** field for each User. T
 </APIField>
 
 <APIField name="users[x].factor" type="String" optional>
-  The factor used by the password encryption scheme. If omitted the factor will determined either by the system configured factor or the default value defined by the `PasswordEncryptor`.
+  The factor used by the password encryption scheme. If omitted the factor will be determined either by the system configured factor or the default value defined by the `PasswordEncryptor`.
 
   The factor will generally be used as an iteration count to generate the hash. The actual use of this value is up to the `PasswordEncryptor` implementation.
 </APIField>
@@ -90,7 +92,7 @@ You must provide either the **email** or the **username** field for each User. T
 </APIField>
 
 <APIField name="users[x].id" type="UUID" optional defaults="secure random UUID">
-  The Id of the User. If not specified a secure random UUID will be generated.
+  The Id of the User. If not specified a secure random [[UUID]] will be generated.
 </APIField>
 
 <APIField name="users[x].imageUrl" type="String" optional>
@@ -118,7 +120,7 @@ You must provide either the **email** or the **username** field for each User. T
 </APIField>
 
 <APIField name="users[x].memberships[x].id" type="UUID" optional defaults="secure random UUID">
-  The unique Id of this membership. If not specified a secure random UUID will be generated.
+  The unique Id of this membership. If not specified a secure random [[UUID]] will be generated.
 </APIField>
 
 <APIField name="users[x].middleName" type="String" optional>
@@ -129,7 +131,7 @@ You must provide either the **email** or the **username** field for each User. T
   The User's mobile phone number. This is useful to send the User push notifications or SMS messages.
 
   <Aside>
-    The phone number in this field can't be used for login. Use **users\[x].phoneNumber** for a phone that can be used for login.
+    The phone number in this field can't be used for login. Use **`users[x].phoneNumber`** for a phone that can be used for login.
   </Aside>
 </APIField>
 
@@ -137,6 +139,8 @@ You must provide either the **email** or the **username** field for each User. T
   The User's password. If **encryptionScheme** is provided this value is the existing password hash, if **encryptionScheme** is not provided this value is assumed to be plain text and it will be hashed during import.
 
   The value of **password** should contain only the password hash, or, if the **encryptionScheme** is omitted, the plain text password.  Unless you are using a custom plugin that does not utilize base64, **password** should be base64 encoded.  It is recommended to use a base64 encoded string, but if you are importing hashes from a legacy system that uses base16, base32, or another encoding and are writing a custom plugin, import the hash in the same format the plugin produces.
+
+  When you omit **password**, the User can't log in with a password until the User sets one, such as through the forgot password flow.
 
   Please see the [Password Hashes](#password-hashes) section for more information about importing particular password hashes.
 
@@ -165,14 +169,14 @@ You must provide either the **email** or the **username** field for each User. T
 
   If `encryptionScheme` is omitted this value will be ignored and set to now.
 
-  Note that if you have enabled password expiration or plan to do so in the future and you set this value to `0` or some other arbitrary time in the past that is greater than the password expiration value in days, these users will be required to change their password. It is recommended that you omit this value and allow the default value to be set unless you know the last time the user changed their password.
+  If you have enabled password expiration or plan to do so in the future and you set this value to `0` or some other arbitrary time in the past that is greater than the password expiration value in days, these users will be required to change their password. It is recommended that you omit this value and allow the default value to be set unless you know the last time the user changed their password.
 </APIField>
 
 <APIField name="users[x].phoneNumber" type="String" optional since="1.59.0">
   The phone number of the User.
 
   <Aside>
-    Use this field instead of **users\[x].mobilePhone** for a phone number that is used to log in, just like an email address or a username.
+    Use this field instead of **`users[x].mobilePhone`** for a phone number that is used to log in, in the same way as an email address or a username.
   </Aside>
 </APIField>
 
@@ -199,7 +203,7 @@ You must provide either the **email** or the **username** field for each User. T
 </APIField>
 
 <APIField name="users[x].registrations[x].id" type="UUID" optional defaults="secure random UUID">
-  The Id of this registration. If not specified a secure random UUID will be generated.
+  The Id of this registration. If not specified a secure random [[UUID]] will be generated.
 </APIField>
 
 <APIField name="users[x].registrations[x].insertInstant" type="Long" optional defaults="now">
@@ -244,7 +248,7 @@ You must provide either the **email** or the **username** field for each User. T
 </APIField>
 
 <APIField name="users[x].tenantId" type="UUID" optional>
-  The User's tenant Id. If more than one tenant exists and you do not provide the `X-FusionAuth-TenantId` HTTP header or use API key to indicate
+  The User's tenant Id. If more than one tenant exists and you do not provide the `X-FusionAuth-TenantId` HTTP header or use an API key to indicate
   which Tenant this request is for then this field will be required to complete the request.
 
   When an API key is used that is locked to a Tenant or the tenant `X-FusionAuth-TenantId` HTTP header is provided this field is ignored.
@@ -255,11 +259,11 @@ You must provide either the **email** or the **username** field for each User. T
 </APIField>
 
 <APIField name="users[x].twoFactor.methods[x].authenticator.algorithm" type="String" optional>
-  The algorithm used by the TOTP authenticator. With the current implementation, this must be `HmacSHA1` if provided. Any other value will be ignored.
+  The algorithm used by the [[TOTP]] authenticator. With the current implementation, this must be `HmacSHA1` if provided. Any other value will be ignored.
 </APIField>
 
 <APIField name="users[x].twoFactor.methods[x].authenticator.codeLength" type="Integer" optional>
-  The length of code generated by the TOTP. With the current implementation, this must be `6` if provided. Any other value will be ignored.
+  The length of code generated by the [[TOTP]]. With the current implementation, this must be `6` if provided. Any other value will be ignored.
 </APIField>
 
 <APIField name="users[x].twoFactor.methods[x].authenticator.timeStep" type="Integer" optional>
@@ -267,7 +271,7 @@ You must provide either the **email** or the **username** field for each User. T
 </APIField>
 
 <APIField name="users[x].twoFactor.methods[x].email" type="String" optional>
-  The value of the email address for this method. Only present if **user.twoFactor.methods\[x].method** is `email`.
+  The value of the email address for this method. Only present if **`users[x].twoFactor.methods[x].method`** is `email`.
 </APIField>
 
 <APIField name="users[x].twoFactor.methods[x].method" type="String" optional>
@@ -279,7 +283,7 @@ You must provide either the **email** or the **username** field for each User. T
 </APIField>
 
 <APIField name="users[x].twoFactor.methods[x].mobilePhone" type="String" optional>
-  The value of the mobile phone for this method. Only present if **user.twoFactor.methods\[x].method** is `sms`.
+  The value of the mobile phone for this method. Only present if **`users[x].twoFactor.methods[x].method`** is `sms`.
 </APIField>
 
 <APIField name="users[x].twoFactor.methods[x].secret" type="String" optional>
@@ -289,9 +293,9 @@ You must provide either the **email** or the **username** field for each User. T
 </APIField>
 
 <APIField name="users[x].twoFactor.recoveryCodes" type="Array<String>" optional>
-  A list of recovery codes. These may be used in place of a code provided by an MFA factor. They are single use.
+  A list of recovery codes. These may be used in place of a code provided by an [[MFA]] factor. They are single use.
 
-  If a recovery code is used in a disable request, all MFA methods are removed. If, after that, a Multi-Factor method is added, a new set of recovery codes will be generated.
+  If a recovery code is used in a disable request, all [[MFA]] methods are removed. If, after that, a Multi-Factor method is added, a new set of recovery codes will be generated.
 
   Since `1.68.0`, plaintext recovery codes provided here will be hashed during import. For large imports with many users having recovery codes, this will increase import time. To avoid this, pre-hash recovery codes and provide `users[x].twoFactor.recoveryCodeEncryptionScheme` and `users[x].twoFactor.recoveryCodeWorkFactor`.
 </APIField>
@@ -330,7 +334,7 @@ You must provide either the **email** or the **username** field for each User. T
 </APIField>
 
 <APIField name="users[x].twoFactorSecret" type="String" optional deprecated>
-  The Base64 encode secret used to generate Two-Factor verification codes.
+  The Base64 encoded secret used to generate Two-Factor verification codes.
 
   You may optionally use value provided in the **secret** field returned by the [Two-Factor Secret](/docs/apis/two-factor/generate-a-secret) API instead of generating this value yourself.
 
@@ -358,12 +362,35 @@ You must provide either the **email** or the **username** field for each User. T
 </APIField>
 
 <APIField name="validateDbConstraints" type="Boolean" optional defaults="false">
-  Set this value to `true` in order to perform additional validation of the request.
+  Set this value to `true` to check the request against existing users before the import starts.
 
-  The import request is intended to be used to populate the initial set of users, this means FusionAuth does not expect to find duplicate users in the database. If a duplicate is encountered a `500` will be returned without this additional validation.
+  When this value is `false`, FusionAuth doesn't check the database first. The Import Users API is intended for loading the initial set of users, so FusionAuth expects no conflicts. When a user conflicts with existing data, the whole request fails with a `400` response and an `[ImportRequestFailed]` general error that doesn't name the conflict.
 
-  If you intend to use this API with existing users in FusionAuth set this value to `true` to request additional validation be performed on the input request and a `400` response will be returned with a JSON body indicating the duplicate values encountered.
+  When this value is `true`, FusionAuth returns a `400` response with a field error for each value that already exists:
 
-  Setting this value to `true` will dramatically decrease the performance of this request. If importing large numbers of users in a single request you may need to increase request timeouts to ensure this request does not timeout before it has completed.
+  * **`users[x].email`**, **`users[x].phoneNumber`**, **`users[x].username`**, or **`users[x].legacyIdentifier`** in the same Tenant.
+  * **`users[x].id`** in any Tenant.
+
+  For example, when a user with the email `richard@piedpiper.com` already exists, FusionAuth returns the following response:
+
+  ```json title="Example Response JSON When validateDbConstraints is true"
+  {
+    "fieldErrors": {
+      "user.email": [
+        {
+          "code": "[duplicate]user.email",
+          "message": "A user with email [richard@piedpiper.com] already exists."
+        }
+      ]
+    },
+    "generalErrors": []
+  }
+  ```
+
+  FusionAuth runs the database check only after the request passes the other validation. FusionAuth always checks for duplicates within the request, and for registrations with an unknown Application Id or role, whatever this value is.
+
+  The database check doesn't cover every constraint. For example, a **`users[x].memberships[x].groupId`** that doesn't match a Group, or a **`users[x].firstName`** longer than 255 characters, fails the request with the `[ImportRequestFailed]` general error even when this value is `true`. When you get that error with this value set to `true`, check the request for values like these.
+
+  Setting this value to `true` slows the import considerably. When you import many users in one request, increase your request timeout so the request can finish. To find duplicates first and then import at full speed, see [Handle Duplicate Email Addresses](/docs/migrate/bulk-migration#handle-duplicate-email-addresses).
 </APIField>
-<JSON title="Example Request JSON" src="users/import-request.json" />
+<JSON title="Example Request JSON" src="users/import-request.json" example="request" />

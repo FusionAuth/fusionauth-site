@@ -1,27 +1,23 @@
-import { useNavigate } from 'react-router-dom';
-import { useFusionAuth } from '@fusionauth/react-sdk';
-import { useEffect } from 'react';
+import { Navigate } from 'react-router-dom'
+import { useFusionAuth } from '@fusionauth/react-sdk'
 
 export default function Account() {
-  const navigate = useNavigate();
+  const { isLoggedIn, userInfo, startLogout } = useFusionAuth()
 
-  // use fusionauth SDK methods to handle authentication and logout
-  const { isLoggedIn, isFetchingUserInfo, startLogout, userInfo } = useFusionAuth();
-  
-  // if user is not authenticated, redirect them back to the login page
-  useEffect(() => { if (!isLoggedIn) navigate("/"); }, [isLoggedIn, navigate]);
+  // send users who aren't logged in back to the home page
+  if (!isLoggedIn) return <Navigate to="/" />
+  // show the page once the SDK has fetched the user's data
+  if (!userInfo) return null
 
-  if (!isLoggedIn || isFetchingUserInfo) return null;
-  
   return (
     <div>
       <div className="titlebar">
-        <span className='white'>{userInfo?.email}</span>
-        <button className='button' onClick={() => startLogout()}>Logout</button>
+        <span className="white">{userInfo.email}</span>
+        <button className="button" onClick={() => startLogout()}>Logout</button>
       </div>
-      <div className='centerContainer'>
-        <p>User info will display here</p>
+      <div className="centerContainer">
+        <p>Your note will display here</p>
       </div>
     </div>
-  );
+  )
 }

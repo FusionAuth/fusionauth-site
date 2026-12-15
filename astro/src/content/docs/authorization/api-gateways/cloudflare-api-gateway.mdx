@@ -7,11 +7,11 @@ import FrameworkIntegrationTutorialList from 'src/content/docs/_shared/_framewor
 
 Cloudflare is a global cloud platform designed to make everything you connect to the internet secure, private, fast, and reliable. Creating an API Gateway app on Cloudflare is a great way to manage, secure, and optimize your APIs. Cloudflare offers several services that can help you achieve this, such as Cloudflare Workers, Cloudflare Gateway, and Cloudflare Load Balancing.
 
-You can set up Cloudflare Workers to handle authentication and authorization to a resource through JSON Web Tokens (JWTs) issued to a user by an identity provider. 
+You can set up Cloudflare Workers to handle authentication and authorization to a resource through JSON Web Tokens ([[JWT::JWTs]]) issued to a user by an identity provider. 
 
 This guide will show you how to set up Cloudflare Workers and use FusionAuth as the identity provider to protect a Worker function running on your Cloudflare.
 
-Please note that there are many ways to integrate FusionAuth with Cloudflare. For this guide, we chose to use a Worker function created on the Cloudflare portal, but you can also use Wrangler, the Cloudflare Workers command-line interface (CLI). Find more info on Wrangler in the [Cloudflare documentation](https://developers.cloudflare.com/workers/wrangler/).
+There are many ways to integrate FusionAuth with Cloudflare. For this guide, we chose to use a Worker function created on the Cloudflare portal, but you can also use Wrangler, the Cloudflare Workers command-line interface (CLI). Find more info on Wrangler in the [Cloudflare documentation](https://developers.cloudflare.com/workers/wrangler/).
 
 ## Prerequisites
 
@@ -21,7 +21,7 @@ Please note that there are many ways to integrate FusionAuth with Cloudflare. Fo
 
 ## Set Up FusionAuth
 
-First, you need to make sure the JWT issuer setting is correct for your FusionAuth instance. Navigate to <Breadcrumb>Tenants -> Your Tenant</Breadcrumb> and change the issuer to the URL of your FusionAuth instance. For example, you can set a value like `https://local.fusionauth.io` if your FusionAuth instance is accessible at `https://local.fusionauth.io`. Note down this value, as you'll set it in the Cloudflare Worker function later.
+First, you need to make sure the [[JWT]] issuer setting is correct for your FusionAuth instance. Navigate to <Breadcrumb>Tenants -> Your Tenant</Breadcrumb> and change the issuer to the URL of your FusionAuth instance. For example, you can set a value like `https://local.fusionauth.io` if your FusionAuth instance is accessible at `https://local.fusionauth.io`. Note down this value, as you'll set it in the Cloudflare Worker function later.
 
 If you are running FusionAuth locally and want to expose it publicly using ngrok, you can run the following command.
 
@@ -56,7 +56,7 @@ On the <Breadcrumb>JWT</Breadcrumb> tab, toggle the <Breadcrumb>Enable applicati
 
 Click the <Breadcrumb>Save</Breadcrumb> button to save the application.
 
-You will be redirected to the page that lists all your applications. Click the <Breadcrumb>Edit</Breadcrumb> button next to the application you just created. Note down the **Client Id** value to use in the [Set Up Cloudflare](#set-up-cloudflare) step.
+You will be redirected to the page that lists all your applications. Click the <Breadcrumb>Edit</Breadcrumb> button next to the new application. Note down the **Client Id** value to use in the [Set Up Cloudflare](#set-up-cloudflare) step.
 
 <Screenshot id="leftovers-gateway-application-oauth" url="/admin/application/edit?applicationId=00000000-0000-0000-0000-f70000000001&tenantId=30663132-6464-6665-3032-326466613934#oauth" showHash height={1300} alt="Extracting the Client Id and secret">
   <Highlight selector="#application_oauthConfiguration_clientId-form-row" />
@@ -88,7 +88,7 @@ Then, on <Breadcrumb>Endpoints</Breadcrumb>, allow `POST` on the `/api/login` ro
   <Highlight selector="[data-hl='leftovers-login-permission']" />
 </Screenshot>
 
-Save the API key. You should now see a list of all API keys. Click on the lock icon next to the **key** field for the key you just created and copy the API key for later use. Make sure you get the API key value and not the API key Id.
+Save the API key. You should now see a list of all API keys. Click on the lock icon next to the **key** field for the new key and copy the API key for later use. Make sure you get the API key value and not the API key Id.
 
 <Screenshot id="leftovers-gateway-api-key" width={1600} url="/admin/api-key/" alt="Enabling the login API">
   <Highlight selector="[data-hl='leftovers-key']" />
@@ -213,7 +213,7 @@ If you make a request to this route through a browser, Postman, or curl, you wil
 
 Call the API gateway with the following curl command to test, replacing `<PUBLIC_WORKER_URL>` with your Worker URL, which should look like `https://privatefunction.<username>.workers.dev/api/claims`.
 
-```shell title="Calling the API Gateway endpoint "
+```shell-session title="Calling the API Gateway endpoint "
 curl --location --request GET '<PUBLIC_WORKER_URL>'
 ```
 
@@ -224,11 +224,11 @@ You should get an `Unauthorized` response.
 
 To access the secured Worker function, you'll need to get a valid token. Normally, your frontend app would use the [[Authorization Code Grant]] flow, which redirects a user to FusionAuth to log in, obtains a code, and then exchanges that code for a token, using a framework of your choice. [More on the Authorization Code grant](/docs/authentication/oauth/).
 
-For this guide, we'll call the [FusionAuth Login API](/docs/apis/login) on behalf of a user to create a token directly. This is a more straightforward means of getting a token, but the generated token will be similar with either process.
+For this guide, we'll call the [FusionAuth Login API](/docs/apis/login/) on behalf of a user to create a token directly. This is a more straightforward means of getting a token, but the generated token will be similar with either process.
 
-Using curl or Postman, make a POST request to your FusionAuth instance's `/api/login` endpoint. This will return a JWT in the response.
+Using curl or Postman, make a POST request to your FusionAuth instance's `/api/login` endpoint. This will return a [[JWT]] in the response.
 
-```shell title="curl command to obtain a JWT token"
+```shell-session title="curl command to obtain a JWT token"
 curl --location --request POST '<YOUR_FUSIONAUTH_URL>/api/login' \
 --header 'Authorization: <API_KEY>' \
 --header 'Content-Type: application/json' \
@@ -260,7 +260,7 @@ The response from FusionAuth should look similar to the following.
 }
 ```
 
-Copy the `token` value. This is a JWT, which we can use to access the API gateway function.
+Copy the `token` value. This is a [[JWT]], which we can use to access the API gateway function.
 
 Now call the API gateway with the following curl command:
 
@@ -270,7 +270,7 @@ curl --location --request GET '<PUBLIC_WORKER_URL>' \
 ```
 
 * `<PUBLIC_WORKER_URL>` is the invoke URL for the claims endpoint saved earlier, for example, `https://privatefunction.<username>.workers.dev/api/claims`.
-* `<JWT_TOKEN>` is the JWT from the `/api/login` call.
+* `<JWT_TOKEN>` is the [[JWT]] from the `/api/login` call.
 
 You should see the function return with a reflection of the claims it received.
 
@@ -296,9 +296,9 @@ You should see the function return with a reflection of the claims it received.
 
 ## Troubleshooting
 
-* If you are running a local instance of FusionAuth, the Cloudflare Worker will not be able to reach the key sets needed to validate the JWT. You will either need to host FusionAuth on a publicly accessible URL or proxy your local instance through a tool like [ngrok](https://ngrok.com).
+* If you are running a local instance of FusionAuth, the Cloudflare Worker will not be able to reach the key sets needed to validate the [[JWT]]. You will either need to host FusionAuth on a publicly accessible URL or proxy your local instance through a tool like [ngrok](https://ngrok.com).
 * Ensure that the generated FusionAuth application's **Access Token signing key** and **Id Token signing key** on the application's <Breadcrumb>JWT</Breadcrumb> tab are asymmetric ([[RS256]]).
-* The JWT issued by the [FusionAuth Login API](/docs/apis/login) has an expiry. If you wait too long before using it to call the Cloudflare Worker, the token will expire and the call will fail. You can resolve this by rerunning the curl command to obtain a new JWT token and then use the new token.
+* The [[JWT]] issued by the [FusionAuth Login API](/docs/apis/login/) has an expiry. If you wait too long before using it to call the Cloudflare Worker, the token will expire and the call will fail. You can resolve this by rerunning the curl command to obtain a new JWT token and then use the new token.
 
 ## Next Steps
 
@@ -312,7 +312,7 @@ To use a custom domain for your API (for example, `api.yourdomain.com`), set up 
 
 Set up routes to associate your Worker with your domain or subdomains. For example, you can route `https://api.yourdomain.com/*` to your Worker.
 
-Configure custom domains and routes in the <Breadcrumb>Trigger</Breadcrumb> section of the <Breadcrumb>Settings</Breadcrumb> tab for your Worker. Note that these options are only available if you have a domain set up in the Cloudflare environment. New domains may take some time to propagate. 
+Configure custom domains and routes in the <Breadcrumb>Trigger</Breadcrumb> section of the <Breadcrumb>Settings</Breadcrumb> tab for your Worker. These options are only available if you have a domain set up in the Cloudflare environment. New domains may take some time to propagate. 
 
 ![Cloudflare Workers - Add route](/img/docs/extend/examples/api-gateways/cloudflare-workers-add-route.png)
 

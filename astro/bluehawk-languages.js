@@ -60,6 +60,6 @@ export function register({ bluehawk }) {
   // needs a language for the extension or `check` fails on them.
   bluehawk.addLanguage("ftl", {
     languageId: "ftl",
-    blockComments: [[/<#--/, /-->/]],
+    blockComments: [[/<[#!]--/, /-->/]], // html comments share the -->
   });
 }

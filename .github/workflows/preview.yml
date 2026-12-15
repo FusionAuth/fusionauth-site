@@ -30,12 +30,21 @@ jobs:
             _preview-server/scripts
 
       - name: Download PR Metadata
+        id: download
+        continue-on-error: true
         uses: actions/download-artifact@v8
         with:
           name: pr-metadata
           path: pr-metadata
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ github.event.workflow_run.id }}
+
+      # a re-run replays the original Request preview build event, whose artifact expires after retention-days
+      - name: Explain missing PR metadata
+        if: steps.download.outcome == 'failure'
+        run: |
+          printf '::error::The pr-metadata artifact from Request preview build run %s is missing or expired. Re-running this Preview build run replays that old run. Instead, re-run the latest Request preview build run for the PR, or push a commit to the PR.\n' "${{ github.event.workflow_run.id }}"
+          exit 1
 
       - name: Load Metadata
         id: meta

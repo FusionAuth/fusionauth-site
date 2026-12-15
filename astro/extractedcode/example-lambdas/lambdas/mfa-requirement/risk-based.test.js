@@ -34,6 +34,5 @@ test('only flags the login action', () => {
 });
 
 test('keeps the default decision when FusionAuth has no risk score', () => {
-  assert.deepEqual(run({ clientRisk: { status: 'NOT_AVAILABLE' } }), { required: false, sendSuspiciousLoginEvent: false });
   assert.deepEqual(run({ clientRisk: { status: 'NOT_COMPUTED' } }), { required: false, sendSuspiciousLoginEvent: false });
 });

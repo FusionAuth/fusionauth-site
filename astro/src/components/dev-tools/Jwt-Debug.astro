@@ -15,7 +15,12 @@ import { Icon } from "astro-iconset/components";
     id="encoded-textarea"
     class="row-span-3 flex-1 border-0 rounded text-sm w-full focus:outline-none focus:ring-0"
   >
-    <span class="label block font-medium mb-1">JSON Web Token (JWT) <span class="fieldHelp">Paste your JWT or examine the default</span></span>
+    <span class="label block font-medium mb-1">JSON Web Token (JWT)
+      <span class="fieldHelp">Paste your JWT or load an example:
+        <button type="button" class="example-button" data-example="hs256">HS256</button>
+        <button type="button" class="example-button" data-example="ml-dsa-65">ML-DSA-65 (post-quantum)</button>
+      </span>
+    </span>
   </div>
   <div
     id="header-textarea"
@@ -38,7 +43,7 @@ import { Icon } from "astro-iconset/components";
     id="secret-text"
     class="flex-1 border-0 rounded text-sm focus:outline-none focus:ring-0"
   >
-    <span class="label block font-medium mb-1">Signature validation <span id="signatureHelp" class="fieldHelp">Enter your Secret, PEM, or JWK depending on the signing algorithm.</span></span>
+    <span class="label block font-medium mb-1">Signature validation <span id="signatureHelp" class="fieldHelp">Enter your Secret, PEM, or JWK depending on the signing algorithm. ML-DSA tokens need a JWK.</span></span>
   </div>
 </div>
 
@@ -98,19 +103,61 @@ import { Icon } from "astro-iconset/components";
       }
     }
 
-    async function verifyJwt(jwt: string, secret: string = defaultSecret, alg: string = "RSA256") {
+    const mlDsaAlgs = ["ML-DSA-44", "ML-DSA-65", "ML-DSA-87"];
+
+    function base64UrlToBytes(segment: string) {
+      return Uint8Array.from(window.atob(segment.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+    }
+
+    function decodeSegment(segment: string) {
+      return new TextDecoder().decode(base64UrlToBytes(segment));
+    }
+
+    function encodeSegment(text: string) {
+      const binary = String.fromCharCode(...new TextEncoder().encode(text));
+      return window.btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+
+    async function verifyMlDsa(jwt: string, keys: any[]) {
+      const [header, payload, signature] = jwt.split(".");
+      const { alg, kid } = window.JSON.parse(decodeSegment(header));
+      const jwk = keys.find((k) => k.kty === "AKP" && k.alg === alg && (!kid || !k.kid || k.kid === kid));
+      if (!jwk) {
+        throw new Error(`No AKP key with an alg of ${alg} matches the token.`);
+      }
+      try {
+        return (await jose.jwtVerify(jwt, jose.createLocalJWKSet({ keys: [jwk] }))).payload;
+      } catch (e: any) {
+        // browsers without WebCrypto ML-DSA fall back to a JS implementation
+        if (e.code !== "ERR_JOSE_NOT_SUPPORTED" && e.name !== "NotSupportedError") throw e;
+      }
+      const { ml_dsa44, ml_dsa65, ml_dsa87 } = await import("@noble/post-quantum/ml-dsa.js");
+      const dsa = { "ML-DSA-44": ml_dsa44, "ML-DSA-65": ml_dsa65, "ML-DSA-87": ml_dsa87 }[alg];
+      const signingInput = new TextEncoder().encode(`${header}.${payload}`);
+      if (!dsa.verify(base64UrlToBytes(signature), signingInput, base64UrlToBytes(jwk.pub))) {
+        throw new Error("signature verification failed");
+      }
+      const claims = window.JSON.parse(decodeSegment(payload));
+      const now = Date.now() / 1000;
+      if (typeof claims.exp === "number" && claims.exp <= now) throw new Error('"exp" claim timestamp check failed');
+      if (typeof claims.nbf === "number" && claims.nbf > now) throw new Error('"nbf" claim timestamp check failed');
+      return claims;
+    }
+
+    async function verifyJwt(jwt: string, secret: string = defaultSecret) {
       try {
         clearError();
+        const { alg } = window.JSON.parse(decodeSegment(jwt.split(".")[0]));
         if (stringIsJSON(secret)) {
-          let JWKS;
           const jsonSecret = window.JSON.parse(secret);
-          if (jsonSecret.keys) {
-            JWKS = jose.createLocalJWKSet(jsonSecret);
-          } else {
-            JWKS = jose.createLocalJWKSet({ keys: [jsonSecret] });
+          const keys = jsonSecret.keys ?? [jsonSecret];
+          if (mlDsaAlgs.includes(alg)) {
+            return await verifyMlDsa(jwt, keys);
           }
-          const { payload } = await jose.jwtVerify(jwt, JWKS);
+          const { payload } = await jose.jwtVerify(jwt, jose.createLocalJWKSet({ keys }));
           return payload;
+        } else if (mlDsaAlgs.includes(alg)) {
+          throw new Error(`${alg} tokens need a public key in JWK format.`);
         } else {
           // regular string: PEM or HMAC
           const decoded = verify(jwt, secret, {
@@ -133,14 +180,14 @@ import { Icon } from "astro-iconset/components";
       let headers, payload;
       try {
         clearError();
-        headers = window.JSON.stringify(window.JSON.parse(window.atob(s[0])), null, 2);
+        headers = window.JSON.stringify(window.JSON.parse(decodeSegment(s[0])), null, 2);
       } catch (e) {
         headers = window.JSON.stringify({ error: "Token header is invalid" }, null, 2);
         displayError("Token header is invalid");
       }
       try {
         clearError();
-        payload = window.JSON.stringify(window.JSON.parse(window.atob(s[1])), null, 2);
+        payload = window.JSON.stringify(window.JSON.parse(decodeSegment(s[1])), null, 2);
       } catch (e) {
         displayError("Token payload is invalid");
         payload = window.JSON.stringify({ error: "Token payload is invalid" }, null, 2);
@@ -192,6 +239,8 @@ import { Icon } from "astro-iconset/components";
       parent: document.getElementById("secret-text"),
       doc: defaultSecret,
       extensions: [
+        // name the editor like its visible label
+        EditorView.contentAttributes.of({ "aria-label": "Signature validation" }),
         basicSetup,
         tokenColors,
         EditorView.lineWrapping,
@@ -201,8 +250,8 @@ import { Icon } from "astro-iconset/components";
             if (!programUpdated) {
               try {
                 clearError();
-                const currentToken = tokenEditor.state.doc.text[0];
-                const docText = update.state.doc.text.join("");
+                const currentToken = tokenEditor.state.doc.toString().trim();
+                const docText = update.state.doc.toString();
                 verifyJwt(currentToken, docText);
               } catch (e) {
                 console.log(e);
@@ -218,6 +267,7 @@ import { Icon } from "astro-iconset/components";
       parent: document.getElementById("encoded-textarea"),
       doc: defaultToken,
       extensions: [
+        EditorView.contentAttributes.of({ "aria-label": "JSON Web Token (JWT)" }),
         basicSetup,
         tokenColors,
         EditorView.lineWrapping,
@@ -225,12 +275,11 @@ import { Icon } from "astro-iconset/components";
           if (update.docChanged) {
             const programUpdated = isProgrammatic(update.transactions);
             if (!programUpdated) {
-              const currentToken = update.state.doc.text[0];
-              const currentSecret = secretEditor.state.doc.text.join("");
-              const { headers, payload } = decodeJwt(currentToken);
+              const currentToken = update.state.doc.toString().trim();
+              const currentSecret = secretEditor.state.doc.toString();
+              const { headers, payload } = decodeJwt(currentToken, currentSecret);
               dispatchChange(headersEditor, headers);
               dispatchChange(payloadEditor, payload);
-              verifyJwt(currentToken, currentSecret);
             }
           }
         }),
@@ -241,6 +290,7 @@ import { Icon } from "astro-iconset/components";
       parent: document.getElementById("header-textarea"),
       doc: headers,
       extensions: [
+        EditorView.contentAttributes.of({ "aria-label": "Header" }),
         basicSetup,
         EditorView.lineWrapping,
         json(),
@@ -248,9 +298,9 @@ import { Icon } from "astro-iconset/components";
           if (update.docChanged) {
             const programUpdated = isProgrammatic(update.transactions);
             if (!programUpdated) {
-              const currentToken = tokenEditor.state.doc.text[0].split(".");
-              const docText = update.state.doc.text.join("");
-              const updatedHeader = window.btoa(docText);
+              const currentToken = tokenEditor.state.doc.toString().trim().split(".");
+              const docText = update.state.doc.toString();
+              const updatedHeader = encodeSegment(docText);
               tokenEditor.dispatch({
                 changes: {
                   from: 0,
@@ -268,6 +318,7 @@ import { Icon } from "astro-iconset/components";
       parent: document.getElementById("payload-textarea"),
       doc: payload,
       extensions: [
+        EditorView.contentAttributes.of({ "aria-label": "Payload" }),
         basicSetup,
         EditorView.lineWrapping,
         json(),
@@ -275,10 +326,10 @@ import { Icon } from "astro-iconset/components";
           if (update.docChanged) {
             const programUpdated = isProgrammatic(update.transactions);
             if (!programUpdated) {
-              const docText = update.state.doc.text.join("");
-              const currentToken = tokenEditor.state.doc.text[0];
+              const docText = update.state.doc.toString();
+              const currentToken = tokenEditor.state.doc.toString().trim();
               const currentTokenArray = currentToken.split(".");
-              const updatedPayload = window.btoa(docText);
+              const updatedPayload = encodeSegment(docText);
               tokenEditor.dispatch({
                 changes: {
                   from: 0,
@@ -291,24 +342,47 @@ import { Icon } from "astro-iconset/components";
         }),
       ],
     });
+
+    async function loadExample(name: string) {
+      let jwt = defaultToken;
+      let key = defaultSecret;
+      if (name === "ml-dsa-65") {
+        // made w/ noble: ml_dsa65.keygen(new Uint8Array(32).fill(7)), signed w/ { extraEntropy: false }
+        const example = (await import("./jwt-ml-dsa-65-example.json")).default;
+        jwt = example.jwt;
+        key = window.JSON.stringify(example.jwk, null, 2);
+      }
+      const { headers, payload } = decodeJwt(jwt, key);
+      dispatchChange(tokenEditor, jwt);
+      dispatchChange(secretEditor, key);
+      dispatchChange(headersEditor, headers);
+      dispatchChange(payloadEditor, payload);
+    }
+
+    document.querySelectorAll<HTMLButtonElement>(".example-button").forEach((button) => {
+      button.addEventListener("click", () => loadExample(button.dataset.example));
+    });
   })();
 </script>
 
 <style is:global>
-  @reference "tailwindcss";
+  @reference "../../css/style.css";
 
   .fieldHelp {
     @apply  block mt-1 font-light text-xs italic;
   }
+  .example-button {
+    @apply ml-1 font-medium not-italic underline hover:no-underline;
+  }
 
   #encoded-textarea {
-    @apply grid grid-rows-[min-content_minmax(0,1fr)];
+    @apply grid grid-rows-[min-content_minmax(0,1fr)] max-h-[800px];
   }
   #header-textarea .cm-editor {
     @apply md:max-h-[max-content];
   }
   #secret-text .cm-editor {
-    max-height: 400px;
+    @apply max-h-[250px];
   }
   #payload-textarea .cm-editor {
     @apply md:max-h-[max-content];
@@ -338,8 +412,11 @@ import { Icon } from "astro-iconset/components";
   .cm-gutters {
     min-height: initial !important;
   }
+  .cm-editor.cm-focused {
+    outline: 2px solid var(--color-interactive-border) !important;
+  }
   .headerDec:first-of-type {
-    @apply text-green-600;
+    @apply text-green-700;
   }
   .headerDec:first-of-type:hover {
     @apply bg-green-100;
@@ -348,19 +425,19 @@ import { Icon } from "astro-iconset/components";
     @apply bg-green-900;
   }
   .headerDec:nth-of-type(2) {
-    @apply text-indigo-600;
+    @apply text-brand-blue-700;
   }
   .headerDec:nth-of-type(2):hover {
-    @apply bg-indigo-100;
+    @apply bg-brand-blue-100;
   }
   .dark .headerDec:nth-of-type(2):hover {
-    @apply bg-indigo-700;
+    @apply bg-brand-blue-800;
   }
   .dark .headerDec:first-of-type {
     @apply text-green-300;
   }
   .dark .headerDec:nth-of-type(2) {
-    @apply text-indigo-300;
+    @apply text-brand-blue-300;
   }
   .headerDec:nth-of-type(3) {
     @apply text-red-600;
@@ -375,13 +452,13 @@ import { Icon } from "astro-iconset/components";
     @apply bg-red-900;
   }
   .dark .ͼc {
-    @apply text-blue-400;
+    @apply text-brand-blue-400;
   }
   .cm-line {
-    @apply text-indigo-800;
+    @apply text-brand-blue-900;
   }
   .dark .cm-line {
-    @apply text-indigo-100;
+    @apply text-brand-blue-100;
   }
   .ͼe {
     @apply text-red-700;

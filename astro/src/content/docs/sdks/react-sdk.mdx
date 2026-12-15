@@ -1,264 +1,228 @@
 ---
 title: React SDK
-description: The FusionAuth React SDK allows you to add login, logout and registration functionality to your React application.
-tags: react sdk, fusionauth react, react authentication, react hooks, spa authentication, react client library
+htmlTitle: Add Login to a React App with the FusionAuth React SDK
+description: Learn how to add login, logout, and registration to your React application with the FusionAuth React SDK.
+tags: react sdk, fusionauth react, react authentication, react hooks, spa authentication, react client library, next.js
 order: 10
 ---
-import HostedBackendWarning from 'src/content/docs/_shared/_hosted-backend-warning.md';
-import SdkUpdatePolicy from 'src/content/docs/sdks/_update-policy.mdx';
+import WebSdkOverview from 'src/content/docs/sdks/_web-sdk-overview.mdx';
+import WebSdkPrerequisites from 'src/content/docs/sdks/_web-sdk-prerequisites.mdx';
 
-{/* Source: https://github.com/FusionAuth/fusionauth-javascript-sdk/blob/db7d152eb45837bb9a6a4a0b1d1cd41874539e7d/packages/sdk-react/README.md — forDocSite; internal documentation links use current site paths. */}
+The React SDK adds login, registration, and logout to a React application, and tracks whether the user is logged in. To build a complete application step by step, see the [React QuickStart](/docs/quickstarts/spa/react).
 
-This SDK manages authentication state for your React app and provides functionality to login, register, and logout users. It can be easily configured to automatically manage your refresh token and fetch user info.
+<WebSdkOverview framework="React" />
 
-Your users will be sent to FusionAuth’s themeable hosted login pages and
-then log in. After that, they are sent back to your React application.
+## Prerequisites
 
-Once authentication succeeds, the following secure, HTTP-only cookies
-will be set:
+<WebSdkPrerequisites framework="React" version="18.2.0" />
 
--   `app.at` - an OAuth [Access
-    Token](/docs/authentication/oauth/tokens#access-token)
+## Add Login to Your Application
 
--   `app.rt` - a [Refresh
-    Token](/docs/authentication/oauth/tokens#refresh-token)
-    used to obtain a new `app.at`. This cookie will only be set if
-    refresh tokens are enabled on your FusionAuth instance.
+<Steps>
 
-The access token can be presented to APIs to authorize the request and
-the refresh token can be used to get a new access token.
+1. Install the SDK:
 
-There are 2 ways to interact with this SDK:
-1. By hosting your own server that performs the OAuth token exchange and meets the [server code requirements for FusionAuth Web SDKs](https://github.com/FusionAuth/fusionauth-javascript-sdk-express#server-code-requirements).
-2. By using the server hosted on your FusionAuth instance, i.e., not writing your own server code.
+   ```shell-session
+   npm install @fusionauth/react-sdk
+   ```
 
-If you are hosting your own server, see [server code requirements](https://github.com/FusionAuth/fusionauth-javascript-sdk-express#server-code-requirements).
+1. Wrap your application in `FusionAuthProvider`. Set **`clientId`** to the client Id of your FusionAuth Application, **`serverUrl`** to the URL of your FusionAuth instance, and **`redirectUri`** to the URL you added to **Authorized redirect URLs**:
 
-You can use this library against any version of FusionAuth or any OIDC
-compliant identity server.
+   ```tsx
+   import ReactDOM from 'react-dom/client';
+   import { FusionAuthProvider, FusionAuthProviderConfig } from '@fusionauth/react-sdk';
 
-## Getting Started
+   const config: FusionAuthProviderConfig = {
+     clientId: 'e9fdb985-9173-4e01-9d73-ac2d60d1dc8e',
+     serverUrl: 'http://localhost:9011',
+     redirectUri: 'http://localhost:3000',
+     shouldAutoFetchUserInfo: true,
+     shouldAutoRefresh: true,
+   };
 
-If you are new to React development, you may want to start with the Quickstart guide. If you are already familiar with React development, skip to the Installation section.
+   ReactDOM.createRoot(document.getElementById('root')!).render(
+     <FusionAuthProvider {...config}>
+       <App />
+     </FusionAuthProvider>
+   );
+   ```
 
-### Quickstart
+   **`shouldAutoFetchUserInfo`** loads the user's profile after login, and **`shouldAutoRefresh`** refreshes the access token before the token expires. For every option, see [Web SDK Configuration](/docs/sdks/web-sdk-configuration).
 
-See the [FusionAuth React Quickstart](/docs/quickstarts/spa/react) for a full tutorial on using FusionAuth and React.
+1. Call the `useFusionAuth` hook in a component to add login, registration, and logout buttons:
 
-### Installation
+   ```tsx
+   import { useFusionAuth } from '@fusionauth/react-sdk';
 
-NPM:
+   export function AuthButtons() {
+     const {
+       isLoggedIn,
+       isFetchingUserInfo,
+       startLogin,
+       startLogout,
+       startRegister,
+       userInfo,
+     } = useFusionAuth();
 
-```bash
-npm install @fusionauth/react-sdk
-```
+     if (isFetchingUserInfo) {
+       return <p>Loading...</p>;
+     }
 
-Yarn:
+     if (!isLoggedIn) {
+       return (
+         <div>
+           <button onClick={() => startLogin()}>Log In</button>
+           <button onClick={() => startRegister()}>Register</button>
+         </div>
+       );
+     }
 
-```bash
-yarn add @fusionauth/react-sdk
-```
+     return (
+       <div>
+         {userInfo?.given_name && <p>Welcome {userInfo.given_name}!</p>}
+         <button onClick={() => startLogout()}>Log Out</button>
+       </div>
+     );
+   }
+   ```
 
-### Configuration
+   `startLogin` and `startRegister` send the browser to the FusionAuth login and registration pages. `startLogout` ends the session and returns the browser to **`redirectUri`**. To return users to a different page after logout, set **`postLogoutRedirectUri`** and add the URL to **Authorized redirect URLs**. The refresh token stays valid in FusionAuth until the token expires. To revoke the refresh token, see [Revoke the Refresh Token at Logout](/docs/authentication/sessions/log-users-out#revoke-the-refresh-token-at-logout).
 
-Wrap your app with `FusionAuthProvider`.
+1. Start your application and click <Breadcrumb>Log In</Breadcrumb>. The browser opens the FusionAuth login page. After you log in, FusionAuth returns you to your application, and the component shows <Breadcrumb>Log Out</Breadcrumb>.
 
-```jsx
-import ReactDOM from 'react-dom/client';
-import { FusionAuthProviderConfig, FusionAuthProvider } from '@fusionauth/react-sdk';
+</Steps>
 
-const config: FusionAuthProviderConfig = {
-  clientId: "", // Your app's FusionAuth client id
-  redirectUri: "", // The URI that the user is directed to after the login/register/logout action
-  serverUrl: "", // The url of the server that performs the token exchange
-  shouldAutoFetchUserInfo: true, // Automatically fetch userInfo when logged in. Defaults to false.
-  shouldAutoRefresh: true, // Enables automatic token refresh. Defaults to false.
-  onRedirect: (state?: string) => { }, // Optional callback invoked upon redirect back from login or register.
-  // useDpop: true, // Opt-in to DPoP mode. See "DPoP Mode" below. Defaults to false.
-};
+For every value that `useFusionAuth` returns, see the [FusionAuthProviderContext reference](https://github.com/FusionAuth/fusionauth-javascript-sdk/blob/main/packages/sdk-react/docs/interfaces/providers_FusionAuthProviderContext.FusionAuthProviderContext.md). For class components, wrap the component in the `withFusionAuth` higher-order component. The component then receives the same values in the **`fusionAuth`** prop.
 
-ReactDOM.createRoot(document.getElementById("my-app")).render(
-  <FusionAuthProvider {...config}>
-    <App />
-  </FusionAuthProvider>
-)
-```
+## Use the Pre-Built Buttons
 
-For every configuration option, see [Web SDK Configuration](/docs/sdks/web-sdk-configuration).
+Instead of writing your own buttons, use the styled buttons from the SDK. Each button calls the matching `useFusionAuth` function:
 
-#### Configuration with [NextJS](https://nextjs.org/)
-
-To configure the SDK with Next, install [`next-client-cookies`](https://github.com/moshest/next-client-cookies?tab=readme-ov-file#install) and pass `useCookies` into the config object as `nextCookieAdapter`.
-
-```jsx
-'use client'
-
-import { useCookies } from 'next-client-cookies';
-
-export default function Providers({ children }) {
-  return (
-    <FusionAuthProvider {...config} nextCookieAdapter={useCookies}>
-      {children}
-    </FusionAuthProvider>
-  );
-}
-```
-
-Remember to wrap your layout in the `<CookiesProvider/>` from `next-client-cookies/server`.
-
-Vercel has published a guide for [rendering third party context providers in server components](https://vercel.com/guides/react-context-state-management-nextjs#rendering-third-party-context-providers-in-server-components).
-
-## Usage
-
-### useFusionAuth
-
-Once your app is wrapped in `FusionAuthProvider`, you can use `useFusionAuth`.
-
-```jsx
-import { useFusionAuth } from '@fusionauth/react-sdk';
-
-function MyComponent() {
-  const {
-    isLoggedIn,
-    isFetchingUserInfo,
-    startLogin,
-    startRegister,
-    userInfo
-  } = useFusionAuth()
-
-  if (isFetchingUserInfo) {
-    return <p>Loading...</p>
-  }
-
-  if (!isLoggedIn) {
-    return (
-      <div>
-        <button onClick={startLogin}>Login</button>
-        <p>or</p>
-        <button onClick={startRegister}>Register</button>
-      </div>
-    );
-  }
-
-  if (userInfo?.given_name) {
-    return <p>Welcome {userInfo.given_name}!</p>
-  }
-}
-```
-
-Alternatively, you may interact with the SDK using the `withFusionAuth` higher-order component.
-
-#### State Parameter
-
-The `startLogin` and `startRegister` functions accept an optional string parameter: `state`. The value passed in will be passed to the `onRedirect` callback on your `FusionAuthProviderConfig`. Though you may pass any value you would like for the state parameter, it is often used to indicate which page the user was on before redirecting to login or registration, so that the user can be returned to that location after a successful authentication.
-
-### Protecting Content
-
-The `RequireAuth` component can be used to protect information from unauthorized users. It takes an optional prop `withRole` that can be used to ensure the user has a specific role. If an array of roles is passed, the user must have at least one of the roles to be authorized. The `Unauthenticated` component provides the inverse functionality.
-
-```jsx
-import { RequireAuth, useFusionAuth } from '@fusionauth/react-sdk';
-
-const UserNameDisplay = () => {
-  const { userInfo } = useFusionAuth();
-
-  return (
-    <>
-      <RequireAuth>
-        <p>User: {userInfo.given_name}</p> // Only displays if user is authenticated
-      </RequireAuth>
-
-      <Unauthenticated>
-        <p>Please log in to view this page</p>
-      </Unauthenticated>
-    </>
-  );
-};
-
-const AdminPanel = () => (
-  <RequireAuth withRole="admin">
-    <button>Delete User</button> // Only displays if user is authenticated and has 'admin' role
-  </RequireAuth>
-);
-```
-
-### UI Components
-
-This SDK offers 3 pre-built UI components.
-
-```jsx
+```tsx
 import {
   FusionAuthLoginButton,
   FusionAuthLogoutButton,
-  FusionAuthRegisterButton
+  FusionAuthRegisterButton,
 } from '@fusionauth/react-sdk';
 
 export const LoginPage = () => (
   <>
-    <h1>Welcome, please log in or register</h1>
     <FusionAuthLoginButton />
     <FusionAuthRegisterButton />
   </>
 );
 
-export const AccountPage = () => (
+export const AccountPage = () => <FusionAuthLogoutButton />;
+```
+
+## Show Content by Login State and Role
+
+Wrap content in `RequireAuth` to show the content only to logged-in users. Set **`withRole`** to a role name, or to an array of role names, to require at least one of the roles. Wrap content in `Unauthenticated` to show the content only to logged-out users:
+
+```tsx
+import { RequireAuth, Unauthenticated } from '@fusionauth/react-sdk';
+
+export const AdminPanel = () => (
   <>
-    <h1>Hello, user!</h1>
-    <FusionAuthLogoutButton />
+    <RequireAuth withRole={['admin', 'editor']}>
+      <button>Delete User</button>
+    </RequireAuth>
+    <Unauthenticated>
+      <p>Log in to manage users.</p>
+    </Unauthenticated>
   </>
 );
 ```
 
-### DPoP Mode
+`RequireAuth` reads the roles from the user's profile. When you set **`withRole`**, set **`shouldAutoFetchUserInfo`** to `true`, or call `fetchUserInfo` from `useFusionAuth`.
 
-By default, the SDK calls a Hosted Backend that stores tokens in [[HttpOnly cookies]] (`useDpop: false`, the default). In DPoP mode, the SDK instead calls FusionAuth endpoints directly and binds tokens to a private key generated in the browser, per [RFC 9449](https://datatracker.ietf.org/doc/html/rfc9449). Enable it by setting `useDpop: true` on `FusionAuthProviderConfig`:
+These components only change what the browser shows. Check the access token on your server before you return protected data.
 
-```jsx
+## Return Users to a Page After Login
+
+To return users to the page they started from, pass a string to `startLogin` or `startRegister`. The SDK passes the string to the **`onRedirect`** function when the browser returns from FusionAuth:
+
+```tsx
 const config: FusionAuthProviderConfig = {
-  clientId: "",
-  redirectUri: "",
-  serverUrl: "",
-  useDpop: true, // Opt-in to DPoP mode.
-  dpopTokenStorage: 'localStorage', // 'localStorage' (default, persists across reloads) or 'memory'.
+  // ...
+  onRedirect: (state?: string) => {
+    if (state) window.location.assign(state);
+  },
+};
+
+startLogin(window.location.pathname);
+```
+
+The pre-built login and register buttons accept the same string in the **`state`** prop.
+
+## Use the SDK with Next.js
+
+To read the token cookies during server rendering in [Next.js](https://nextjs.org/), pass the `useCookies` function from [`next-client-cookies`](https://www.npmjs.com/package/next-client-cookies) as **`nextCookieAdapter`**:
+
+<Steps>
+
+1. Install `next-client-cookies`:
+
+   ```shell-session
+   npm install next-client-cookies
+   ```
+
+1. Create a client component that wraps your application in `FusionAuthProvider`:
+
+   ```tsx
+   'use client';
+
+   import { FusionAuthProvider } from '@fusionauth/react-sdk';
+   import { useCookies } from 'next-client-cookies';
+
+   export default function Providers({ children }: { children: React.ReactNode }) {
+     return (
+       <FusionAuthProvider {...config} nextCookieAdapter={useCookies}>
+         {children}
+       </FusionAuthProvider>
+     );
+   }
+   ```
+
+1. In your root layout, wrap `Providers` in the `CookiesProvider` from `next-client-cookies/server`. For more information, see the Vercel guide to [rendering third-party context providers in server components](https://vercel.com/guides/react-context-state-management-nextjs#rendering-third-party-context-providers-in-server-components).
+
+</Steps>
+
+## Call APIs in DPoP Mode
+
+In [[DPoP]] mode, the SDK calls FusionAuth directly instead of the hosted backend, and binds each token to a key that the browser generates. A stolen DPoP token doesn't work without the key. DPoP mode requires React SDK `2.7.0` and FusionAuth `1.63.0` or later. To configure FusionAuth for DPoP, see [Use DPoP in a Browser App](/docs/authentication/oauth/dpop/browser-app).
+
+To enable [[DPoP]] mode, set **`useDpop`** to `true`:
+
+```tsx
+const config: FusionAuthProviderConfig = {
+  clientId: 'e9fdb985-9173-4e01-9d73-ac2d60d1dc8e',
+  serverUrl: 'http://localhost:9011',
+  redirectUri: 'http://localhost:3000',
+  useDpop: true,
+  dpopTokenStorage: 'localStorage',
 };
 ```
 
-When `useDpop: true`, `useFusionAuth()` additionally returns `dpopFetch`, `generateProof`, and `getAccessToken`. These are `undefined` when `useDpop` is `false` or not set.
+With `localStorage`, the user stays logged in across page reloads. With `memory`, a reload logs the user out.
 
-```jsx
+In [[DPoP]] mode, `useFusionAuth` also returns `dpopFetch`, `generateProof`, and `getAccessToken`. Call `dpopFetch` like `fetch`. `dpopFetch` adds the DPoP headers and retries when the server asks for a new nonce:
+
+```tsx
 const { dpopFetch, generateProof, getAccessToken } = useFusionAuth();
 
-// Recommended — handles attaching DPoP headers (and nonce retries) automatically.
 const response = await dpopFetch('https://api.example.com/data', { method: 'GET' });
-
-// Advanced — for axios or other HTTP libraries that can't use dpopFetch.
-const accessToken = getAccessToken();
-const proof = await generateProof('https://api.example.com/data', 'GET', accessToken);
-// axios.get('https://api.example.com/data', {
-//   headers: { Authorization: `DPoP ${accessToken}`, DPoP: proof }
-// });
 ```
 
-### Known Issues
+When you use an HTTP library such as axios, build the headers with `getAccessToken` and `generateProof`:
 
-None.
+```tsx
+const accessToken = getAccessToken();
+const proof = await generateProof('https://api.example.com/data', 'GET', accessToken);
 
-## Documentation
+await axios.get('https://api.example.com/data', {
+  headers: { Authorization: `DPoP ${accessToken}`, DPoP: proof },
+});
+```
 
-[Full library documentation](https://github.com/FusionAuth/fusionauth-javascript-sdk/tree/main/packages/sdk-react/docs)
-
-These docs are generated with [typedoc](https://typedoc.org/) and configured with [typedoc-plugin-markdown](https://www.npmjs.com/package/typedoc-plugin-markdown).
-
-{/* End source: forDocSite */}
-
-## Usage With FusionAuth Cloud
-
-<HostedBackendWarning />
-
-## Source Code
-
-The source code is available here: https://github.com/FusionAuth/fusionauth-javascript-sdk/tree/main/packages/sdk-react/
-
-## Update Policy
-
-<SdkUpdatePolicy/>
+The three functions are `undefined` when **`useDpop`** is `false`.

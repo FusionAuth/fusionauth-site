@@ -1,253 +1,107 @@
 ---
 title: Vue SDK
-description: The FusionAuth Vue SDK allows you to add login, logout and registration functionality to your Vue application.
-tags: vue sdk, fusionauth vue, vue.js authentication, spa authentication, vue client library, composition api
+htmlTitle: Add Login to a Vue App with the FusionAuth Vue SDK
+description: Learn how to add login, logout, and registration to your Vue application with the FusionAuth Vue SDK.
+tags: vue sdk, fusionauth vue, vue.js authentication, spa authentication, vue client library, composition api, nuxt
 order: 20
 ---
-import HostedBackendWarning from 'src/content/docs/_shared/_hosted-backend-warning.md';
-import SdkUpdatePolicy from 'src/content/docs/sdks/_update-policy.mdx';
+import WebSdkOverview from 'src/content/docs/sdks/_web-sdk-overview.mdx';
+import WebSdkPrerequisites from 'src/content/docs/sdks/_web-sdk-prerequisites.mdx';
 
-{/* Source: https://github.com/FusionAuth/fusionauth-javascript-sdk/blob/db7d152eb45837bb9a6a4a0b1d1cd41874539e7d/packages/sdk-vue/README.md — forDocSite; internal documentation links use current site paths. */}
-{/* Local corrections: add the missing Nuxt configuration comma, handle absent user info in the welcome message, and link to the existing useFusionAuth API section. */}
+The Vue SDK adds login, registration, and logout to a Vue application, and tracks whether the user is logged in. To build a complete application step by step, see the [Vue QuickStart](/docs/quickstarts/spa/vue).
 
-This SDK provides helpful methods and reactive values that integrate with FusionAuth to help automatically manage authentication state in your Vue app.
+<WebSdkOverview framework="Vue" />
 
-Your users will be sent to FusionAuth’s themeable hosted login pages and
-then log in. After that, they are sent back to your Vue application.
+## Prerequisites
 
-Once authentication succeeds, the following secure, HTTP-only cookies
-will be set:
+<WebSdkPrerequisites framework="Vue" version="3.5.0" />
 
--   `app.at` - an OAuth [Access
-    Token](/docs/authentication/oauth/tokens#access-token)
+## Add Login to Your Application
 
--   `app.rt` - a [Refresh
-    Token](/docs/authentication/oauth/tokens#refresh-token)
-    used to obtain a new `app.at`. This cookie will only be set if
-    refresh tokens are enabled on your FusionAuth instance.
+<Steps>
 
-The access token can be presented to APIs to authorize the request and
-the refresh token can be used to get a new access token.
+1. Install the SDK:
 
-There are 2 ways to interact with this SDK:
-1. By hosting your own server that performs the OAuth token exchange and meets the [server code requirements for FusionAuth Web SDKs](https://github.com/FusionAuth/fusionauth-javascript-sdk-express#server-code-requirements).
-2. By using the server hosted on your FusionAuth instance, i.e., not writing your own server code.
+   ```shell-session
+   npm install @fusionauth/vue-sdk
+   ```
 
-If you are hosting your own server, see [server code requirements](https://github.com/FusionAuth/fusionauth-javascript-sdk-express#server-code-requirements).
+1. Install `FusionAuthVuePlugin` when you create your Vue application. Set **`clientId`** to the client Id of your FusionAuth Application, **`serverUrl`** to the URL of your FusionAuth instance, and **`redirectUri`** to the URL you added to **Authorized redirect URLs**:
 
-You can use this library against any version of FusionAuth or any OIDC
-compliant identity server.
+   ```typescript
+   import { createApp } from 'vue';
+   import FusionAuthVuePlugin, { type FusionAuthConfig } from '@fusionauth/vue-sdk';
+   import App from './App.vue';
 
-## Getting Started
+   const config: FusionAuthConfig = {
+     clientId: 'e9fdb985-9173-4e01-9d73-ac2d60d1dc8e',
+     serverUrl: 'http://localhost:9011',
+     redirectUri: 'http://localhost:5173',
+     shouldAutoFetchUserInfo: true,
+     shouldAutoRefresh: true,
+   };
 
-If you are new to Vue development, you may want to start with the Quickstart guide. If you are already familiar with Vue development, skip to the Installation section.
+   const app = createApp(App);
+   app.use(FusionAuthVuePlugin, config);
+   app.mount('#app');
+   ```
 
-### Quickstart
+   **`shouldAutoFetchUserInfo`** loads the user's profile after login, and **`shouldAutoRefresh`** refreshes the access token before the token expires. For every option, see [Web SDK Configuration](/docs/sdks/web-sdk-configuration).
 
-See the [FusionAuth Vue Quickstart](/docs/quickstarts/spa/quickstart-javascript-vue-web) for a full tutorial on using FusionAuth and Vue.
+1. Call the `useFusionAuth` composable in a component to add login, registration, and logout buttons:
 
-### Installation
+   ```html
+   <script setup lang="ts">
+   import { useFusionAuth } from '@fusionauth/vue-sdk';
 
-NPM:
+   const {
+     isLoggedIn,
+     isGettingUserInfo,
+     userInfo,
+     login,
+     register,
+     logout,
+   } = useFusionAuth();
+   </script>
 
-```bash
-npm install @fusionauth/vue-sdk
-```
+   <template>
+     <p v-if="isGettingUserInfo">Loading...</p>
 
-Yarn:
+     <div v-else-if="isLoggedIn">
+       <p v-if="userInfo?.given_name">Welcome {{ userInfo.given_name }}!</p>
+       <button @click="logout()">Log Out</button>
+     </div>
 
-```bash
-yarn add @fusionauth/vue-sdk
-```
+     <div v-else>
+       <button @click="login()">Log In</button>
+       <button @click="register()">Register</button>
+     </div>
+   </template>
+   ```
 
-## Usage
+   `login` and `register` send the browser to the FusionAuth login and registration pages. `logout` ends the session and returns the browser to **`redirectUri`**. To return users to a different page after logout, set **`postLogoutRedirectUri`** and add the URL to **Authorized redirect URLs**. The refresh token stays valid in FusionAuth until the token expires. To revoke the refresh token, see [Revoke the Refresh Token at Logout](/docs/authentication/sessions/log-users-out#revoke-the-refresh-token-at-logout).
 
-### Configuring the SDK
+1. Start your application and click <Breadcrumb>Log In</Breadcrumb>. The browser opens the FusionAuth login page. After you log in, FusionAuth returns you to your application, and the component shows <Breadcrumb>Log Out</Breadcrumb>.
 
-Configure and initialize the `FusionAuthVuePlugin` when you create your Vue app:
+</Steps>
 
-```typescript
-import { createApp } from 'vue';
-import FusionAuthVuePlugin, { type FusionAuthConfig } from '@fusionauth/vue-sdk';
+For every value that `useFusionAuth` returns, see the [useFusionAuth reference](https://github.com/FusionAuth/fusionauth-javascript-sdk/blob/main/packages/sdk-vue/docs/modules.md#usefusionauth).
 
-const config: FusionAuthConfig = {
-  clientId: "", // Your app's FusionAuth client id
-  serverUrl: "", // The url of the server that performs the token exchange
-  redirectUri: "", // The URI that the user is directed to after the login/register/logout action
-  shouldAutoFetchUserInfo: true, // Automatically fetch userInfo when logged in. Defaults to false.
-  shouldAutoRefresh: true, // Enables automatic token refresh. Defaults to false.
-  onRedirect: (state?: string) => { }, // Optional callback invoked upon redirect back from login or register.
-  // useDpop: true, // Opt-in to DPoP mode. See "DPoP Mode" below. Defaults to false.
-}
+## Use the Pre-Built Buttons
 
-const app = createApp(App);
-
-app.use(FusionAuthVuePlugin, config);
-app.mount('#app')
-```
-
-For every configuration option, see [Web SDK Configuration](/docs/sdks/web-sdk-configuration).
-
-If you want to use the pre-styled buttons, don't forget to import the css file:
+Instead of writing your own buttons, use the styled buttons from the SDK. The plugin registers the buttons globally, so you don't import the buttons in each component. Import the button styles once, next to the plugin:
 
 ```typescript
 import '@fusionauth/vue-sdk/dist/style.css';
 ```
 
-#### Configuring with [Nuxt](https://nuxt.com/)
-
-If you're using the SDK in a nuxt app, pass the [`useCookie`](https://nuxt.com/docs/api/composables/use-cookie) composable into the config object in your plugin definition.
-
-```typescript
-import { useCookie } from "#app";
-
-export default defineNuxtPlugin((nuxtApp) => {
-  nuxtApp.vueApp.use(FusionAuthVuePlugin, {
-    ...config,
-    nuxtUseCookie: useCookie,
-  });
-});
-```
-
-##### Alternate ways to define your nuxt plugin
-
-Using `createFusionAuth`, the SDK can be configured more flexibly.
-
-```typescript
-export default defineNuxtPlugin({
-  setup(nuxtApp) {
-    const fusionauth = createFusionAuth(config);
-    nuxtApp.vueApp.use(FusionAuthVuePlugin, { instance: fusionauth })
-    return {
-      provide: { fusionauth }
-    };
-  },
-})
-```
-
-### `useFusionAuth` composable
-
-You can interact with the SDK by using the `useFusionAuth`, which leverages [Vue's Composition API](https://vuejs.org/guide/reusability/composables).
-View the [full API documentation](https://github.com/FusionAuth/fusionauth-javascript-sdk/blob/main/packages/sdk-vue/docs/modules.md#usefusionauth)
-
-```html
-<script setup lang="ts">
-import { computed } from 'vue';
-import { useFusionAuth } from "@fusionauth/vue-sdk";
-
-const {
-  isLoggedIn,
-  userInfo,
-  isFetchingUserInfo,
-  login,
-  register,
-  logout
-} = useFusionAuth();
-
-const welcomeMessage = computed(() => {
-  const name = userInfo.value?.given_name
-  return name
-    ? `Welcome ${name}!`
-    : 'Welcome!';
-});
-</script>
-
-<template>
-  <p>{{ welcomeMessage }}</p>
-
-  <div v-if="isLoggedIn">
-    <p v-if="isFetchingUserInfo">
-      Loading...
-    </p>
-    <button @click="logout()">Logout</button>
-  </div>
-
-  <div v-if="!isLoggedIn">
-    <button @click="login()">Login</button>
-    <p>or</p>
-    <button @click="register()">Register</button>
-  </div>
-</template>
-```
-
-#### State parameter
-
-The `login` and `register` functions accept an optional string parameter: `state`, which will be passed back to the optional `onRedirect` callback specified on your `FusionAuthConfig`. Though you may pass any value you would like for the state parameter, it is often used to indicate which page the user was on before redirecting to login or registration, so that the user can be returned to that location after a successful authentication.
-
-#### DPoP Mode
-
-By default, the SDK calls a Hosted Backend that stores tokens in [[HttpOnly cookies]] (`useDpop: false`, the default). In DPoP mode, the SDK instead calls FusionAuth endpoints directly and binds tokens to a private key generated in the browser. Enable it by setting `useDpop: true` on `FusionAuthConfig`:
-
-```typescript
-const config: FusionAuthConfig = {
-  clientId: "",
-  redirectUri: "",
-  serverUrl: "",
-  useDpop: true, // Opt-in to DPoP mode.
-  dpopTokenStorage: 'localStorage', // 'localStorage' (default, persists across reloads) or 'memory'.
-}
-```
-
-When `useDpop: true`, `useFusionAuth()` additionally returns `dpopFetch`, `generateProof`, and `getAccessToken`. These are `undefined` when `useDpop` is `false` or not set.
-
-```html
-<script setup lang="ts">
-import { useFusionAuth } from "@fusionauth/vue-sdk";
-
-const { dpopFetch, generateProof, getAccessToken } = useFusionAuth();
-
-const response = await dpopFetch('https://api.example.com/data', { method: 'GET' });
-
-const accessToken = getAccessToken();
-const proof = await generateProof('https://api.example.com/data', 'GET', accessToken);
-// axios.get('https://api.example.com/data', {
-//   headers: { Authorization: `DPoP ${accessToken}`, DPoP: proof }
-// });
-</script>
-```
-
-In DPoP mode, the login/register redirect round trip finishes asynchronously (there's no Hosted Backend to set cookies before the app reloads). `onRedirect` fires only after `isLoggedIn` and tokens are fully updated, so it's a reliable place to hook in post-login navigation:
-
-```typescript
-const config: FusionAuthConfig = {
-  // ...
-  useDpop: true,
-  onRedirect: () => router.push('/account'),
-}
-```
-
-### UI Components
-
-#### Protecting Content
-
-The `RequireAuth` and `RequireAnonymous` can be used to restrict content based on authentication and authorization.
-
-```html
-<template>
-  <RequireAuth :with-role="['ADMIN', 'SUPER-ADMIN']">
-    <!-- only displays for users with specifed role -->
-    <button>Delete user</button>
-  </RequireAuth>
-</template>
-
-<template>
-  <RequireAnonymous>
-    <!-- content for unauthenticated users -->
-  </RequireAnonymous>
-</template>
-```
-
-#### Pre-built buttons
-
-There are three pre-styled buttons that are configured to perform
-login/logout/registration. They can be placed anywhere in your app as
-is.
+Then place the buttons in any template. Set the CSS variables to match the buttons to your design:
 
 ```html
 <template>
   <FusionAuthLoginButton />
-  <FusionAuthLogoutButton />
   <FusionAuthRegisterButton />
+  <FusionAuthLogoutButton />
 </template>
 
 <style>
@@ -258,24 +112,115 @@ is.
 </style>
 ```
 
-With the CSS variables, you can customize the buttons to match your app’s style.
+## Show Content by Login State and Role
 
-## Documentation
+Wrap content in `RequireAuth` to show the content only to logged-in users. Set **`with-role`** to a role name, or to an array of role names, to require at least one of the roles. Wrap content in `RequireAnonymous` to show the content only to logged-out users:
 
-[Full library documentation](https://github.com/FusionAuth/fusionauth-javascript-sdk/tree/main/packages/sdk-vue/docs)
+```html
+<template>
+  <RequireAuth :with-role="['admin', 'editor']">
+    <button>Delete User</button>
+  </RequireAuth>
+  <RequireAnonymous>
+    <p>Log in to manage users.</p>
+  </RequireAnonymous>
+</template>
+```
 
-These docs are generated with [typedoc](https://typedoc.org/) and configured with [typedoc-plugin-markdown](https://www.npmjs.com/package/typedoc-plugin-markdown).
+`RequireAuth` reads the user's profile, and shows nothing until the profile loads. Set **`shouldAutoFetchUserInfo`** to `true`, or call `getUserInfo` from `useFusionAuth`.
 
-{/* End source: forDocSite */}
+These components only change what the browser shows. Check the access token on your server before you return protected data.
 
-## Usage With FusionAuth Cloud
+## Return Users to a Page After Login
 
-<HostedBackendWarning />
+To return users to the page they started from, pass a string to `login` or `register`. The SDK passes the string to the **`onRedirect`** function when the browser returns from FusionAuth:
 
-## Source Code
+```typescript
+const config: FusionAuthConfig = {
+  // ...
+  onRedirect: (state?: string) => {
+    if (state) router.push(state);
+  },
+};
+```
 
-The source code is available here: https://github.com/FusionAuth/fusionauth-javascript-sdk/tree/main/packages/sdk-vue/
+```typescript
+login(router.currentRoute.value.fullPath);
+```
 
-## Update Policy
+The pre-built login and register buttons accept the same string in the **`state`** prop.
 
-<SdkUpdatePolicy/>
+## Use the SDK with Nuxt
+
+To read the token cookies during server rendering in [Nuxt](https://nuxt.com/), pass the Nuxt [`useCookie`](https://nuxt.com/docs/api/composables/use-cookie) composable as **`nuxtUseCookie`** in a Nuxt plugin:
+
+```typescript
+import { useCookie } from '#app';
+import FusionAuthVuePlugin from '@fusionauth/vue-sdk';
+
+export default defineNuxtPlugin((nuxtApp) => {
+  nuxtApp.vueApp.use(FusionAuthVuePlugin, {
+    ...config,
+    nuxtUseCookie: useCookie,
+  });
+});
+```
+
+To reach the SDK outside components, such as in route middleware, create the SDK instance with `createFusionAuth`. Pass the instance to the plugin, and provide the instance to the rest of the Nuxt application:
+
+```typescript
+import { useCookie } from '#app';
+import FusionAuthVuePlugin, { createFusionAuth } from '@fusionauth/vue-sdk';
+
+export default defineNuxtPlugin({
+  setup(nuxtApp) {
+    const fusionauth = createFusionAuth({ ...config, nuxtUseCookie: useCookie });
+    nuxtApp.vueApp.use(FusionAuthVuePlugin, { instance: fusionauth });
+    return {
+      provide: { fusionauth },
+    };
+  },
+});
+```
+
+## Call APIs in DPoP Mode
+
+In [[DPoP]] mode, the SDK calls FusionAuth directly instead of the hosted backend, and binds each token to a key that the browser generates. A stolen DPoP token doesn't work without the key. DPoP mode requires Vue SDK `1.4.0` and FusionAuth `1.63.0` or later. To configure FusionAuth for DPoP, see [Use DPoP in a Browser App](/docs/authentication/oauth/dpop/browser-app).
+
+To enable [[DPoP]] mode, set **`useDpop`** to `true`:
+
+```typescript
+const config: FusionAuthConfig = {
+  clientId: 'e9fdb985-9173-4e01-9d73-ac2d60d1dc8e',
+  serverUrl: 'http://localhost:9011',
+  redirectUri: 'http://localhost:5173',
+  useDpop: true,
+  dpopTokenStorage: 'localStorage',
+  onRedirect: () => router.push('/account'),
+};
+```
+
+With `localStorage`, the user stays logged in across page reloads. With `memory`, a reload logs the user out.
+
+In [[DPoP]] mode, the SDK finishes login in the browser after the redirect. The SDK calls **`onRedirect`** after **`isLoggedIn`** and the tokens update, so navigate after login in **`onRedirect`**.
+
+In [[DPoP]] mode, `useFusionAuth` also returns `dpopFetch`, `generateProof`, and `getAccessToken`. Call `dpopFetch` like `fetch`. `dpopFetch` adds the DPoP headers and retries when the server asks for a new nonce:
+
+```typescript
+const { dpopFetch, generateProof, getAccessToken } = useFusionAuth();
+
+const response = await dpopFetch('https://api.example.com/data', { method: 'GET' });
+```
+
+When you use an HTTP library such as axios, build the headers with `getAccessToken` and `generateProof`:
+
+```typescript
+const accessToken = getAccessToken();
+const proof = await generateProof('https://api.example.com/data', 'GET', accessToken);
+
+await axios.get('https://api.example.com/data', {
+  headers: { Authorization: `DPoP ${accessToken}`, DPoP: proof },
+});
+```
+
+The three functions are `undefined` when **`useDpop`** is `false`.

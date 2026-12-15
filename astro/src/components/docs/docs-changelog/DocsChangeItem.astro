@@ -1,0 +1,31 @@
+---
+import { ReleaseNotesItem as BaseItem } from 'astro-better-release-notes';
+import ImpactBadge from './ImpactBadge.astro';
+import { docsChangeCategories, docsChangeImpact } from 'src/tools/docs/docsChangeCategories';
+
+export interface Props {
+  // the entry's anchor, which the feed links to; stays the same when the entry's text changes
+  id: string;
+  category: string;
+  pr?: number;
+  impact?: 'review';
+}
+
+const { id, category, pr, impact } = Astro.props as Props;
+const cat = docsChangeCategories.find(c => c.id === category);
+if (!cat) throw new Error(`Unknown docs changelog category "${category}".`);
+---
+
+<BaseItem
+  {id}
+  itemNoun="changelog entry"
+  {category}
+  categoryColor={cat.color}
+  categoryLabel={cat.label}
+  issue={pr ? String(pr) : undefined}
+  issueBaseUrl="https://github.com/FusionAuth/fusionauth-site/pull/"
+  tags={impact ? [`impact-${docsChangeImpact.id}`] : undefined}
+>
+  {impact && <ImpactBadge slot="badge" impact={docsChangeImpact} />}
+  <slot />
+</BaseItem>

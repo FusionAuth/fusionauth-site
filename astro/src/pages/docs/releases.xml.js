@@ -2,7 +2,8 @@ import rss from '@astrojs/rss';
 import { getReleaseNoteRssItems } from '../../tools/docs';
 
 export async function GET(context) {
-  const items = await getReleaseNoteRssItems();
+  // feed readers only fetch new items; releases.json has the full history
+  const items = (await getReleaseNoteRssItems()).slice(0, 50);
   return rss({
     title: 'FusionAuth Releases Feed',
     site: context.site,

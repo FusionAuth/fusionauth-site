@@ -1,11 +1,12 @@
 import {defineConfig, fontProviders} from 'astro/config';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import mdx from "@astrojs/mdx";
 import { satteri } from '@astrojs/markdown-satteri';
 import tailwindcss from '@tailwindcss/vite';
 import indexPages from "./src/integrations/astro-index-pages/index.js";
 import contentChecks from "./src/integrations/content-checks.mjs";
+import llmsRoot from "./src/integrations/llms-root.mjs";
 import genMarkdownPages from 'astro-better-gen-markdown-pages';
 import { mermaidSSR, mermaidTitle } from 'astro-better-mermaid/satteri';
 import linkChecker, { markdownLinkSyntaxChecker } from 'astro-better-link-checker';
@@ -16,8 +17,41 @@ import astroToc from 'astro-better-toc';
 import { openapiSummary } from './src/plugins/openapi-summary.js';
 import { cssPreload } from './src/plugins/css-preload.mjs';
 import { headingLinks } from './src/plugins/satteri-heading-links.mjs';
-import { glossaryTerms } from './src/plugins/satteri-glossary-terms.mjs';
+import glossary from 'astro-better-glossary';
+import { glossaryTerms } from 'astro-better-glossary/satteri';
+import { skipLinkedImages } from 'astro-better-lightbox/satteri';
+import ogImages from 'astro-better-og-images';
 import { lazyConditionals, requiredProps } from './src/plugins/satteri-required-props.mjs';
+
+// same values as PlanBlurb
+const PLANS = ['licensed', 'starter', 'essentials', 'enterprise'];
+const glossaryOptions = {
+  file: 'src/data/glossary.json',
+  path: '/docs/concepts/glossary',
+  fields: ['plan'],
+  linkPattern: /^(\/docs\/|https:\/\/)/,
+  validateEntry: (id: string, entry: { plan?: string }) =>
+    entry.plan !== undefined && !PLANS.includes(entry.plan) ? `"plan" must be one of: ${PLANS.join(', ')}` : undefined,
+  help: 'See "Glossary Terms" in CONTRIBUTING.md.',
+};
+
+// the nav logo as plain SVG: no frontmatter, no class expression, white for the dark card
+const ogLogo = readFileSync(new URL('./src/components/FusionAuthLogo.astro', import.meta.url), 'utf-8')
+  .replace(/^---[\s\S]*?---\s*/, '')
+  .replace(/\s+class=\{[^}]*\}/, '')
+  .replaceAll('currentColor', '#ffffff');
+
+// blog posts with `noindex: true` stay out of the sitemap and blog/llms.txt
+const noindexBlogPaths = new Set(readdirSync(new URL('./src/content/blog/', import.meta.url))
+  .filter(file => file.endsWith('.mdx') && !file.startsWith('_'))
+  .filter(file => /^noindex:\s*true\s*$/m.test(readFileSync(new URL(`./src/content/blog/${file}`, import.meta.url), 'utf-8').split(/^---\s*$/m)[1] ?? ''))
+  .map(file => `/blog/${file.replace(/\.mdx$/, '')}`));
+
+// CRM pages aren't in the build, so match sitemap-io.xml paths exactly (with or without trailing slash)
+const crmPaths = [...readFileSync(new URL('./public/sitemap-io.xml', import.meta.url), 'utf-8')
+  .matchAll(/<loc>https:\/\/fusionauth\.io([^<]*)<\/loc>/g)]
+  .map(m => m[1].trim().replace(/\/$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+const crmPagePattern = new RegExp(`^(?:${crmPaths.join('|')})/?$`);
 
 function buildSitemap() {
   let siteUrl: string;
@@ -27,17 +61,17 @@ function buildSitemap() {
       'astro:config:done': ({ config }: { config: { site?: string } }) => {
         siteUrl = (config.site ?? 'https://fusionauth.io').replace(/\/$/, '');
       },
+      // runs after indexPages(), so folder pages already sit at <folder>/index.html
       'astro:build:done': async ({ dir, pages }: { dir: URL; pages: { pathname: string }[] }) => {
         const ioXml = await readFile(new URL('sitemap-io.xml', dir), 'utf-8');
-        const ioUrls = [...ioXml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
+        const ioUrls = [...ioXml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1].trim());
 
         const docUrls: string[] = [];
         for (const { pathname } of pages) {
-          if (pathname.startsWith('/landing/') || pathname.endsWith('.md') || pathname === '/404') continue;
-          const p = pathname === '' ? '/' : (pathname.startsWith('/') ? pathname : '/' + pathname);
-          const rel = p === '/' ? 'index.html' : p.slice(1) + '/index.html';
-          const isIndex = existsSync(new URL(rel, dir));
-          docUrls.push(siteUrl + (isIndex ? (p === '/' ? '/' : p + '/') : p));
+          const p = '/' + pathname.replace(/^\/+|\/+$/g, '');
+          if (p === '/404' || p.startsWith('/landing/') || p.endsWith('.md') || noindexBlogPaths.has(p)) continue;
+          const isIndex = p === '/' || existsSync(new URL(p.slice(1) + '/index.html', dir));
+          docUrls.push(siteUrl + (isIndex ? p.replace(/\/?$/, '/') : p));
         }
 
         const allUrls = [...new Set([...ioUrls, ...docUrls])].sort();
@@ -54,36 +88,17 @@ function buildSitemap() {
   };
 }
 
-
-const mdxComponentImports =
-  "import APIField from 'src/components/api/APIField.astro';\n" +
-  "import APIBlock from 'src/components/api/APIBlock.astro';\n" +
-  "import API from 'src/components/api/API.astro';\n" +
-  "import AvailableSince from 'src/components/api/AvailableSince.astro';\n" +
-  "import DeprecatedSince from 'src/components/api/DeprecatedSince.astro';\n" +
-  "import RemovedSince from 'src/components/api/RemovedSince.astro';\n" +
-  "import JSON from 'src/components/JSON.astro';\n" +
-  "import Breadcrumb from 'src/components/Breadcrumb.astro';\n" +
-  "import Aside from 'src/components/Aside.astro';\n" +
-  "import LocalValue from 'src/components/LocalValue/LocalValue.astro';\n" +
-  "import PlanBlurb from 'src/components/plan/PlanBlurb.astro';\n" +
-  "import PlanBlurbApi from 'src/components/plan/PlanBlurbApi.astro';\n" +
-  "import If from 'src/components/If.astro';\n" +
-  "import Icon from 'src/components/icon/Icon.astro';\n" +
-  "import IconButton from 'src/components/IconButton.astro';\n" +
-  "import GlossaryTerm from 'src/components/GlossaryTerm.astro';\n" +
-  "import ChildCards from 'astro-better-cards/ChildCards.astro';\n" +
-  "import Card from 'astro-better-cards/Card.astro';\n" +
-  "import CardGrid from 'astro-better-cards/CardGrid.astro';\n" +
-  "import ExtractedCode from 'astro-better-code-snippet-extractor/ExtractedCode.astro';\n" +
-  "import Tabs from 'astro-better-tabs/Tabs.astro';\n" +
-  "import TabItem from 'astro-better-tabs/TabItem.astro';\n" +
-  "import Details from 'astro-better-details/Details.astro';\n" +
-  "import { Steps } from 'astro-better-steps';\n" +
-  "import Table from 'astro-better-tables/Table.astro';\n" +
-  "import Screenshot from 'astro-better-declarative-screenshots/Screenshot.astro';\n" +
-  "import Highlight from 'astro-better-declarative-screenshots/Highlight.astro';\n" +
-  "import MarkdownOnly from 'astro-better-gen-markdown-pages/MarkdownOnly.astro';\n\n";
+// build import lines from the `Name: typeof import('path').export;` entries in src/mdx-components.ts
+const mdxComponentsSrc = readFileSync(new URL('./src/mdx-components.ts', import.meta.url), 'utf8');
+const mdxComponentEntries = [...mdxComponentsSrc.matchAll(/^\s*(\w+): typeof import\('([^']+)'\)\.(\w+);$/gm)];
+const mdxComponentLines = mdxComponentsSrc.match(/type Components = \{\n([\s\S]*?)\n\};/)?.[1].split('\n').filter(line => line.trim()) ?? [];
+if (mdxComponentLines.length === 0 || mdxComponentEntries.length !== mdxComponentLines.length) {
+  throw new Error(`[mdx-component-importer] src/mdx-components.ts has ${mdxComponentLines.length} lines in Components but ${mdxComponentEntries.length} match \`Name: typeof import('path').export;\``);
+}
+const mdxComponentImports = mdxComponentEntries.map(([, name, path, exp]) => exp === 'default'
+  ? `import ${name} from '${path}';`
+  : `import { ${exp === name ? name : `${exp} as ${name}`} } from '${path}';`,
+).join('\n') + '\n\n';
 
 // inject imports into MDX source before the MDX compiler runs, so that component
 // references compile to direct variable lookups rather than _components map lookups
@@ -148,7 +163,7 @@ const lightboxProvider = () => ({
     // satteri appends the layout import; hoist it so layout CSS loads first, as with unified
     const layoutImport = code.match(/^import \{ jsx as __astro_layout_jsx__ \} from 'astro\/jsx-runtime';\nimport __astro_layout_component__ from .*;$/m);
     if (layoutImport) code = `${layoutImport[0]}\n${code.replace(layoutImport[0], '')}`;
-    code = `import _LightboxImage from "src/components/LightboxImage.astro";\n${code}`;
+    code = `import _LightboxImage from "astro-better-lightbox/LightboxImage.astro";\n${code}`;
     code = code.replace(
       "components: { Fragment: _Fragment, ...props.components, },",
       "components: { Fragment: _Fragment, img: _LightboxImage, ...props.components, },"
@@ -206,6 +221,15 @@ const config = defineConfig({
   },
   integrations: [
     contentChecks(),
+    glossary(glossaryOptions),
+    ogImages({
+      route: '/img/og/pages',
+      siteName: 'FusionAuth',
+      wordmark: [{ text: 'Fusion' }, { text: 'Auth', color: '#f58320' }],
+      logo: ogLogo,
+      footer: 'fusionauth.io',
+      colors: { background: '#0f172a', label: '#f58320', bar: '#f58320' },
+    }),
     extractedCodeSnippets({
       plugin: 'bluehawk-languages.js',
       // Step 7 displays snippets from a Playwright spec in tests/.
@@ -213,6 +237,7 @@ const config = defineConfig({
       ignore: [
         'node_modules', 'vendor', '.gitignore', '.DS_Store',
         'package*.json', '*.lock', 'repositoryUrl.txt',
+        'frontend_steps/**/.angular/',
         'tests/test.sh', 'LICENSE', 'SECURITY.md', 'publishGithubDirectory.txt',
       ],
       // same state export-extractedcode.sh publishes to the artifact repos
@@ -224,12 +249,13 @@ const config = defineConfig({
       processor: satteri({
         mdastPlugins: [
           mermaidTitle(),       // inserts title nodes before we transform code blocks
-          mermaidSSR(),         // replaces mermaid blocks with pre-rendered SVGs
+          mermaidSSR({ lightbox: true }), // replaces mermaid blocks with pre-rendered SVGs that open in a lightbox
           shellSession(),
-          glossaryTerms(),
+          glossaryTerms(glossaryOptions),
           requiredProps(),
         ],
         hastPlugins: [
+          skipLinkedImages(), // an image that's a link opens the link, not a lightbox
           codeBlocks({ excludeLangs: ['mermaid'] }),
           headingLinks({
             content: '#',
@@ -246,12 +272,14 @@ const config = defineConfig({
         features: { smartPunctuation: false },
       })
     }),
-    buildSitemap(),
     indexPages(),
-    astroToc({ articleSelector: ['article.fusion-article section', 'article.fusion-article', 'article', 'main'] }),
+    buildSitemap(),
+    // list API fields in On this page, except on pages with more than 75, such as the Users and Tenants APIs
+    astroToc({ articleSelector: ['article.fusion-article section', 'article.fusion-article', 'article', 'main'], maxFields: 75 }),
     genMarkdownPages({
       pageFilter: (url) => !url.startsWith('/articles/') && url !== '/articles.md' && !url.startsWith('/blog/'),
-      indexFilter: (url) => url.startsWith('/docs/') || url === '/docs.md',
+      // the download widget is an iframe for the marketing site, not a docs page
+      indexFilter: (url) => (url.startsWith('/docs/') || url === '/docs.md') && !url.startsWith('/docs/download-widget'),
       categorize: (url) => {
         if (url === '/docs.md') return 'overview';
         const seg = url.split('/')[2]?.replace(/\.md$/, '') ?? '';
@@ -261,6 +289,8 @@ const config = defineConfig({
         const lower = key.toLowerCase();
         if (lower === 'sdks') return 'SDKs';
         if (lower === 'api') return 'API';
+        if (lower === 'apis') return 'APIs';
+        if (lower === 'quickstarts') return 'QuickStarts';
         if (lower === 'ciam') return 'CIAM';
         if (lower === 'oauth') return 'OAuth';
         return key.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
@@ -302,7 +332,7 @@ const config = defineConfig({
       llmsTxtPath: 'articles/llms.txt',
       llmsTxtTitle: 'FusionAuth Articles',
       llmsTxtDescription: 'In-depth articles on CIAM, authentication, OAuth, and identity management from the FusionAuth team. For technical API and integration documentation, see the [FusionAuth Docs index](https://fusionauth.io/docs/llms.txt).',
-      trimTitleSuffix: ' | FusionAuth Docs',
+      trimTitleSuffix: ' | FusionAuth Articles',
       spokesDir: 'articles',
       inlineCategories: ['Overview'],
     }),
@@ -312,19 +342,25 @@ const config = defineConfig({
       indexFilter: (url) =>
         url.startsWith('/blog/') &&
         !/^\/blog\/(author|category|tag|latest)(\/|\.md$|$)/.test(url) &&
-        !/^\/blog\/\d+\.md$/.test(url),
+        !/^\/blog\/\d+\.md$/.test(url) &&
+        !noindexBlogPaths.has(url.replace(/\.md$/, '')),
       categorize: () => 'posts',
       formatCategoryName: () => 'Posts',
       docsIndexUrl: 'https://fusionauth.io/docs/llms.txt',
       llmsTxtPath: 'blog/llms.txt',
       llmsTxtTitle: 'FusionAuth Blog',
       llmsTxtDescription: 'News, tutorials, comparisons, and technical content from the FusionAuth team. For technical API and integration documentation, see the [FusionAuth Docs index](https://fusionauth.io/docs/llms.txt).',
+      trimTitleSuffix: ' | FusionAuth Blog',
     }),
+    // after genMarkdownPages, which writes the docs.md and spoke files this reads
+    llmsRoot(),
     openapiSummary(),
     // only run link validators when not in a preview/deploy build
     process.env.PROD !== 'true' && markdownLinkSyntaxChecker(),
     process.env.PROD !== 'true' && linkChecker({
       failOnBrokenLinks: true,
+      // folder index pages deploy as <folder>/index.html, so links to them need the trailing slash
+      trailingSlash: 'directory',
       verbose: false,
       // Pages whose content we don't want to crawl (URL path, prefix string or RegExp)
       excludeSourcePages: [
@@ -336,22 +372,9 @@ const config = defineConfig({
       excludeDestinations: [
         // Routes that only exist at runtime (auth, Flask examples in code blocks)
         '/login', '/logout', '/register', '/user/login', '/user/logout',
-        // Pages that live outside the Astro build (marketing site, external tools)
-        // No trailing slash — prefix match covers /community and /community/foo
-        '/platform', '/cdn', '/dev-tools', '/tech-papers', '/feature', '/features',
-        '/webinar', '/community', '/forum', '/compare', '/industry', '/license',
-        '/partners', '/video', '/event', '/ebooks', '/glossary', '/guides',
-        '/permify-docs',
-        '/buildvsbuy', '/auth0-migration', '/aws-reinvent22', '/aws-reinvent23',
-        '/lp/state-of-ai-and-identity',
-        // Standalone marketing / legal pages not in the Astro build
-        '/pricing', '/download', '/contact', '/get-started', '/passwordless',
-        '/direct-download', '/jobs', '/careers', '/password-history',
-        '/partners-form', '/resource/all', '/sso', '/kubernetes',
-        '/compare-fusionauth', '/security', '/customers-partners',
-        '/license-faq', '/feature-list', '/product-privacy-policy', '/passkeys',
-        '/legal/data-processing-addendum.pdf',
-        '/auth0-migration',
+        // separate apps on fusionauth.io, prefix match
+        '/community/forum', '/permify-docs',
+        crmPagePattern,
       ],
     })
   ],

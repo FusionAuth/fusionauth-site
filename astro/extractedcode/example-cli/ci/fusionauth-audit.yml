@@ -1,0 +1,29 @@
+name: FusionAuth audit
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    env:
+      FUSIONAUTH_HOST: ${{ vars.FUSIONAUTH_HOST }}
+      FUSIONAUTH_API_KEY: ${{ secrets.FUSIONAUTH_API_KEY }}
+      FUSIONAUTH_TELEMETRY: 'false'
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Check OAuth 2.1 compliance
+        run: npx --yes @fusionauth/cli check:oauth-2-1 --json > oauth-2-1.json
+      - name: Check signing keys
+        if: ${{ !cancelled() }}
+        run: npx --yes @fusionauth/cli check:signing-keys --json > signing-keys.json
+      - name: Save the reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: fusionauth-audit
+          path: '*.json'

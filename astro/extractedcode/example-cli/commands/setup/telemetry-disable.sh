@@ -1,0 +1,1 @@
+npx fusionauth telemetry:disable

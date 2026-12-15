@@ -3,76 +3,71 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
-
-# Initialised up front so cleanup stays safe under `set -u` when an early step
-# fails before the app has been started.
-LOGS_PID=""
-
-# Seconds to wait for a service to come up before giving up. Without this the
-# readiness loops below can hang until the CI job's own time limit.
-READINESS_TIMEOUT=300
+WORK_DIR="$(mktemp -d)"
+FA_REPO_DIR="$WORK_DIR/fusionauth-quickstart-app"
+APP_DIR="$WORK_DIR/app"
+APP_CONTAINER=""
+BROWSER_CONTAINER=""
 
 cleanup() {
-  echo "Cleaning up..."
-  [ -n "$LOGS_PID" ] && kill "$LOGS_PID" 2>/dev/null || true
-  docker stop remix 2>/dev/null || true
-  cd "$PROJECT_DIR" && docker compose down -v 2>/dev/null || true
+  if [ -n "$APP_CONTAINER" ]; then
+    docker rm -f "$APP_CONTAINER" >/dev/null || true
+  fi
+  if [ -n "$BROWSER_CONTAINER" ]; then
+    docker rm -f "$BROWSER_CONTAINER" >/dev/null || true
+  fi
+  if [ -d "$FA_REPO_DIR" ]; then
+    (cd "$FA_REPO_DIR" && docker compose down -v) || true
+  fi
+  if [ -d "$APP_DIR" ]; then
+    docker run --rm -v "$APP_DIR:/app" node:24 find /app -mindepth 1 -delete || true
+  fi
+  rm -rf "$WORK_DIR"
 }
 trap cleanup EXIT
 
-# wait_for <description> <command...> - poll until the command succeeds or the
-# timeout expires, failing loudly rather than hanging.
-wait_for() {
-  local description="$1"; shift
-  local deadline=$(( SECONDS + READINESS_TIMEOUT ))
-  until "$@" > /dev/null 2>&1; do
-    if [ "$SECONDS" -ge "$deadline" ]; then
-      echo "Timed out after ${READINESS_TIMEOUT}s waiting for ${description}." >&2
-      return 1
-    fi
-    echo "  Waiting for ${description}..."
-    sleep 5
-  done
-  echo "${description} is ready."
-}
+git clone --depth 1 https://github.com/FusionAuth/fusionauth-quickstart-app.git "$FA_REPO_DIR"
+# Give each run its own Compose resources and expose the two services only
+# inside their shared container network namespace.
+export COMPOSE_PROJECT_NAME="notes-test-$(basename "$WORK_DIR" | tr '[:upper:].' '[:lower:]-')"
+cat > "$FA_REPO_DIR/docker-compose.override.yml" <<'YAML'
+services:
+  search:
+    ports: !reset []
+  fusionauth:
+    ports: !reset []
+YAML
+(cd "$FA_REPO_DIR" && docker compose pull && docker compose up -d)
+FA_CONTAINER="$(cd "$FA_REPO_DIR" && docker compose ps -q fusionauth)"
 
-echo "Validating docker compose config..."
-cd "$PROJECT_DIR"
-docker compose -f docker-compose.yml config > /dev/null
+BROWSER_CONTAINER="$(docker run -d --network "container:$FA_CONTAINER" \
+  -v "$SCRIPT_DIR:/tests:ro" -w /tests -e NODE_PATH=/opt/quickstart-test/lib/node_modules \
+  mcr.microsoft.com/playwright:v1.63.0-noble sleep infinity)"
+docker exec "$BROWSER_CONTAINER" npm install -g --prefix /opt/quickstart-test @playwright/test@1.63.0
+# The admin login page only appears once Kickstart has finished.
+docker exec "$BROWSER_CONTAINER" timeout 480 bash -c \
+  'until curl -fsSL http://localhost:9011/admin/ 2>/dev/null | grep -q "<title>Login"; do sleep 3; done'
 
-echo "Type-checking complete-application..."
-docker run --rm -v "$PROJECT_DIR/complete-application:/app" -w /app node:26 sh -c "npm install && npm run typecheck"
+mkdir "$APP_DIR"
+docker run --rm -v "$APP_DIR:/app" -w /app node:24 sh -c \
+  'npx -y remix@3.3.0 new . --force && rm app/actions/home-page.tsx app/actions/public/prompt-button.tsx app/actions/controller.test.ts && npm install remix@3.3.0 --save-exact'
 
-echo "Pulling latest FusionAuth image..."
-docker compose pull
-
-echo "Starting FusionAuth..."
-docker compose up -d
-
-echo "Starting Remix app..."
-docker run --network host --name remix --rm -v "$PROJECT_DIR/complete-application":/app -w /app node:26 sh -c "npm install && npm run dev -- --host" &
-REMIX_PID=$!
-until docker inspect remix > /dev/null 2>&1; do
-  sleep 1
+for stage in 0-start 1-fusionauth-added 2-multi-user; do
+  echo "Testing $stage"
+  # Copy inside a container because the app folder belongs to the containers' root user.
+  docker run --rm -v "$PROJECT_DIR/$stage:/src:ro" -v "$APP_DIR:/app" alpine cp -R /src/. /app/
+  docker run --rm -v "$APP_DIR:/app" -w /app node:24 npm run typecheck
+  APP_CONTAINER="$(docker run -d --network "container:$FA_CONTAINER" \
+    -v "$APP_DIR:/app" -w /app -e PORT=3000 node:24 npm run dev)"
+  if ! docker exec "$BROWSER_CONTAINER" timeout 180 bash -c \
+    'until curl -sS -o /dev/null http://localhost:3000/; do sleep 2; done'; then
+    docker logs "$APP_CONTAINER"
+    exit 1
+  fi
+  if ! docker exec -e "QUICKSTART_STAGE=$stage" "$BROWSER_CONTAINER" /opt/quickstart-test/bin/playwright test integration.spec.js --output=/tmp/test-results; then
+    docker logs "$APP_CONTAINER"
+    exit 1
+  fi
+  docker rm -f "$APP_CONTAINER" >/dev/null
+  APP_CONTAINER=""
 done
-docker logs -f remix &
-LOGS_PID=$!
-
-# Checks for the rendered login page rather than just an open port, so the test
-# does not start before Kickstart has finished configuring FusionAuth.
-fusionauth_ready() {
-  curl -sfL http://localhost:9011/admin/ 2>/dev/null | grep "<title>Login" > /dev/null
-}
-
-echo "Waiting for FusionAuth to be ready..."
-wait_for "FusionAuth" fusionauth_ready
-
-echo "Waiting for Remix app to be ready..."
-wait_for "Remix app" curl -sf http://localhost:3000
-
-echo "Running Playwright tests..."
-cd "$SCRIPT_DIR"
-docker run --network host --name playwright-test --rm -e NODE_PATH=/usr/lib/node_modules -v "$SCRIPT_DIR/integration.spec.js":/tests/integration.spec.js mcr.microsoft.com/playwright:v1.62.0 bash -c "npm install -g @playwright/test@1.62.0 && playwright test /tests/integration.spec.js"
-TEST_EXIT_CODE=$?
-
-exit $TEST_EXIT_CODE

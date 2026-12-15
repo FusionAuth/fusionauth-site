@@ -54,7 +54,7 @@ const validateUser = async (access_token: string ) => {
   }
   try {
     let decodedFromJwt;
-    await verify(access_token, await getKey, undefined, (err, decoded) => {
+    await verify(access_token, await getKey, { algorithms: ['RS256'] }, (err, decoded) => {
       decodedFromJwt = decoded;
     });
     return decodedFromJwt;

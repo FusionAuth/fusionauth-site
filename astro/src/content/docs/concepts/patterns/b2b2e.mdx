@@ -30,7 +30,7 @@ You want customers to configure the connection to their own user data store and 
 
 ## Solution
 
-With the b2b2e use case, you allow the users of your customers to securely authenticate using customers' identity providers, typically via OIDC or SAML. You also allow customers to manage the identity provider configuration.
+With the b2b2e use case, you allow the users of your customers to securely authenticate using customers' identity providers, typically via [[OIDC]] or [[SAML]]. You also allow customers to manage the identity provider configuration.
 
 <Aside type="tip">
 This use case is appropriate when the identity of the end user is *controlled* by the customer. If the identity of the end user is controlled by the end user, the [b2b2c use case](/docs/concepts/patterns/b2b2c) is a better option.
@@ -44,14 +44,14 @@ You have configured your application or applications to [delegate authentication
 
 Suppose your company, ClownTime, sells a time tracking system for circuses. Your software package lets circus clowns and performers track their hours.
 
-Your customers are the circuses, and their users are *their* employees or contractors. Each circus has its own remote user directory, and wants to control access to ClownTime through those directories. Access is not simply allowed or disallowed; some employees are managers and should have greater access to reports in ClownTime.
+Your customers are the circuses, and their users are *their* employees or contractors. Each circus has its own remote user directory, and wants to control access to ClownTime through those directories. Access is more than allowed or disallowed. Some employees are managers and should have greater access to reports in ClownTime.
 
 You are super excited because you've landed both Ringling Bros. and Barnum & Bailey Circus and Cirque du Soleil as customers; they have large staffs to manage. Here's a diagram of the relationship between ClownTime, its customers and the end users.
 
 ```mermaid title="Circus relationships diagram."
 graph LR
     clowntime[ClownTime] --> |Sells time tracking system to| ringling[Ringling Brothers]
-    clowntime --> |Sells time tracking system to| cirque[Cirque De Soleil]
+    clowntime --> |Sells time tracking system to| cirque[Cirque du Soleil]
     ringling --> |Collects timesheet from| employeeA[Alex Taylor]
     ringling --> |Collects timesheet from| employeeB[Jamie Morgan]
     cirque --> |Collects timesheet from| employeeB
@@ -80,7 +80,7 @@ The steps include:
 * Letting customers' users sign in using their employee directory
 * Allowing your customers to manage settings and access reporting
 
-Here's a high level sequence diagram of the process of adding new customers. Each of your customers is a tenant in FusionAuth. With b2b2e, you usually want to capture information needed to configure an identity provider, such as SAML public keys or OIDC client Ids and secrets. Store this in your application and then provide it to FusionAuth via API or SDK. This allows users to log in via the correct identity provider.
+Here's a high level sequence diagram of the process of adding new customers. Each of your customers is a tenant in FusionAuth. With b2b2e, you usually want to capture information needed to configure an identity provider, such as [[SAML]] public keys or [[OIDC]] client Ids and secrets. Store this in your application and then provide it to FusionAuth via API or SDK. This allows users to log in via the correct identity provider.
 
 ```mermaid title="Adding new customers."
 sequenceDiagram
@@ -157,7 +157,7 @@ Make sure your time tracking SaaS application can handle multiple tenants. At a 
 * `ringling.example.com` for Ringling Bros. and Barnum & Bailey Circus time tracking
 * `cirquedesoleil.example.com` for Cirque du Soleil time tracking
 
-Ensure your web application can respond to multiple hostnames. If you don't want customer specific hostnames, there are [other options](/docs/concepts/patterns/multi-tenant#data-plane-application-tenant-determination).
+Ensure your web application can respond to multiple hostnames. If you don't want customer specific hostnames, there are [other options](/docs/concepts/patterns/multi-tenant/#data-plane-application-tenant-determination).
 
 There are many other aspects of writing a multi-tenant application, such as logically isolating customer data and handling cross-tenant reporting. Such multi-tenant application architecture guidance is beyond the scope of this document.
 
@@ -173,7 +173,7 @@ For each new customer, you'll need to update configuration in the ClownTime Fusi
 * configure the application to use desired identity provider
 * create email templates and themes appropriate for the customer's brand
 
-You can script these configuration steps using one of the [SDKs](/docs/sdks). You can also create a template tenant and copy it, modifying as needed.
+You can script these configuration steps using one of the [SDKs](/docs/sdks/). You can also create a template tenant and copy it, modifying as needed.
 
 Record information such as the API key, the identity provider Id, the client Id and client secret from the application configuration in your application's database. Later, your application will look up this information based on the request hostname.
 
@@ -218,11 +218,11 @@ Your application should use a tenant scoped API key and an SDK to allow customer
 
 ### Implementation Notes
 
-For a b2b2e application, quickly disabling access is critical. Keep the lifetimes of the SSO sessions and tokens low enough to satisfy your requirements. You need to balance your security needs while avoiding degrading the user experience by forcing them to log in repeatedly. Setting the access token lifetime to be short and using the refresh grant is one way to solve this. You can also set up a [deny list](/articles/tokens/revoking-jwts). Using tenants for customers allows you to set different SSO lifetime durations as well as other settings for each customer.
+For a b2b2e application, quickly disabling access is critical. Keep the lifetimes of the [[SSO]] sessions and tokens low enough to satisfy your requirements. You need to balance your security needs while avoiding degrading the user experience by forcing them to log in repeatedly. Setting the access token lifetime to be short and using the refresh grant is one way to solve this. You can also set up a [deny list](/articles/tokens/revoking-jwts). Using tenants for customers allows you to set different SSO lifetime durations as well as other settings for each customer.
 
-With this use case, the remote identity providers are responsible for authenticating users to their satisfaction, including applying multi-factor authentication (MFA). FusionAuth, and by extension your application, fully trusts these remote data stores.
+With this use case, the remote identity providers are responsible for authenticating users to their satisfaction, including applying [[MFA::multi-factor authentication (MFA)]]. FusionAuth, and by extension your application, fully trusts these remote data stores.
 
-You can mix users that are authenticated by FusionAuth and those authenticated by an identity provider. For this use case, within one tenant, you should pick one user data store or the other. For example, smaller circuses may not have an identity provider set up; these customers' users can be managed by FusionAuth, while Ringling users can be managed by their identity store. If you do mix them and the user login source can be determined by email address, use [managed domains](/docs/authentication/identity-providers/#managed-domains).
+You can mix users that are authenticated by FusionAuth and those authenticated by an identity provider. For this use case, within one tenant, you should pick one user data store or the other. For example, smaller circuses may not have an identity provider set up; these customers' users can be managed by FusionAuth, while Ringling users can be managed by their identity store. If you do mix them and the user login source can be determined by email address, use [managed domains](/docs/authentication/identity-providers/managed-domains).
 
 Users that are provisioned 'just-in-time' using identity providers can use reconcile lambdas to modify the user's application registration, including roles. With [lambda HTTP connect](/docs/lambdas/lambda-remote-api-calls) these lambdas can retrieve data from other systems via `fetch` calls.
 
@@ -232,7 +232,7 @@ The tenant based solution outlined above has separate user spaces. Remember Jami
 
 If you want a shared user space, where the `jamie.morgan@example.com` user has the same profile data and identity, you need a different approach. Instead of separate tenants, have all users in one tenant and model each circus time tracking application as a separate FusionAuth application configuration. Each application has a different identity provider. You can [require registration](/docs/concepts/authentication-authorization#authorization-and-securing-your-application) for all applications and use a [login validation lambda](/docs/lambdas/login/login-validation) to enforce the mapping between applications and identity providers.
 
-With this approach, you can't use tenant scoped API keys. Make sure to build and enforce your own authorization scheme to ensure customer admins from Ringling Brothers couldn't access Cirque De Soleils' users.
+With this approach, you can't use tenant scoped API keys. Make sure to build and enforce your own authorization scheme to ensure customer admins from Ringling Brothers couldn't access Cirque du Soleil's users.
 
 If you have more complex modelling needs, you can use entities to [model organizations](/docs/concepts/patterns/modeling-organizations).
 
@@ -240,7 +240,7 @@ Here's a table which shows tradeoffs between these different approaches.
 
 <UserSegmentTable />
 
-You might want to use one of the alternative options if users must be able to seamlessly track time with a single user account when they work for different circuses. This is similar to the approach of GitHub or Slack.
+You might want to use one of the alternative options if users must be able to track time with a single user account when they work for different circuses. This is similar to the approach of GitHub or Slack.
 
 ## Expected Outcome
 
@@ -254,13 +254,13 @@ The word `tenant` can be overloaded. When you are planning for this use case, ma
 
 <CrossTenantUserAccess />
 
-Use tenants to model customers when using SCIM to add their users. It's not recommended to have multiple SCIM servers provisioning users into one FusionAuth tenant. SCIM provisioning requires additional work to register users for roles.
+Use tenants to model customers when using [[SCIM]] to add their users. It's not recommended to have multiple SCIM servers provisioning users into one FusionAuth tenant. SCIM provisioning requires additional work to register users for roles.
 
 When the user logs out of your application, they are logged out of FusionAuth but not out of the identity provider. Logging them out of the identity provider requires identity provider-dependent functionality.
 
 ## Other Example Scenarios
 
-Any application which has customers who then have employees or users managed in an identity provider or user data story is a good fit for this use case.
+Any application which has customers who then have employees or users managed in an identity provider or user data store is a good fit for this use case.
 
 A very common scenario is a private labelled product sold to mid-size or large businesses. Examples include:
 
@@ -273,14 +273,14 @@ In each of these cases the customer organization is buying the solution from you
 
 ## Additional Documentation
 
-* [Multi-tenant guide](/docs/concepts/patterns/multi-tenant)
-* [Determining the tenant for a user](/docs/concepts/patterns/multi-tenant#data-plane-application-tenant-determination)
-* [Options for segmenting users](/docs/concepts/types/users#segmenting-users)
+* [Multi-tenant guide](/docs/concepts/patterns/multi-tenant/)
+* [Determining the tenant for a user](/docs/concepts/patterns/multi-tenant/#data-plane-application-tenant-determination)
+* [Options for segmenting users](/docs/concepts/types/users/#segmenting-users)
 * [Theme customization](/docs/theme/)
 * [Email template customization](/docs/email/)
 * [Blog post about private labeling](/blog/private-labeling-with-multi-tenant)
 * [SAML identity provider](/docs/authentication/identity-providers/overview-samlv2)
 * [OIDC identity provider](/docs/authentication/identity-providers/overview-oidc)
-* [SCIM](/docs/users/provision/scim)
+* [SCIM](/docs/users/provision/scim/)
 * [Searching users](/docs/users/search/user-search-with-elasticsearch)
 * [Tenant scoped API keys](/docs/apis/authentication#using-a-tenant-scoped-api-key)

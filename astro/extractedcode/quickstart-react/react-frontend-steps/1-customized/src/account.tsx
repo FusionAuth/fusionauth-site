@@ -1,16 +1,16 @@
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom'
 
 export default function Account() {
-  const navigate = useNavigate();
+  const navigate = useNavigate()
 
   return (
     <div>
       <div className="titlebar">
-        <button className='button' onClick={() => navigate("/")}>Logout</button>
+        <button className="button" onClick={() => navigate('/')}>Logout</button>
       </div>
-      <div className='centerContainer'>
-        <p>User info will display here</p>
+      <div className="centerContainer">
+        <p>Your note will display here</p>
       </div>
     </div>
-  );
+  )
 }

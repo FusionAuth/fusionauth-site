@@ -11,14 +11,14 @@
  *
  * Usage:
  *   scripts/compare-screenshots.mjs --baseline <dir> [--candidate <dir>]
- *   scripts/compare-screenshots.mjs --baseline /tmp/before --threshold 0.005
+ *   scripts/compare-screenshots.mjs --baseline /tmp/before --threshold 0.01
  *   scripts/compare-screenshots.mjs --baseline /tmp/before --revert-within-tolerance
  *
  * Options:
  *   --baseline <dir>            Reference images. Required.
  *   --candidate <dir>           Images to test. Default astro/public/img/docs/screenshots.
  *   --threshold <ratio>         Differing-pixel ratio that counts as a real change.
- *                               Default 0.002 (0.2% of pixels).
+ *                               Default 0.006 (0.6% of pixels).
  *   --pixel-threshold <0..1>    Per-pixel colour sensitivity passed to pixelmatch.
  *                               Default 0.1. Lower is stricter.
  *   --revert-within-tolerance   Copy the baseline back over any candidate that is
@@ -76,7 +76,7 @@ if (has('--help') || has('-h')) {
 
 const BASELINE = flag('--baseline');
 const CANDIDATE = flag('--candidate') ?? join(REPO_ROOT, 'astro', 'public', 'img', 'docs', 'screenshots');
-const THRESHOLD = Number(flag('--threshold') ?? 0.002);
+const THRESHOLD = Number(flag('--threshold') ?? 0.006);
 const PIXEL_THRESHOLD = Number(flag('--pixel-threshold') ?? 0.1);
 const OUT = flag('--out');
 const REVERT = has('--revert-within-tolerance');

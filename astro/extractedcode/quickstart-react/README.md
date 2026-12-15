@@ -12,12 +12,12 @@ For full instructions, see the [FusionAuth React QuickStart](https://fusionauth.
 
 ## Dependencies
 
-* [Node.js](https://nodejs.org/en/download) v22+
+* [Node.js](https://nodejs.org/en/download) v22.12+
 * [Docker](https://docs.docker.com/get-started/get-docker/) v23+
 * On macOS and Windows, one of the following container management tools:
-  * [OrbStack](https://docs.orbstack.dev/quick-start) (run `docker context use orbstack` after installation to use Orbstack for `docker compose` commands)
+  * [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+  * [OrbStack](https://docs.orbstack.dev/quick-start) (to use OrbStack for `docker compose` commands after installation, run `docker context use orbstack`)
   * [Podman](https://podman.io/docs/installation) (in the commands below, replace `docker` with `podman`)
-  * [Docker desktop](https://www.docker.com/products/docker-desktop/)
 
 ## Install and Start FusionAuth
 
@@ -28,7 +28,7 @@ To install and run FusionAuth locally:
    ```shell-session
    docker compose up -d
    ```
-1. Once the compose process completes, you should see the `fusionauth-backend` container group in your container management tool. This group contains containers called `fusionauth`, `db`, and `search`. To access FusionAuth, visit [http://localhost:9011/admin](http://localhost:9011/admin).
+1. Once the compose process completes, you should see the `fusionauth-backend` container group in your container management tool. This group contains containers called `fusionauth` and `db`. To access FusionAuth, visit [http://localhost:9011/admin](http://localhost:9011/admin).
 1. You can access your FusionAuth admin dashboard with the username `admin@example.com` and the password `password`.
 
 ## Set Up the React App

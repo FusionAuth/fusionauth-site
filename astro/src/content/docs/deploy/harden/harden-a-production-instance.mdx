@@ -3,7 +3,7 @@ title: Harden a Production Instance
 htmlTitle: Harden a FusionAuth Production Instance
 description: Learn which settings to change to secure a FusionAuth instance before it goes into production.
 order: 10
-tags: security, hardening, production, secure deployment, mfa, password policy, pkce, api keys, reverse proxy, tls, production readiness
+tags: security, hardening, production, secure deployment, mfa, password policy, pkce, api keys, reverse proxy, tls, production readiness, post-quantum
 ---
 
 A new FusionAuth instance uses defaults that are convenient for development. Before you put an instance into production, work through the steps on this page. Each step links to the full reference for the setting it changes.
@@ -21,8 +21,8 @@ These steps change settings in the Admin UI, so they work the same on FusionAuth
 An admin account can change every setting and read every user, so protect these accounts first:
 
 1. Confirm that the [[authenticator app]] method is enabled at <Breadcrumb>Tenants -> Your Tenant -> Multi-Factor</Breadcrumb>. It is enabled on the [[default Tenant]] and available on every plan.
-1. Have each administrator [enable MFA on their account](/docs/authentication/multi-factor-authentication#enable-mfa-for-a-user).
-1. Require MFA for the Admin UI. Set the **On login policy** to `Required` at <Breadcrumb>Applications -> FusionAuth -> Multi-Factor</Breadcrumb>. Your other Applications keep their own MFA settings. This setting works on every plan.
+1. Have each administrator [enable MFA on their account](/docs/authentication/multi-factor-authentication/enable).
+1. Require [[MFA]] for the Admin UI. Set the **On login policy** to `Required` at <Breadcrumb>Applications -> FusionAuth -> Multi-Factor</Breadcrumb>. Your other Applications keep their own MFA settings. This setting works on every plan.
 1. Give each administrator only the [Admin UI roles](/docs/concepts/types/roles#admin-ui-roles) they need. For example, support staff need `user_support_manager`, not `admin`.
 
 ### Strengthen Passwords
@@ -33,7 +33,7 @@ Configure the password policy at <Breadcrumb>Tenants -> Your Tenant -> Password<
 1. Enable [breached password detection](/docs/security/account-protection/breached-password-detection) on the Starter plan and above. It rejects passwords that appear in known breaches.
 1. Configure [account lockout](/docs/security/account-protection/account-lockout). FusionAuth counts failed logins by default, but doesn't lock an account until you select a **User action** under **Failed authentication settings**.
 
-To avoid passwords altogether, offer [passkeys](/docs/authentication/passkeys).
+To avoid passwords altogether, offer [passkeys](/docs/authentication/passkeys/).
 
 ### Shorten Token and Session Lifetimes
 
@@ -42,15 +42,15 @@ A stolen token works until it expires, so keep lifetimes short. Configure these 
 1. Lower **JWT duration** at <Breadcrumb>Tenants -> Your Tenant -> JWT</Breadcrumb>. The default is `3600` seconds. Use the shortest value your applications handle well, such as 5 to 15 minutes.
 1. Set **Refresh token usage** to `One-time use` in the same tab. Each refresh then returns a new [[refresh token]] and invalidates the old one, which the [OAuth 2.0 Security Best Current Practice](https://datatracker.ietf.org/doc/html/rfc9700#name-refresh-token-protection) recommends for [[public clients]].
 1. Lower **Refresh token duration** from the default of 30 days if users can sign in more often. Set **Refresh token expiration** to sliding window with a maximum lifetime to keep active users signed in up to a fixed limit.
-1. Review **Session timeout** at <Breadcrumb>Tenants -> Your Tenant -> OAuth</Breadcrumb>. This is how long an [SSO session](/docs/authentication/sessions/logout-session-management#fusionauth-sso) can be idle. The default is `3600` seconds.
+1. Review **Session timeout** at <Breadcrumb>Tenants -> Your Tenant -> OAuth</Breadcrumb>. This is how long an [SSO session](/docs/authentication/sessions/how-sessions-work#the-sso-session) can be idle. The default is `3600` seconds.
 
-See the [Tenant JWT settings](/docs/concepts/types/tenants#jwt) for every option.
+See the [Tenant JWT settings](/docs/concepts/types/tenants/jwt) for every option.
 
 ### Require PKCE
 
 [[PKCE]] stops an intercepted authorization code from being exchanged for tokens. For each Application, set **PKCE** to `Required` at <Breadcrumb>Applications -> Your Application -> OAuth</Breadcrumb>. The default is `Not required`.
 
-If a server-side application can't send a code verifier, use `Not required when using client authentication` for it instead. See [RFC 7636](https://datatracker.ietf.org/doc/html/rfc7636) for how PKCE works.
+If a server-side application can't send a code verifier, use `Not required when using client authentication` for it instead. See [RFC 7636](https://datatracker.ietf.org/doc/html/rfc7636) for how [[PKCE]] works.
 
 ### Restrict API Keys
 
@@ -66,11 +66,11 @@ Store one unrestricted key in a secrets vault for emergencies, and don't use it 
 
 ### Monitor Security Events
 
-Send login events to your logging or security monitoring system with a [webhook](/docs/events). Useful events include [`user.login.failed`](/docs/events/reference/user/login/user-login-failed), [`user.password.breach`](/docs/events/reference/user/password/user-password-breach), and on the Enterprise plan, [`user.login.suspicious`](/docs/events/reference/user/login/user-login-suspicious).
+Send login events to your logging or security monitoring system with a [webhook](/docs/events/). Useful events include [`user.login.failed`](/docs/events/reference/user/login/user-login-failed), [`user.password.breach`](/docs/events/reference/user/password/user-password-breach), and on the Enterprise plan, [`user.login.suspicious`](/docs/events/reference/user/login/user-login-suspicious).
 
 When you enable these events at <Breadcrumb>Tenants -> Your Tenant -> Webhooks</Breadcrumb>, set **Transaction setting** to `No Webhooks are required to succeed`. Otherwise an outage in your monitoring system blocks logins. [Sign the webhook](/docs/events/webhooks/signing) so your receiver can verify each event came from FusionAuth.
 
-The [audit log](/docs/apis/audit-logs) records changes made in the Admin UI. Changes made directly with an API Key aren't recorded unless your code adds an entry with the Audit Log API.
+The [audit log](/docs/apis/audit-logs/) records changes made in the Admin UI. Changes made directly with an API Key aren't recorded unless your code adds an entry with the Audit Log API.
 
 ### Limit What the Login Pages Reveal
 
@@ -96,7 +96,7 @@ graph TD
 
 Run FusionAuth behind a [reverse proxy](/docs/deploy/production/proxy-setup), and use the proxy to:
 
-1. Terminate TLS with TLS 1.2 or later, and redirect HTTP to HTTPS.
+1. Terminate [[TLS]] with TLS 1.2 or later, and redirect HTTP to HTTPS. Prefer TLS 1.3 with the `X25519MLKEM768` hybrid group, which protects recorded traffic from future quantum computers. See [Post-Quantum Cryptography](/docs/security/compliance/post-quantum-cryptography#tls).
 1. Add the [security headers](/docs/deploy/production/proxy-setup#security-headers) that FusionAuth doesn't send.
 1. [Restrict the Admin UI](/docs/deploy/production/proxy-setup#restricting-the-admin-ui) to your administrators' networks.
 1. [[Rate limit]] requests per IP address. FusionAuth's own [rate limits](/docs/security/account-protection/advanced-threat-detection#customizable-rate-limiting) count actions per user, so they don't stop requests that never name a user.
@@ -111,14 +111,14 @@ FusionAuth reads the client IP address from the `X-Forwarded-For` header. By def
 
 The database holds password hashes and personal data, and the search engine holds a copy of user data:
 
-1. Encrypt the database connection with TLS. See **`database.url`** in the [configuration reference](/docs/deploy/production/configuration) for an example.
-1. Give FusionAuth its own database user, and restrict access to the database and its backups. See [Database Access](/docs/deploy/harden#database-access).
-1. Keep the search engine off public networks. A single-node install binds it to localhost by default. See [Required Ports](/docs/deploy/harden#required-ports) for clusters.
+1. Encrypt the database connection with [[TLS]]. See **`database.url`** in the [configuration reference](/docs/deploy/production/configuration) for an example.
+1. Give FusionAuth its own database user, and restrict access to the database and its backups. See [Database Access](/docs/deploy/harden/#database-access).
+1. Keep the search engine off public networks. A single-node install binds it to localhost by default. See [Required Ports](/docs/deploy/harden/#required-ports) for clusters.
 
 ### Protect Configuration and Secrets
 
 1. Set **`fusionauth-app.runtime-mode`** to `production`. In the default `development` mode, FusionAuth shows the interactive Maintenance Mode pages to anyone who reaches the instance while the database needs setup or an update.
-1. Keep database passwords and other secrets out of version control. Make the configuration file readable only by the user that runs FusionAuth, or inject secrets as environment variables from a secrets manager. See [Configuration Information](/docs/deploy/harden#configuration-information).
+1. Keep database passwords and other secrets out of version control. Make the configuration file readable only by the user that runs FusionAuth, or inject secrets as environment variables from a secrets manager. See [Configuration Information](/docs/deploy/harden/#configuration-information).
 1. If you use [Kickstart](/docs/get-started/develop/kickstart), [reference secrets with environment variables](/docs/get-started/develop/kickstart#using-environment-variables), and replace the API Key it creates once the instance is running.
 
 ### Stay Up to Date

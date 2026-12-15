@@ -12,7 +12,6 @@ export const eventType = 'jwt.refresh-token.revoke';
 
 <Event name="JWT Refresh Token Revoke"
        eventType={eventType}
-       description="This event is generated when a group is updated. The JSON includes the Group that was updated."
        scope="application"
        transactional="true">
 
@@ -20,28 +19,35 @@ export const eventType = 'jwt.refresh-token.revoke';
     This event is generated when a refresh token is revoked. The JSON includes either the User Id and User or the Application Id depending on what was revoked. It will also include the time to live duration (in seconds) for each Application. This value is used to determine if JWTs are valid or not based on their expiration instants.
   </p>
 
-  <p slot="description">
-    The following scenarios will cause this event to be generated:
-  </p>
-
-  <ul slot="description">
-    <li>A single Refresh Token is revoked</li>
-    <li>All Refresh Tokens owned by a single User are revoked (if there is at least one valid Refresh Token for this User)</li>
-    <li>All Refresh Tokens owned by a single User for an Application are revoked</li>
-    <li>All Refresh Tokens for an Application are revoked</li>
-  </ul>
-
 </Event>
 
-<h3>Revoking Single Refresh Token</h3>
+### Triggers
 
-<p>This example JSON would reflect a scenario where a single refresh token is revoked for a single user for a single application.</p>
+FusionAuth sends this event when:
+
+* You call `DELETE /api/jwt/refresh` to revoke one refresh token, all of a user's refresh tokens, a user's refresh tokens for one Application, or all refresh tokens for an Application. The Admin UI calls this endpoint when you delete a user's session. For more information, see [Revoke Refresh Tokens](/docs/apis/jwt/revoke-refresh-tokens).
+* You call `POST /api/logout`. When **`global`** is `true`, FusionAuth revokes all of the user's refresh tokens.
+* You delete a user, including through a bulk delete or a Tenant delete.
+* You deactivate a user.
+* When the Tenant **Refresh token revocation** setting includes the matching option, a user changes their password, enables the first multi-factor method, or receives a user action that prevents login. For more information, see [Revoke Sessions](/docs/authentication/sessions/revoke-sessions).
+* When the Tenant **Refresh token revocation** setting includes reuse of a one-time use token, a client reuses a rotated one-time use refresh token outside the grace period.
+* FusionAuth rejects a `refresh_token` grant because the refresh token's scopes fail the Application's `Reject` unknown scope policy.
+
+FusionAuth doesn't send this event when:
+
+* FusionAuth revokes all of a user's refresh tokens, and the user has no refresh tokens.
+* A user logs out through `/oauth2/logout`. FusionAuth ends the [[SSO]] session, and the SSO session doesn't belong to an Application.
+* You delete an Application. FusionAuth deletes the Application's refresh tokens without the event.
+* A Connector updates a user's password during login.
+
+### Revoking Single Refresh Token
+
+The following example shows the event when FusionAuth revokes one refresh token for one user and one Application.
 
 <EventBody eventType={eventType}
            sinceThreatDetection="1.30.0"
            sinceIpAddress="1.27.0"
            jsonFile="jwt-refresh-token-revoke-user.json">
-           includeTenantId="false">
   <APIField slot="leading-fields" name="event.applicationId" type="UUID">
     The unique Id of the Application for which the refresh token have been revoked.
   </APIField>
@@ -51,11 +57,11 @@ export const eventType = 'jwt.refresh-token.revoke';
   </APIField>
 
   <APIField slot="leading-fields" name="event.resources" type="Array<String>" since="1.70.0">
-    The `resource` values stored on the revoked refresh token. Only present for a CIMD client when a single refresh token was revoked.
+    The `resource` values stored on the revoked refresh token. Only present for a [[CIMD]] client when a single refresh token was revoked.
   </APIField>
 
   <APIField slot="leading-fields" name="event.applicationTimeToLiveInSeconds" type="Map<UUID, Integer>">
-    A map of Application Id to the configured time to live (TTL) for the access token (JWT). This can be used to identify the maximum amount of time after this event occurred where an un-expired access token may be held by a user.
+    A map of Application Id to the configured time to live (TTL) for the access token ([[JWT]]). This can be used to identify the maximum amount of time after this event occurred where an un-expired access token may be held by a user.
 
     If you take the **createInstant** of this event and add the number of seconds for a specific application TTL you come up with an instant in time where you should consider all access tokens issued before this time invalid. This is because the access token will have been issued on or before the instant the refresh token was revoked.
 
@@ -71,7 +77,7 @@ export const eventType = 'jwt.refresh-token.revoke';
   </APIField>
 
   <APIField slot="trailing-fields" name="event.linkedObjectId" type="UUID" since="1.53.0">
-    The Id of the JWT impacted by this event.
+    The Id of the [[JWT]] impacted by this event.
   </APIField>
 
   <APIField slot="trailing-fields" name="event.refreshToken" type="Object" since="1.37.0">
@@ -91,23 +97,21 @@ export const eventType = 'jwt.refresh-token.revoke';
   </APIField>
 
   <APIField slot="trailing-fields" name="event.user" type="Object" since="1.8.0">
-    The user for which a refresh token has been revoked. See the [Users API](/docs/apis/users) for property definitions and example JSON.
+    The user for which a refresh token has been revoked. See the [Users API](/docs/apis/users/) for property definitions and example JSON.
   </APIField>
 
 </EventBody>
 
-<h3>All User Refresh Tokens Revoked</h3>
-<p>
-  This example JSON would reflect a scenario where all refresh tokens owned by a single user are revoked.
-</p>
+### All User Refresh Tokens Revoked
+
+The following example shows the event when FusionAuth revokes every refresh token of one user.
 
 <EventBody eventType={eventType}
            sinceThreatDetection="1.30.0"
            sinceIpAddress="1.27.0"
            jsonFile="jwt-refresh-token-revoke-all-user.json">
-           includeTenantId="false">
   <APIField slot="leading-fields" name="event.applicationTimeToLiveInSeconds" type="Map<UUID, Integer>">
-    A map of Application Id to the configured time to live (TTL) for the access token (JWT). This can be used to identify the maximum amount of time after this event occurred where an un-expired access token may be held by a user.
+    A map of Application Id to the configured time to live (TTL) for the access token ([[JWT]]). This can be used to identify the maximum amount of time after this event occurred where an un-expired access token may be held by a user.
 
     If you take the **createInstant** of this event and add the number of seconds for a specific application TTL you come up with an instant in time where you should consider all access tokens issued before this time invalid. This is because the access token will have been issued on or before the instant the refresh token was revoked.
 
@@ -135,22 +139,19 @@ The unique Id of the User for which a refresh token has been revoked.
   </APIField>
 
   <APIField slot="trailing-fields" name="event.user" type="Object" since="1.8.0">
-The user for which a refresh token has been revoked. See the [Users API](/docs/apis/users) for property definitions and example JSON.
+The user for which a refresh token has been revoked. See the [Users API](/docs/apis/users/) for property definitions and example JSON.
   </APIField>
 
 </EventBody>
 
-<h3>All Applications Refresh Tokens Revoked</h3>
+### All Applications Refresh Tokens Revoked
 
-<p>
-  This example JSON would reflect a scenario where all refresh tokens issued for a specific application are revoked.
-</p>
+The following example shows the event when FusionAuth revokes every refresh token for one Application.
 
 <EventBody eventType={eventType}
            sinceThreatDetection="1.30.0"
            sinceIpAddress="1.27.0"
            jsonFile="jwt-refresh-token-revoke-application.json">
-           includeTenantId="false">
 
   <APIField slot="leading-fields" name="event.applicationId" type="UUID">
     The unique Id of the Application for which all of the refresh tokens have been revoked.
@@ -161,7 +162,7 @@ The user for which a refresh token has been revoked. See the [Users API](/docs/a
   </APIField>
 
   <APIField slot="leading-fields" name="event.applicationTimeToLiveInSeconds" type="Map<UUID, Integer>">
-    A map of Application Id to the configured time to live (TTL) for the access token (JWT). This can be used to identify the maximum amount of time after this event occurred where an un-expired access token may be held by a user.
+    A map of Application Id to the configured time to live (TTL) for the access token ([[JWT]]). This can be used to identify the maximum amount of time after this event occurred where an un-expired access token may be held by a user.
 
     If you take the **createInstant** of this event and add the number of seconds for a specific application TTL you come up with an instant in time where you should consider all access tokens issued before this time invalid. This is because the access token will have been issued on or before the instant the refresh token was revoked.
 
