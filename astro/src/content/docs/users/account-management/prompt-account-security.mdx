@@ -26,7 +26,9 @@ A prompt that the user can dismiss keeps login fast. A requirement blocks the us
 | Item | Prompt from your application | Require at login |
 |---|---|---|
 | MFA method | The user adds a method from your prompt, or dismisses the prompt. | Set **On login policy** to `Required` on the <Breadcrumb>Multi-Factor</Breadcrumb> tab of the Tenant. The [[hosted login pages]] ask a user without a method to add one before the login completes. For more information, see [Configure MFA](/docs/authentication/multi-factor-authentication/configure). |
-| Verified email or phone number | The user verifies from your prompt, or dismisses the prompt. | Set **Unverified behavior** to `Gated`. For more information, see [Gate Users Until They Verify Their Email](/docs/users/verify/gate-accounts-until-user-email-verified). |
+| Verified email or phone number | The user verifies from your prompt, or dismisses the prompt. | Set **Unverified behavior** to `Gated`. Gating requires the Starter plan or higher. For more information, see [Gate Users Until They Verify Their Email](/docs/users/verify/gate-accounts-until-user-email-verified). |
+
+Email and phone verification prompts work on every plan.
 
 FusionAuth can't require a passkey. When the re-authentication workflow is on, the hosted login pages offer a passkey after login, and the user can skip the offer. The rest of this page covers prompts from your application.
 
@@ -126,13 +128,13 @@ A user created while verification was off keeps `verifiedReason: "Disabled"` aft
 
 ### Verify a Phone Number
 
-Turn on verification for phone numbers first. On the same <Breadcrumb>Identities</Breadcrumb> tab, in the <Breadcrumb>Phone</Breadcrumb> column, turn on **Verify identity**, set **Verification template**, and set **Verification strategy** to `Form field`. With `Form field`, FusionAuth sends a code instead of a link. The Tenant also needs a messenger. For how to set up the messenger, see [Gate Users Until They Verify Their Phone](/docs/users/verify/gate-accounts-until-user-phone-verified).
+Turn on verification for phone numbers first. On the same <Breadcrumb>Identities</Breadcrumb> tab, in the <Breadcrumb>Phone</Breadcrumb> column, turn on **Verify identity** and set **Verification template**. To prompt users without blocking login, set **Unverified behavior** to `Allow`, and set **Verification strategy** to `Clickable link`. FusionAuth rejects the `Form field` strategy for phone numbers unless **Unverified behavior** is `Gated`. The Tenant also needs a messenger. For how to set up the messenger, see [Gate Users Until They Verify Their Phone](/docs/users/verify/gate-accounts-until-user-phone-verified).
 
 Then use the [Identity Verify API](/docs/apis/identity-verify) from your server:
 
 <Steps>
 
-1. Call the Start Identity Verification API with **`loginId`** set to the phone number and **`loginIdType`** set to `phoneNumber`. FusionAuth returns a **`verificationId`**.
+1. Call the Start Identity Verification API with **`loginId`** set to the phone number, **`loginIdType`** set to `phoneNumber`, and **`verificationStrategy`** set to `FormField`. The request's strategy overrides the Tenant's, so FusionAuth sends a code instead of a link. FusionAuth returns a **`verificationId`**.
 1. Call the Send Identity Verification API with the **`verificationId`**. FusionAuth sends the code through the Tenant's messenger.
 1. Collect the code on your page, and call the Complete Identity Verification API with the **`verificationId`** and the **`oneTimeCode`**.
 
