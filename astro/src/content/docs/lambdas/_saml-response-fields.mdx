@@ -1,13 +1,28 @@
 <APIBlock>
   <APIField name="samlResponse.assertion.attributes" type="Map<String, List<String>>">
-    A map of the attributes of the user. This is sometimes call the claims of the user. Since [[SAML]] attributes can be multi-valued, you will need to wrap single values in Arrays like this:
+    A map of the attributes of the user, sometimes called the claims of the user. [[SAML]] attributes can have several values, so every value in the map is an array, even for a single value.
+
+    <If condition={props.populate}>
+    Wrap a single value in an array:
 
     ```javascript
     samlResponse.assertion.attributes['firstName'] = [user.firstName];
     ```
+    </If>
+    <If condition={!props.populate}>
+    When the response has several assertions, the map combines the attributes of every assertion. Read the first element of the array for a single value:
+
+    ```javascript
+    user.firstName = samlResponse.assertion.attributes['firstName'][0];
+    ```
+    </If>
   </APIField>
   <APIField name="samlResponse.assertion.conditions.audiences" type="Array<String>">
-    A list of the audiences for this [[SAML]] response. By default, the `audience` or `issuer`, in that order, from the corresponding SAML identity provider configuration are used.
+    A list of the audiences for this [[SAML]] response.
+
+    <If condition={props.populate}>
+    By default, FusionAuth uses the `audience` or `issuer`, in that order, from the corresponding SAML identity provider configuration.
+    </If>
   </APIField>
   <APIField name="samlResponse.assertion.conditions.notBefore" type="Long">
     The instant that this assertion starts being valid. This is the number of milliseconds since Epoch UTC.
@@ -16,15 +31,30 @@
     The instant that this assertion stops being valid. This is the number of milliseconds since Epoch UTC.
   </APIField>
   <APIField name="samlResponse.assertion.issuer" type="String">
-    The issuer of this [[SAML]] assertion. This defaults to the `issuer` from the corresponding SAML identity provider configuration.
+    The issuer of this [[SAML]] assertion.
+
+    <If condition={props.populate}>
+    This defaults to the `issuer` from the corresponding SAML identity provider configuration.
+    </If>
+    <If condition={!props.populate}>
+    When the response has several assertions, the value comes from the last assertion with an issuer.
+    </If>
   </APIField>
   <APIField name="samlResponse.assertion.subject.nameID.format" type="String" deprecated>
-    The `NameID` format for the id of the subject (user). FusionAuth uses the `emailaddress` format specified by the [[SAML]] specifications. It is not recommended that you change this unless you know what you are doing.
+    The `NameID` format for the id of the subject (user).
+
+    <If condition={props.populate}>
+    FusionAuth uses the `emailaddress` format specified by the [[SAML]] specifications. It is not recommended that you change this unless you know what you are doing.
+    </If>
 
     <RemovedSince since="1.28.0" />
   </APIField>
   <APIField name="samlResponse.assertion.subject.nameID.id" type="String" deprecated>
-    The `NameID` id of the subject (user). This defaults to the user's email address. It is not recommended that you change this unless you know what you are doing.
+    The `NameID` id of the subject (user).
+
+    <If condition={props.populate}>
+    This defaults to the user's email address. It is not recommended that you change this unless you know what you are doing.
+    </If>
 
     <RemovedSince since="1.28.0" />
   </APIField>
@@ -34,16 +64,32 @@
     Prior to version `1.28.0`, this field was a single entry but has since been converted to an array.
   </APIField>
   <APIField name="samlResponse.assertion.subject.nameIDs[x].format" type="String" since="1.28.0">
-    The `NameID` format for the id of the subject (user). FusionAuth uses the `urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress` format specified by the [[SAML]] specifications by default. It is not recommended that you change this unless you know what you are doing.
+    The `NameID` format for the id of the subject (user).
+
+    <If condition={props.populate}>
+    FusionAuth uses the `urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress` format specified by the [[SAML]] specifications by default. It is not recommended that you change this unless you know what you are doing.
+    </If>
   </APIField>
   <APIField name="samlResponse.assertion.subject.nameIDs[x].id" type="String" since="1.28.0">
-    The `NameID` id of the subject (user). This defaults to the user's email address. It is not recommended that you change this unless you know what you are doing.
+    The `NameID` id of the subject (user).
+
+    <If condition={props.populate}>
+    This defaults to the user's email address. It is not recommended that you change this unless you know what you are doing.
+    </If>
   </APIField>
   <APIField name="samlResponse.assertion.subject.confirmation.inResponseTo" type="String">
-    This is the Id from the [[SAML]] request. It is not recommended that you change this unless you know what you are doing.
+    This is the Id from the [[SAML]] request.
+
+    <If condition={props.populate}>
+    It is not recommended that you change this unless you know what you are doing.
+    </If>
   </APIField>
   <APIField name="samlResponse.assertion.subject.confirmation.method" type="String">
-    The confirmation method FusionAuth uses for the subject (user). This default to `Bearer`. It is not recommended that you change this unless you know what you are doing.
+    The confirmation method for the subject (user).
+
+    <If condition={props.populate}>
+    FusionAuth defaults this to `Bearer`. It is not recommended that you change this unless you know what you are doing.
+    </If>
   </APIField>
   <APIField name="samlResponse.assertion.subject.confirmation.notBefore" type="Long">
     The instant that this assertion's subject starts being valid. This is the number of milliseconds since Epoch UTC.
@@ -52,30 +98,57 @@
     The instant that this assertion's subject stops being valid. This is the number of milliseconds since Epoch UTC.
   </APIField>
   <APIField name="samlResponse.assertion.subject.confirmation.recipient" type="String">
-    The recipient of the subject. This defaults to the callback URL ([[ACS]]).
+    The recipient of the subject.
+
+    <If condition={props.populate}>
+    This defaults to the callback URL ([[ACS]]).
+    </If>
   </APIField>
-  <APIField name="samlResponse.assertions" type="Array" since="1.60.0">
+  <APIField name="samlResponse.assertions" type="Array" since="1.60.0" renderif={!props.populate}>
     An array containing all assertions on the [[SAML]] response. You can use this array to inspect the original assertions on the response instead of the combined **assertion**.
   </APIField>
   <APIField name="samlResponse.destination" type="String">
-    The destination of the [[SAML]] response. This defaults to the callback URL ([[ACS]]).
+    The destination of the [[SAML]] response.
+
+    <If condition={props.populate}>
+    This defaults to the callback URL ([[ACS]]).
+    </If>
   </APIField>
   <APIField name="samlResponse.id" type="String">
-    A unique identifier for the [[SAML]] response that is generated by FusionAuth.
+    A unique identifier for the [[SAML]] response.
+
+    <If condition={props.populate}>
+    FusionAuth generates the identifier.
+    </If>
   </APIField>
   <APIField name="samlResponse.inResponseTo" type="String">
-    This is the Id from the [[SAML]] request. It is not recommended that you change this unless you know what you are doing.
+    This is the Id from the [[SAML]] request.
+
+    <If condition={props.populate}>
+    It is not recommended that you change this unless you know what you are doing.
+    </If>
   </APIField>
   <APIField name="samlResponse.issueInstant" type="Long">
     The instant that this assertion was created. This is the number of milliseconds since Epoch UTC.
   </APIField>
   <APIField name="samlResponse.issuer" type="String">
-    This is the issuer of the [[SAML]] response. This defaults to the name of this FusionAuth deployment.
+    This is the issuer of the [[SAML]] response.
+
+    <If condition={props.populate}>
+    This defaults to the name of this FusionAuth deployment.
+    </If>
   </APIField>
   <APIField name="samlResponse.status.code" type="String">
     The status code of the [[SAML]] response. Whenever the lambda is called, this will always be `Success`.
   </APIField>
   <APIField name="samlResponse.status.message" type="String">
-    The status message of the [[SAML]] response. Whenever the lambda is called, this will always be `null`.
+    The status message of the [[SAML]] response.
+
+    <If condition={props.populate}>
+    Whenever the lambda is called, this will always be `null`.
+    </If>
+    <If condition={!props.populate}>
+    The message that the [[IdP]] sent, or `null` when the IdP sent no message.
+    </If>
   </APIField>
 </APIBlock>
