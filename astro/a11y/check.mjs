@@ -13,8 +13,8 @@ import { chromium } from 'playwright';
 const here = dirname(fileURLToPath(import.meta.url));
 const MODES = { 'light-desktop': ['light', 1440, 900], 'dark-desktop': ['dark', 1440, 900], 'light-phone': ['light', 390, 844], 'dark-phone': ['dark', 390, 844] };
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-// third-party widgets the site can't fix; report their issues to the vendor (Kapa's AI chat)
-const EXCLUDE = [['#kapa-widget-container']];
+// third-party widgets the site can't fix; report their issues to the vendor (Kapa's AI chat, Scalar's API explorer)
+const EXCLUDE = [['#kapa-widget-container'], ['#api-explorer']];
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.json': 'application/json' };
 
 function parseArgs(argv) {
