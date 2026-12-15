@@ -1,5 +1,5 @@
 // Tests scripts/algolia.mjs against a local mock of the Algolia search and
-// crawler APIs, seeded with the real config in algolia/.
+// crawler APIs, seeded with the real config in search/.
 //
 //   node --test scripts/tests/algolia.test.mjs
 
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SCRIPT = path.join(ROOT, 'scripts/algolia.mjs');
-const SEED = path.join(ROOT, 'algolia');
+const SEED = path.join(ROOT, 'search');
 const INDEX = 'Fusionauth Docs';
 const CRAWLER_ID = '0cec3f3a-7f78-41f5-a77f-9975511092ce';
 const CRAWLER_SECRET = 'crawler-write-key-that-must-never-reach-git';
@@ -88,7 +88,7 @@ const tmpDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'algolia-test-'));
 const listFiles = (dir) =>
   fs.readdirSync(dir, { recursive: true }).filter((f) => f !== 'README.md' && fs.statSync(path.join(dir, f)).isFile()).sort();
 
-test('pull writes the same files as algolia/, without the noise or the crawler key', async () => {
+test('pull writes the same files as search/, without the noise or the crawler key', async () => {
   const { server, requests, port } = await startMock();
   const dir = tmpDir();
   const r = await pull(dir, port);

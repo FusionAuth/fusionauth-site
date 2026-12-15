@@ -244,4 +244,4 @@ For the first two, `scripts/check-redirects.mjs` works out what a diff needs and
 
 ## Search
 
-[`algolia/`](algolia/README.md) keeps a history of the Algolia config for the docs search. Change the config in the Algolia dashboard. A daily action records each change in a PR.
+[`search/`](search/README.md) keeps a history of the Algolia config for the docs search. Change the config in the Algolia dashboard. A daily action records each change in a PR.

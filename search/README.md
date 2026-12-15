@@ -1,6 +1,6 @@
-# Algolia Search Config
+# Docs Search Config
 
-This folder keeps a history of the config for the fusionauth.io docs search: the `Fusionauth Docs` index and its crawler. You still change the config in the Algolia dashboard. Each day, the `Algolia config sync` action copies the live config into this folder. When anything changed, the action opens a `chore: record Algolia config changes` PR. Merge the PR to record the change. Merging changes nothing in Algolia.
+This folder keeps a history of the Algolia config for the fusionauth.io docs search: the `Fusionauth Docs` index and its crawler. You still change the config in the Algolia dashboard. Each day, the `Algolia config sync` action copies the live config into this folder. When anything changed, the action opens a `chore: record Algolia config changes` PR. Merge the PR to record the change. Merging changes nothing in Algolia.
 
 The folder holds these files:
 

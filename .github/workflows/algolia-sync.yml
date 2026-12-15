@@ -1,7 +1,7 @@
 # Keeps a history of the Algolia search config in git. Changes still happen in
 # the Algolia dashboard. Each day this job copies the live config into
-# algolia/, and opens a PR when anything changed. It never writes to Algolia.
-# See algolia/README.md.
+# search/, and opens a PR when anything changed. It never writes to Algolia.
+# See search/README.md.
 
 name: Algolia config sync
 
@@ -32,14 +32,14 @@ jobs:
       - name: Test the script
         run: node --test scripts/tests/algolia.test.mjs
 
-      # sets `changed` only when the live config differs from algolia/ on main
+      # sets `changed` only when the live config differs from search/ on main
       - name: Copy the live config
         id: pull
         run: |
           source scripts/lib/run-locally.sh
           scripts/algolia.mjs pull
-          git diff --stat -- algolia
-          if [ -n "$(git status --porcelain -- algolia)" ]; then echo 'changed=true' >> "$GITHUB_OUTPUT"; fi
+          git diff --stat -- search
+          if [ -n "$(git status --porcelain -- search)" ]; then echo 'changed=true' >> "$GITHUB_OUTPUT"; fi
           run_locally 'node --env-file=.env scripts/algolia.mjs pull'
 
       # one open sync PR at a time; a new run force-pushes the latest state to it
@@ -49,13 +49,13 @@ jobs:
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git checkout -b "$BRANCH"
-          git add algolia
+          git add search
           git commit -m "chore: record Algolia config changes"
           git push --force origin "$BRANCH"
 
           # shellcheck disable=SC2016 # the backticks are Markdown for the PR body
           {
-            printf 'The Algolia search config changed in the Algolia dashboard. This PR records the change in `algolia/`. Merging it changes nothing in Algolia. See `algolia/README.md`.\n\n'
+            printf 'The Algolia search config changed in the Algolia dashboard. This PR records the change in `search/`. Merging it changes nothing in Algolia. See `search/README.md`.\n\n'
             printf '### Changes\n\n```diff\n'
             git diff HEAD~1 HEAD
             printf '```\n\n### Reproduce locally\n\nRun this from the repo root:\n\n```bash\nnode --env-file=.env scripts/algolia.mjs pull\n```\n'

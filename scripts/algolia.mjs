@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Copies the live Algolia search config for the fusionauth.io docs into algolia/,
+// Copies the live Algolia search config for the fusionauth.io docs into search/,
 // so git keeps a history of changes made in the Algolia dashboard. Read-only:
-// this script never writes to Algolia. See algolia/README.md.
+// this script never writes to Algolia. See search/README.md.
 //
-//   scripts/algolia.mjs pull [--dir algolia]
+//   scripts/algolia.mjs pull [--dir search]
 //
 // The index settings, synonyms, and rules are read with the public search key
 // from astro/src/config.ts. The crawler config needs CRAWLER_USER_ID and
@@ -114,10 +114,10 @@ async function pull(base) {
 
 async function main() {
   const argv = process.argv.slice(2);
-  let dir = path.join(ROOT, 'algolia');
+  let dir = path.join(ROOT, 'search');
   if (argv[1] === '--dir' && argv[2]) dir = path.resolve(argv[2]);
   if (argv[0] !== 'pull' || (argv.length > 1 && !(argv[1] === '--dir' && argv[2]))) {
-    console.error('Usage: scripts/algolia.mjs pull [--dir algolia]');
+    console.error('Usage: scripts/algolia.mjs pull [--dir search]');
     process.exit(2);
   }
   await pull(dir);
