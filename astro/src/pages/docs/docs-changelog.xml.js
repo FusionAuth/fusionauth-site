@@ -33,13 +33,14 @@ export async function GET(context) {
   const entries = await getDocsChanges();
   const items = await Promise.all(entries.map(async entry => {
     const label = docsChangeCategories.find(c => c.id === entry.data.category).label;
-    const impact = entry.data.impact ? `<p>${docsChangeImpact.label}.</p>` : '';
+    // label joins the first paragraph, since Slack strips tags without adding a space
+    const impact = entry.data.impact ? `${docsChangeImpact.label}. ` : '';
     return {
       title: entry.data.title,
       link: docsChangeUrl(entry.id),
       pubDate: entry.data.date,
       categories: entry.data.impact ? [label, docsChangeImpact.label] : [label],
-      description: impact + await md.parse(absolutizeLinks(entry.body ?? '')),
+      description: await md.parse(impact + absolutizeLinks((entry.body ?? '').trim())),
     };
   }));
   // Slack skips an item that isn't newer than the last one it posted, so entries that share a date
