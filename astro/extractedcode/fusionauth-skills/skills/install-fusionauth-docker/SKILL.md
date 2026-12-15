@@ -35,10 +35,11 @@ user can read https://fusionauth.io/docs/get-started/install.
    because the command changes the default context for every project. Then
    check again.
 
-2. Ask the user where to install FusionAuth. When the user has no preference,
-   use `~/fusionauth`. Use an empty directory outside the user's projects,
-   because the directory holds passwords and secrets. Run every command below
-   in this directory.
+2. In one message, ask the user where to install FusionAuth and which email
+   address to use for the admin user. When the user has no preference for
+   the directory, use `~/fusionauth`. Use an empty directory outside the
+   user's projects, because the directory holds passwords and secrets. Step 7
+   uses the email address. Run every command below in this directory.
 
    When the directory already holds a `docker-compose.yml`, check that the
    file comes from an earlier FusionAuth install with
@@ -75,19 +76,22 @@ user can read https://fusionauth.io/docs/get-started/install.
 
 5. Replace the example passwords in the copied file with random values, so
    no two installs share a password. Do this once, before the first start.
-   When the file has no `example_` passwords, skip this step, because a
-   changed password no longer matches the existing database. Run the whole
-   block as one shell command:
+   When the file has no `example_` passwords, the block skips the change,
+   because a changed password no longer matches the existing database. Run
+   the whole block as one shell command:
 
    ```shell
    postgres_password="$(openssl rand -hex 16)"
    fusionauth_password="$(openssl rand -hex 16)"
-   if [ -n "$postgres_password" ] && [ -n "$fusionauth_password" ] &&
+   if ! grep -q 'example_[a-z]*_password_change_me' docker-compose.yml; then
+     echo "Passwords already set"
+   elif [ -n "$postgres_password" ] && [ -n "$fusionauth_password" ] &&
      sed -i.bak \
        -e "s/example_postgres_password_change_me/${postgres_password}/g" \
        -e "s/example_fusionauth_password_change_me/${fusionauth_password}/g" \
        docker-compose.yml; then
      rm docker-compose.yml.bak
+     chmod 600 docker-compose.yml
      echo "Passwords replaced"
    else
      echo "Passwords not replaced"
@@ -117,20 +121,20 @@ user can read https://fusionauth.io/docs/get-started/install.
 
    Kickstart only runs against an empty database, so do this once, before
    the first start. Skip this step when `kickstart/kickstart.json` already
-   exists, when you skipped step 5, or when no `kickstart.json.txt` sits next
+   exists, when step 5 printed `Passwords already set` or you skipped step 5,
+   or when no `kickstart.json.txt` sits next
    to this `SKILL.md`. Without the Kickstart file, the user creates the admin
    account in the Admin UI.
 
-   Ask the user for the email address of the admin user. The address stays
-   in `.env` and `kickstart/` on this machine. When the user doesn't give an
-   address, use `admin@example.com`, and tell the user. When the address
-   contains characters other than letters, digits, and `@._+-`, ask for
-   another one, because the commands below put the address in shell, `sed`,
-   and JSON. Run the following
-   commands with the address in place of `<admin email>`, and the directory
-   of this `SKILL.md` in place of `<skill directory>`. Run the whole block as
-   one shell command, because the variables don't carry over between
-   commands:
+   Use the admin email address from step 2. The address stays in `.env` and
+   `kickstart/` on this machine. When the user didn't give an address, use
+   `admin@example.com`, and tell the user. When the address contains
+   characters other than letters, digits, and `@._+-`, ask for another one,
+   because the commands below put the address in shell, `sed`, and JSON. Run
+   the following commands with the address in place of `<admin email>`, and
+   the directory of this `SKILL.md` in place of `<skill directory>`. Run the
+   whole block as one shell command, because the variables don't carry over
+   between commands:
 
    ```shell
    admin_email='<admin email>'
