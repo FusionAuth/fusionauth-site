@@ -7,6 +7,8 @@ interface Props {
   description?: string;
   enableBaseParent?: boolean;
   enableTracking?: boolean;
+  // loads cookieyes and ga4 but no other trackers, for pages where visitors paste secrets
+  ga4Only?: boolean;
   llmsTxtHref?: string;
   markdownTitle?: string;
   ogType?: string;
@@ -26,6 +28,7 @@ const {
   description,
   enableBaseParent = false,
   enableTracking = true,
+  ga4Only = false,
   llmsTxtHref = '/docs/.well-known/llms.txt',
   markdownTitle,
   ogType = 'website',
@@ -187,14 +190,16 @@ const slug = Astro.params.slug;
   <meta name="twitter:image:alt" content={ogImage.alt}>
 
   {isProd && enableTracking &&
-    <script is:inline>
+    <script is:inline define:vars={{ ga4Only }}>
       (() => {
         // prerendered pages wait until the visitor opens them, so unvisited pages never count
         const whenVisible = (fn) => document.prerendering ? document.addEventListener('prerenderingchange', fn, { once: true }) : fn();
         // add trackers with onCookieConsent(category, fn); fn runs only after consent, never during prerender
         const granted = new Set();
         const waiting = [];
-        window.onCookieConsent = (category, fn) => granted.has(category) ? whenVisible(fn) : waiting.push([category, fn]);
+        const onCookieConsent = (category, fn) => granted.has(category) ? whenVisible(fn) : waiting.push([category, fn]);
+        // ga4-only pages keep the hook private, so components can't add trackers
+        if (!ga4Only) window.onCookieConsent = onCookieConsent;
         const grant = (categories) => categories.forEach((c) => {
           if (granted.has(c)) return;
           granted.add(c);
@@ -217,7 +222,7 @@ const slug = Astro.params.slug;
           gtag('js', new Date());
           gtag('config', 'G-MZ9FDPFDF0');
         });
-        onCookieConsent('advertisement', () => {
+        if (!ga4Only) onCookieConsent('advertisement', () => {
           addScript('https://assets.apollo.io/micro/website-tracker/tracker.iife.js?nocache=' + Math.random().toString(36).substring(7),
             { onload: () => window.trackingFunctions.onLoad({ appId: '663ab6c9cee8810438906bab' }) });
         });
