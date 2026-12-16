@@ -1,0 +1,118 @@
+---
+publish_date: 2026-12-17
+title: Download FusionAuth With One Prompt
+description: The FusionAuth download page starts with a prompt for your coding agent, backed by a tested skill that installs FusionAuth and sets up a login-ready Application.
+authors: Nathan Contino
+categories: Product, News
+tags: agent skills, ai agent, download, install, docker, kickstart, developer tools, sandbox
+excerpt_separator: "{/* more */}"
+---
+
+Here's one way to try out an auth provider in 2026: open a terminal, start a coding agent, and type "set up auth for this app." Then watch the agent guess. It reads a marketing page, finds a download link, picks a ZIP file for the wrong platform, and eventually ends up with an admin password that it made up and promptly forgot.
+
+We'd rather your agent didn't guess. So we rebuilt the [FusionAuth download page](/download) around a single prompt that you can hand straight to your agent:
+
+```plaintext
+Install and run a FusionAuth server: fusionauth.io/SKILL.md
+```
+
+{/* more */}
+
+## What Your Agent Gets
+
+[`fusionauth.io/SKILL.md`](/SKILL.md) is a plain markdown file: the `install-fusionauth-docker` skill from our [agent skills repository](https://github.com/FusionAuth/fusionauth-skills). Any agent that can fetch a URL and run shell commands can follow the skill. You don't need to install a plugin first.
+
+The skill walks your agent through a local install with Docker Compose, including PostgreSQL and OpenSearch. Along the way, the agent:
+
+* Checks for a POSIX shell, `curl`, `openssl`, and a working Docker Compose, and tells you what to install when something is missing.
+* Asks you for an install directory (`~/fusionauth` by default) and an email address for the admin user.
+* Confirms that nothing else already listens on port `9011`.
+* Writes a [Kickstart](/docs/get-started/develop/kickstart) file that creates your admin user and a local development Application on the first start.
+* Generates random passwords and a client secret with `openssl`, and stores them in a `.env` file next to `docker-compose.yml`.
+* Waits for FusionAuth to report healthy before declaring victory.
+
+When the agent finishes, you can log in to the Admin UI at `http://localhost:9011/admin`, and you have an Application that accepts logins from any port on `localhost`. No clicking through setup wizards required.
+
+## Skills That Survive Real Agents
+
+Writing instructions for an agent is a lot like writing instructions for a very fast, very literal new hire. Anything you leave ambiguous, the agent fills in with its own creativity. And creativity is the last thing you want from the program writing your database password.
+
+So we tested the skills against several agents and fixed what broke. A few of the edge cases we caught:
+
+* A double-quoted admin email ran `$(...)` substitutions in the address. Fun for a security team, less fun for everyone else.
+* Running the skill a second time copied a fresh compose file over the old one, then generated new passwords that didn't match the existing database.
+* The health check loop exited `0` after a timeout, so an agent could cheerfully report success on a server that never started.
+
+The skill now runs safely more than once in the same directory. When FusionAuth from that directory already runs, the agent skips straight to the health check. When a step fails partway, the skill cleans up after itself, so a retry starts from a known state. The skills repository also includes evals for local installs, hosted instances, and API integrations, so we notice when a change breaks one of them.
+
+One more design choice worth calling out: the skills keep secrets away from the agent. When you add login to your app, the companion `integrate-fusionauth` skill asks you to copy the client secret from `.env` into your app's secrets file yourself. Your agent configures everything else, but the secret never passes through its context.
+
+## Add Login to Your App
+
+Installing FusionAuth is only half the job. To add login to an existing app, install both skills into your project:
+
+```shell-session
+npx skills add FusionAuth/fusionauth-skills
+```
+
+Then ask your agent to "add FusionAuth login to this app." The `integrate-fusionauth` skill detects your framework, connects your app with your framework's standard OpenID Connect library, and points the app at your local instance or a hosted one. For the full list of supported agents and options, see [Agent Skills](/docs/get-started/develop/agent-skills).
+
+## Prefer to Drive?
+
+Not everyone wants an agent in the driver's seat, and that's fine. The download page still covers every manual path, tucked into sections you can expand:
+
+* Docker and the [FusionAuth CLI](/docs/cli/), for a local instance that you connect to your own app.
+* [QuickStarts](/docs/quickstarts/), for a working example app in your language or framework.
+* CI/CD, with links to our [deployment docs](/docs/deploy/), Kubernetes, Terraform, and a pinned Docker image.
+
+Looking for a ZIP, DEB, or RPM package? Those still live on the [direct download page](/direct-download).
+
+The download page now lives in the same Astro site as our docs. That mostly matters to us, but it has one side effect you might enjoy: like every docs page, the download page has a markdown twin at [`/download.md`](/download.md), so agents can read the page without parsing HTML.
+
+## One More Thing: The Experimental Agent Sandbox
+
+Sometimes you don't want to install anything at all. Maybe you're evaluating FusionAuth on a locked-down laptop, or you want your agent to experiment somewhere that doesn't touch your machine.
+
+Today we're launching the experimental agent sandbox for exactly that. One unauthenticated API call gives your agent a temporary, isolated FusionAuth environment, with no sign-up required:
+
+```shell-session
+curl -X POST https://free-tier-control-plane-production.up.railway.app/v1/sandboxes
+```
+
+The response contains everything your agent needs to start an OpenID Connect login flow right away: an issuer URL, a client Id and client secret, a sandbox-scoped API key, and a `sandbox_token` for managing the sandbox later.
+
+An anonymous sandbox lasts 24 hours and holds up to 50 users. When you want more time, claim the sandbox by logging in with a FusionAuth account. Claiming proves that a human is behind the sandbox, and gets you the following:
+
+* 14 days instead of 24 hours
+* Up to 1,000 users instead of 50
+* Admin access to the sandbox in [Tenant Manager](/docs/users/tenant-manager)
+* Google and Facebook social login, with your own OAuth credentials
+* Light branding for the login page, such as a logo, button color, and font
+
+Sandboxes can't send email, claimed or not, so test email flows such as email verification on your own instance. When you outgrow the sandbox, export the sandbox's configuration as a Kickstart file, and apply the file to your own FusionAuth instance with the [FusionAuth CLI](/docs/cli/configuration#apply-a-kickstart-file).
+
+<Tabs>
+  <TabItem label="Agent">
+
+    Point your agent at the sandbox's `llms.txt` file, which explains the whole flow:
+
+    ```plaintext
+    Read https://free-tier-control-plane-production.up.railway.app/llms.txt, then create an experimental agent sandbox and add login to this app. Tell me when the sandbox is ready, and how to claim it.
+    ```
+
+    The agent creates the sandbox and configures your app with the sandbox's issuer and client. The API marks the claim instructions as text for the agent to relay to you word for word, so the agent passes along the claim link and what claiming gets you.
+
+  </TabItem>
+  <TabItem label="Human">
+
+    1. Open the [experimental agent sandbox](https://free-tier-control-plane-production.up.railway.app/).
+    1. Enter your app's redirect URI, choose a theme, and click <Breadcrumb>Create sandbox</Breadcrumb>.
+    1. The page shows the new sandbox as JSON. Copy **`client_secret`**, **`api_key`**, and **`sandbox_token`** somewhere safe, because the sandbox shows the values only once.
+    1. To claim the sandbox, open the **`claim_url`**, and log in or register with your FusionAuth account. The claim result includes a temporary password for Tenant Manager. Change the password in Tenant Manager's account settings.
+
+    To add login to your app, give **`issuer`** and **`client_id`** to your framework's OpenID Connect library, and keep **`client_secret`** in your app's secrets file. The library finds the login and token endpoints from the issuer.
+
+  </TabItem>
+</Tabs>
+
+The experimental agent sandbox can change at any time, so expect rough edges. Tell us what breaks and what you'd like the experimental agent sandbox to do next on the [community forum](/community/forum/). Want to see what FusionAuth can do beyond a sandbox? [Schedule a demo](/contact).

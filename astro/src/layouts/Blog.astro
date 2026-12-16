@@ -11,6 +11,7 @@ import { getCollection } from 'astro:content';
 import { getDateString } from 'src/tools/date';
 import { BlogContent } from 'src/tools/blog';
 import { pageTitle } from 'src/tools/pageTitle';
+import { blogImage } from 'src/tools/ogImage';
 
 interface Props {
   frontmatter: any;
@@ -28,8 +29,8 @@ const htmlTitle = frontmatter.htmlTitle || title;
 const markdownTitle = frontmatter.markdownTitle || undefined;
 const description = frontmatter.description || '';
 const canonicalUrl = frontmatter.canonicalUrl || '';
-const image = frontmatter.image || '/img/blogs/header-example.svg';
-const ogImage = frontmatter.ogImage || image;
+const image = await blogImage({ ...frontmatter, title });
+const ogImage = frontmatter.ogImage || frontmatter.image;
 const publishedDate = frontmatter.publish_date;
 const updatedDate = frontmatter.updated_date;
 
@@ -47,7 +48,7 @@ const blogPostingSchema = {
   '@type': 'BlogPosting',
   headline: title,
   ...(description && { description }),
-  image: origin + ogImage,
+  image: origin + (ogImage || image),
   datePublished: publishedDate?.toISOString(),
   ...(updatedDate && { dateModified: updatedDate.toISOString() }),
   author: authors.map(name => ({ '@type': 'Person', name })),
