@@ -124,6 +124,8 @@ const docsCollection = defineCollection({
     htmlTitle: z.string().optional(),
     markdownTitle: z.string().optional(),
     disableTOC: z.boolean().default(false),
+    // true loads no CookieYes, analytics, or ad scripts, for pages where visitors paste tokens or secrets
+    disableTracking: z.boolean().default(false),
     // true lists every API field in On this page, false lists none; unset lists fields when the page has at most 75
     tocFields: z.boolean().optional(),
     tags: z.string().optional(),

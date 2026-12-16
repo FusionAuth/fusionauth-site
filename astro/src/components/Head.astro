@@ -6,7 +6,7 @@ import { getOgImage } from 'src/tools/ogImage';
 interface Props {
   description?: string;
   enableBaseParent?: boolean;
-  enableGTM?: boolean;
+  enableTracking?: boolean;
   llmsTxtHref?: string;
   markdownTitle?: string;
   ogType?: string;
@@ -25,7 +25,7 @@ interface Props {
 const {
   description,
   enableBaseParent = false,
-  enableGTM = true,
+  enableTracking = true,
   llmsTxtHref = '/docs/.well-known/llms.txt',
   markdownTitle,
   ogType = 'website',
@@ -129,8 +129,7 @@ const slug = Astro.params.slug;
     title="Page Markdown Source" 
     href={Astro.url.pathname + "?format=md"} 
   />}
-  <link rel="preconnect" href="https://www.googletagmanager.com" />
-  <link rel="dns-prefetch" href="https://www.google-analytics.com" />
+  {isProd && enableTracking && <link rel="preconnect" href="https://cdn-cookieyes.com" />}
   <link rel="preconnect" href="https://CEDVXLJPHK-dsn.algolia.net" crossorigin />
   <link rel="dns-prefetch" href="https://CEDVXLJPHK-dsn.algolia.net" />
   <Font cssVariable="--font-inter-var" preload />
@@ -187,14 +186,42 @@ const slug = Astro.params.slug;
   <meta name="twitter:image" content={openGraphImageUrl}>
   <meta name="twitter:image:alt" content={ogImage.alt}>
 
-  {isProd && enableGTM &&
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-MZ9FDPFDF0" is:inline></script>
+  {isProd && enableTracking &&
     <script is:inline>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-      gtag('config', 'G-MZ9FDPFDF0');
+      (() => {
+        // runs fn once CookieYes reports consent for the category; never runs without consent
+        const granted = new Set();
+        const waiting = [];
+        window.onCookieConsent = (category, fn) => granted.has(category) ? fn() : waiting.push([category, fn]);
+        const grant = (categories) => categories.forEach((c) => {
+          if (granted.has(c)) return;
+          granted.add(c);
+          waiting.filter(([w]) => w === c).forEach(([, fn]) => fn());
+        });
+        document.addEventListener('cookieyes_consent_update', (e) => grant(e.detail.accepted));
+        document.addEventListener('cookieyes_banner_load', (e) => grant(Object.keys(e.detail.categories).filter((c) => e.detail.categories[c])));
+
+        const addScript = (src, onload) => {
+          const s = document.createElement('script');
+          s.async = true;
+          s.src = src;
+          if (onload) s.onload = onload;
+          document.head.appendChild(s);
+        };
+        onCookieConsent('analytics', () => {
+          addScript('https://www.googletagmanager.com/gtag/js?id=G-MZ9FDPFDF0');
+          window.dataLayer = window.dataLayer || [];
+          window.gtag = function () { dataLayer.push(arguments); };
+          gtag('js', new Date());
+          gtag('config', 'G-MZ9FDPFDF0');
+        });
+        onCookieConsent('advertisement', () => {
+          addScript('https://assets.apollo.io/micro/website-tracker/tracker.iife.js?nocache=' + Math.random().toString(36).substring(7),
+            () => window.trackingFunctions.onLoad({ appId: '663ab6c9cee8810438906bab' }));
+        });
+      })();
     </script>
+    <script is:inline async id="cookieyes" src="https://cdn-cookieyes.com/client_data/1ba3e11543637e969561cdc0/script.js"></script>
   }
 
   { enableBaseParent &&
