@@ -30,6 +30,8 @@ When `ForceAuthn=true`, FusionAuth begins the workflow with the equivalent OAuth
 When using `ForceAuthn=true`, the [[SAML]] service provider should verify the `AuthnInstant` in the Authn response to ensure authentication was forced.
 </Aside>
 
+A [[SAML]] login can start at the service provider or at FusionAuth. In an SP-initiated login, the service provider sends an authentication request to FusionAuth. In an IdP-initiated login, the user opens the FusionAuth **Initiate login URL**. FusionAuth then sends a SAML response to the service provider without a request. FusionAuth supports IdP-initiated login in version `1.41.0` and later. To allow IdP-initiated login, turn on **Enable IdP-initiated login** in the [Authentication Response](#authentication-response) settings.
+
 ## Host a SAML Identity Provider with FusionAuth
 
 To use FusionAuth as a [[SAML]] identity provider, you must enable and configure SAML for an Application.
@@ -124,9 +126,9 @@ Settings in this section configure how FusionAuth processes the [[SAML]] respons
     The complete documentation for this lambda can be found on the [SAML v2 response populate lambda documentation page](/docs/lambdas/tokens/samlv2-response-populate).
   </APIField>
   <APIField name="Enable IdP-initiated login" optional defaults="false" since="1.41.0">
-    When enabled, FusionAuth will be able to initiate a login request to a [[SAML]] v2 Service Provider.
+    When enabled, FusionAuth can start a login to a [[SAML]] v2 Service Provider.
 
-    Once enabled, open the View dialog or this application to view the integration URI. You will find this value in the view dialog in the [[SAML]] v2 Integration details, and the value will be named **Initiate login URL**:.
+    When you enable IdP-initiated login, find the **Initiate login URL** in the SAML v2 Integration details of the Application's view dialog. For more information, see [Endpoints](#endpoints).
 
     To choose where the user ends up after an IdP-initiated login, see [IdP-Initiated Login](#idp-initiated-login).
   </APIField>
@@ -281,7 +283,21 @@ In an SP-initiated login, `RelayState` doesn't choose the [[Assertion Consumer S
 
 ### IdP-Initiated Login
 
-An IdP-initiated login starts at the **Initiate login URL**, with no request from the service provider. To control where the user ends up, add `RelayState` or `redirect_uri` to the Initiate login URL. FusionAuth chooses the [[ACS]] URL and the `RelayState` to send in the following order:
+An IdP-initiated login starts at the **Initiate login URL**, with no request from the service provider. You can link to the Initiate login URL from a portal or dashboard. When the user opens the URL, FusionAuth shows the hosted login page. After the user logs in, FusionAuth POSTs the [[SAML]] response to the service provider's [[ACS]] URL.
+
+```mermaid title="FusionAuth starts the login and POSTs the SAML response to the service provider without an authentication request."
+sequenceDiagram
+    participant Browser
+    participant FusionAuth
+    participant SP as Service provider
+    Browser ->> FusionAuth : Open the Initiate login URL, with optional RelayState or redirect_uri
+    FusionAuth ->> Browser : Hosted login page
+    Browser ->> FusionAuth : User logs in
+    FusionAuth ->> Browser : Form that POSTs to the ACS URL
+    Browser ->> SP : SAMLResponse, and RelayState when FusionAuth sends one
+```
+
+To control where the user ends up, add `RelayState` or `redirect_uri` to the Initiate login URL. FusionAuth chooses the [[ACS]] URL and the `RelayState` to send in the following order:
 
 1. When the `RelayState` value matches a value in **Authorized redirect URLs**, FusionAuth sends the [[SAML]] response to that URL, and doesn't send a `RelayState`.
 1. When the `RelayState` value doesn't match, FusionAuth sends the value to the service provider unchanged. FusionAuth then picks the [[ACS]] URL from `redirect_uri`:
