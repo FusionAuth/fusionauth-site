@@ -1,6 +1,7 @@
 ---
 title: AI Authentication and Authorization
 datePublished: 2026-03-02
+dateModified: 2026-12-16
 description: "This article covers three common AI use cases: RAG, MCP and agentic systems. It also discusses how authentication and authorization interact with these use cases."
 tags: ai, authentication, authorization, oauth, mcp, ai agent identity, security, tokens
 author: Dan Moore
@@ -181,9 +182,31 @@ How deeply to carry the human identity depends on your needs. If you're doing au
 
 You implement this using signed JWTs, which ensure that the chain of identity is preserved through your system.
 
-FusionAuth doesn't currently support OAuth Token Exchange (RFC 8693), but the Vend JWT API achieves the same chain of identity semantics. If your identity provider supports token exchange natively, that's a standards-based alternative. 
+FusionAuth supports [OAuth Token Exchange](/docs/authorization/token-exchange) ([RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693)) in version `1.70.0` and later, on the Enterprise plan. When an agent exchanges a user's access token, the new token keeps the user in the `sub` claim and records the agent in the `act` claim. Each later exchange nests the previous actor inside `act`, so a sub-agent's token names the user and every agent before it. FusionAuth also records every exchange in the Token Exchange audit log.
 
-The FusionAuth Vend JWT API lets you create tokens that embed the originating user and propagate that identity as agents hand off work. The Vend JWT API can create an `act` claim, representing the actor in a delegation chain:
+Before an agent can exchange tokens, set up the following in FusionAuth:
+
+* Enable **Enable token exchange grant** in the Tenant's token exchange settings.
+* Create an Entity for each agent, and enable **Act as token exchange client** on the Entity of each agent that exchanges tokens.
+* Give the coordinator agent's Entity an Entity Grant on the document agent's Entity, so FusionAuth allows the exchange.
+
+For setup steps, see [Delegate Access With Token Exchange](/docs/authorization/token-exchange-delegation).
+
+The coordinator agent authenticates with its Entity's client credentials, and exchanges the user's access token for a token that targets the document agent:
+
+```shell-session title="Exchange the user's access token for a document agent token"
+curl -X POST https://your-fusionauth-instance.com/oauth2/token \
+  -u "coordinator-agent-client-id:coordinator-agent-client-secret" \
+  -d "grant_type=urn:ietf:params:oauth:grant-type:token-exchange" \
+  -d "subject_token=$USER_ACCESS_TOKEN" \
+  -d "subject_token_type=urn:ietf:params:oauth:token-type:access_token" \
+  -d "audience=document-agent-client-id" \
+  -d "intent=Gather business documents for account setup"
+```
+
+FusionAuth records the optional `intent` parameter in the audit log, so you can see what the agent tried to do.
+
+Without token exchange, the FusionAuth Vend JWT API offers a manual alternative. The Vend JWT API lets you create tokens that embed the originating user and propagate that identity as agents hand off work. With the Vend JWT API, you set the `act` claim yourself:
 
 ```javascript
 import { FusionAuthClient } from '@fusionauth/typescript-client';
@@ -340,7 +363,7 @@ await client.upsertEntityGrant(coordinatorId, {
 });
 ```
 
-After this configuration, requests use the client credentials grant to ensure the calling agent has permission to call the recipient agent. Then the JWT vend API mentioned above is used to preserve the chain of identity, using audit logs.
+After this configuration, requests use the client credentials grant to ensure the calling agent has permission to call the recipient agent. Token exchange or the Vend JWT API preserves the chain of identity, and the audit log records each step.
 
 The audit logging captures the action in both the `reason` and `data` fields because `reason` is searchable, but `data` stores proper JSON. The actual shape of the stored data is application specific.
 
