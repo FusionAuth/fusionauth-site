@@ -189,14 +189,16 @@ const slug = Astro.params.slug;
   {isProd && enableTracking &&
     <script is:inline>
       (() => {
-        // runs fn once CookieYes reports consent for the category; never runs without consent
+        // prerendered pages wait until the visitor opens them, so unvisited pages never count
+        const whenVisible = (fn) => document.prerendering ? document.addEventListener('prerenderingchange', fn, { once: true }) : fn();
+        // add trackers with onCookieConsent(category, fn); fn runs only after consent, never during prerender
         const granted = new Set();
         const waiting = [];
-        window.onCookieConsent = (category, fn) => granted.has(category) ? fn() : waiting.push([category, fn]);
+        window.onCookieConsent = (category, fn) => granted.has(category) ? whenVisible(fn) : waiting.push([category, fn]);
         const grant = (categories) => categories.forEach((c) => {
           if (granted.has(c)) return;
           granted.add(c);
-          waiting.filter(([w]) => w === c).forEach(([, fn]) => fn());
+          waiting.filter(([w]) => w === c).forEach(([, fn]) => whenVisible(fn));
         });
         document.addEventListener('cookieyes_consent_update', (e) => grant(e.detail.accepted));
         document.addEventListener('cookieyes_banner_load', (e) => {
@@ -205,13 +207,9 @@ const slug = Astro.params.slug;
           document.documentElement.classList.add('cky-ready');
         });
 
-        const addScript = (src, onload) => {
-          const s = document.createElement('script');
-          s.async = true;
-          s.src = src;
-          if (onload) s.onload = onload;
-          document.head.appendChild(s);
-        };
+        const addScript = (src, attrs) => document.head.appendChild(Object.assign(document.createElement('script'), { async: true, src, ...attrs }));
+        // cookieyes waits too, so prerendered pages make no third-party calls
+        whenVisible(() => addScript('https://cdn-cookieyes.com/client_data/1ba3e11543637e969561cdc0/script.js', { id: 'cookieyes' }));
         onCookieConsent('analytics', () => {
           addScript('https://www.googletagmanager.com/gtag/js?id=G-MZ9FDPFDF0');
           window.dataLayer = window.dataLayer || [];
@@ -221,11 +219,10 @@ const slug = Astro.params.slug;
         });
         onCookieConsent('advertisement', () => {
           addScript('https://assets.apollo.io/micro/website-tracker/tracker.iife.js?nocache=' + Math.random().toString(36).substring(7),
-            () => window.trackingFunctions.onLoad({ appId: '663ab6c9cee8810438906bab' }));
+            { onload: () => window.trackingFunctions.onLoad({ appId: '663ab6c9cee8810438906bab' }) });
         });
       })();
     </script>
-    <script is:inline async id="cookieyes" src="https://cdn-cookieyes.com/client_data/1ba3e11543637e969561cdc0/script.js"></script>
   }
 
   { enableBaseParent &&
