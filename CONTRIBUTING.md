@@ -221,7 +221,7 @@ The schema lives in `astro/src/content.config.js`. `title` and `description` are
 | `excludeFromNav` | Set to `true` to hide the page from `ChildCards` and `PageNav`. The page still builds. |
 | `icon`, `darkIcon`, `cardImage` | Images for card grids. |
 | `disableTOC` | Hides the table of contents. |
-| `disableTracking` | Set to `true` on every page where readers enter or paste sensitive data, such as tokens, secrets, or API keys. The page then loads no CookieYes, analytics, or ad scripts. The dev tools set the flag. Every page under `/docs/apis/` skips tracking without the flag, because the Try it panel accepts an API key. An `.astro` page without front matter passes `enableTracking={false}` to `Head` instead. |
+| `disableTracking` | Set to `true` on every page where readers enter or paste sensitive data, such as tokens, secrets, or API keys. The page then loads no CookieYes, analytics, or ad scripts. The dev tools set the flag. Pages that show the Try it panel, such as the API reference, skip tracking without the flag. An `.astro` page without front matter passes `enableTracking={false}` to `Head` instead. |
 | `tocFields` | On this page lists each API field when the page has 75 fields or fewer. Set to `true` to list the fields on a longer page, or `false` to leave them out. To list one block's fields on a longer page, use `<APIBlock toc>`. |
 | `canonicalUrl` | Overrides the canonical URL. |
 
