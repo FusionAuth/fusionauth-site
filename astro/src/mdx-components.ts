@@ -22,6 +22,7 @@ type Components = {
   ExtractedCode: typeof import('astro-better-code-snippet-extractor/ExtractedCode.astro').default;
   Tabs: typeof import('astro-better-tabs/Tabs.astro').default;
   TabItem: typeof import('astro-better-tabs/TabItem.astro').default;
+  AgentPrompt: typeof import('astro-better-code-blocks/AgentPrompt.astro').default;
   Details: typeof import('astro-better-details/Details.astro').default;
   Steps: typeof import('astro-better-steps').Steps;
   Table: typeof import('astro-better-tables/Table.astro').default;
