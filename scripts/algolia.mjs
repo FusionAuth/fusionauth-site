@@ -170,8 +170,20 @@ async function reindex(target) {
   const api = crawlerApi();
   await api('POST', `/1/crawlers/${target.crawlerId}/reindex`);
   console.log(`${target.name}: crawl started. Search keeps serving the old records until the crawl ends.`);
+  // The crawl runs on Algolia's side, so a failed status check doesn't stop
+  // it. Retry a few failed checks in a row before giving up on the wait.
+  let failures = 0;
   for (let n = 0; ; n++) {
-    const crawler = await api('GET', `/1/crawlers/${target.crawlerId}`);
+    let crawler;
+    try {
+      crawler = await api('GET', `/1/crawlers/${target.crawlerId}`);
+      failures = 0;
+    } catch (err) {
+      if (++failures === 5) throw err;
+      console.log(`${target.name}: status check failed (${err.message}), retrying.`);
+      await sleep(POLL_MS || 15000);
+      continue;
+    }
     if (!crawler.reindexing) {
       if (crawler.blocked) throw new Error(`${target.name}: the crawler blocked the crawl: ${JSON.stringify(crawler.blockingError)}`);
       console.log(`${target.name}: crawl ended at ${crawler.lastReindexEndedAt}.`);

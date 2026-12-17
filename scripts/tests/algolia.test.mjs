@@ -57,6 +57,10 @@ function startMock({ staging } = {}) {
       const [, id, sub = ''] = m;
       if (req.method !== 'GET') state.writes.push({ method: req.method, id, sub, body: raw ? JSON.parse(raw) : null });
       if (req.method === 'GET' && sub === '') {
+        if (state.failNextPoll) {
+          state.failNextPoll = false;
+          return send(503, { message: 'temporarily unavailable' });
+        }
         if (state.reindexPolls > 0) state.reindexPolls--;
         return send(200, { config: live[id], reindexing: state.reindexPolls > 0, blocked: false, lastReindexEndedAt: '2026-12-17T00:00:00Z' });
       }
@@ -67,6 +71,7 @@ function startMock({ staging } = {}) {
       if (req.method === 'GET' && sub === '/tasks/task-1') return send(200, { pending: false });
       if (req.method === 'POST' && sub === '/reindex') {
         state.reindexPolls = 3;
+        state.failNextPoll = true;
         return send(200, { taskId: 'reindex-1' });
       }
       return send(404, { message: `no mock for ${req.method} ${p}` });
@@ -151,12 +156,13 @@ test('--staging deploys to the staging crawler, with every index name pointed at
   assert.deepEqual(state.live[PROD_ID], { ...seedConfig(), apiKey: SECRET }, 'prod is unchanged');
 });
 
-test('reindex starts a crawl and waits until it ends', async () => {
+test('reindex starts a crawl and waits until it ends, through a failed status check', async () => {
   const { server, state, port } = await startMock();
   const r = await run(port, ['reindex']);
   server.close();
   assert.equal(r.code, 0, r.out);
   assert.deepEqual(state.writes.map((w) => `${w.method} ${w.sub}`), ['POST /reindex']);
+  assert.match(r.out, /status check failed .* retrying/);
   assert.match(r.out, /crawl ended at/);
 });
 
