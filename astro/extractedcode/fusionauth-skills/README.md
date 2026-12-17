@@ -1,5 +1,8 @@
 # FusionAuth
 
+> [!WARNING]
+> This repository is generated from content that lives at [github.com/FusionAuth/fusionauth-site](https://github.com/FusionAuth/fusionauth-site/tree/main/astro/extractedcode/fusionauth-skills). Changes to files here _will be overwritten by that automation_. File an issue or pull request with [fusionauth-site](https://github.com/FusionAuth/fusionauth-site) instead.
+
 Install [FusionAuth](https://fusionauth.io) on your machine, add FusionAuth login to your app, and get answers about FusionAuth from the official docs.
 
 The plugin contains the following components:
@@ -31,7 +34,3 @@ The integration skill loads the public FusionAuth login page at `http://localhos
 The MCP server sends your questions to `https://ai.fusionauth.io/mcp/docs?client=plugin`. The MCP server needs no account or sign-in.
 
 For how FusionAuth handles your data, see the [FusionAuth Privacy Policy](https://fusionauth.io/privacy-policy).
-
-## Source
-
-FusionAuth maintains this plugin in the [FusionAuth docs repository](https://github.com/FusionAuth/fusionauth-site/tree/main/astro/extractedcode/fusionauth-skills). Changes to this repository come from that folder, so open issues and pull requests there.

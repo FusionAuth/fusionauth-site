@@ -7,19 +7,20 @@ import {
 } from 'astro-better-release-notes';
 import ReleaseNotesItem from './ReleaseNotesItem.astro';
 import { releaseCategories, impactFilters } from 'src/tools/docs/releaseCategories';
+import { compareVersionsDesc } from 'src/tools/docs/parseReleaseItems';
 
 export { getCategoryColor, getCategoryLabel };
 
 const allUpdates = await getCollection('releases');
-const sorted = allUpdates.sort((a, b) => {
-  const dateDiff = b.data.date.valueOf() - a.data.date.valueOf();
-  if (dateDiff !== 0) return dateDiff;
-  return b.data.version.localeCompare(a.data.version, undefined, { numeric: true });
-});
+// version order, so a same-day patch to an older line sits under its own minor
+const sorted = allUpdates.sort((a, b) => compareVersionsDesc(a.data.version, b.data.version));
 
 // release-notes.md keeps the releases from the year before the newest release, and links to the rest
 const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
-const recent = sorted.filter(item => sorted[0].data.date.valueOf() - item.data.date.valueOf() < YEAR_MS).length;
+const newest = Math.max(...sorted.map(item => item.data.date.valueOf()));
+// markdownSections takes the first n, so stop at the first release over a year old
+const firstOld = sorted.findIndex(item => newest - item.data.date.valueOf() >= YEAR_MS);
+const recent = firstOld === -1 ? sorted.length : firstOld;
 
 const updates = await Promise.all(
   sorted.map(async item => {
