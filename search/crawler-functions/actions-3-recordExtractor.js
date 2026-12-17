@@ -76,6 +76,19 @@
         // Strip structural IDs so DocSearch doesn't create weird structural anchors (e.g., #layout-outer)
         $("#layout-outer, main, article").removeAttr("id");
         
+        // Many API pages document the same field (user.email appears on a
+        // dozen pages). When matches tie, pageRank decides the order, so rank
+        // the pages most readers want first: core resources, then the create,
+        // retrieve, and update operations.
+        const apiPath = new URL(url).pathname.replace(/^\/docs\/apis\/?/, "");
+        const [resource = "", operation = ""] = apiPath.split("/");
+        const resourceRank = {
+          users: 10, login: 9, registrations: 8, jwt: 8, applications: 7,
+          tenants: 6, oauth: 6, "two-factor": 5, passwordless: 5,
+        }[resource] || 0;
+        const verb = operation.split("-")[0];
+        const operationRank = { create: 5, retrieve: 4, update: 3, search: 2 }[verb] || 0;
+
         // Extract records
         const records = helpers.docsearch({
           recordProps: {
@@ -83,7 +96,7 @@
               selectors: "[data-docsearch-noop]",
               defaultValue: "API Reference",
             },
-            pageRank: 10,
+            pageRank: 10 + resourceRank + operationRank,
             lvl1: ["header h1", "article h1", "main h1", "h1", "head > title"],
             lvl2: ["article h2", "main h2", "h2"],
             lvl3: ["article h3", "main h3", "h3"],
