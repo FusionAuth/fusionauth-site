@@ -23,3 +23,11 @@ const sectionLabel = async (pathname: string): Promise<string> => {
 export async function getOgImage(pathname: string, title: string, source?: string) {
   return renderOgImage({ title, label: await sectionLabel(pathname), source });
 }
+
+/** A blog post's header image, or the post's generated title card when the post has none. */
+export async function blogImage(data: { image?: string; htmlTitle?: string; title: string }) {
+  if (data.image) return data.image;
+  // dev never serves title cards, only builds render them
+  if (import.meta.env.DEV) return '/img/blogs/header-example.svg';
+  return (await getOgImage('/blog/', data.htmlTitle || data.title)).url;
+}
