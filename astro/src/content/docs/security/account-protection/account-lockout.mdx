@@ -39,19 +39,32 @@ For example, the below settings will allow five failed attempts in sixty seconds
 
 ## What Happens When The Account is Locked
 
-When a user account has been locked by this mechanism, they'll be able to sign in after the duration has elapsed. All login paths will be locked. This user will not be able to log in using the FusionAuth login pages, and any [[login API]] access will return a 4xx error, as specified in the [Login API docs](/docs/apis/login/).
+When a user account has been locked by this mechanism, they'll be able to sign in after the duration has elapsed. All login paths will be locked. This user will not be able to log in using the FusionAuth login pages. The [[login API]] returns a `409` status code with the action that prevents login, even when the user enters the correct password. For more information, see the [Login API](/docs/apis/login/).
 
 This is what a user will see if the standard FusionAuth OAuth theme is used:
 
 <Screenshot id="authenticate-account-lock-user-view" url="/oauth2/authorize?client_id=e9fdb985-9173-4e01-9d73-ac2d60d1dc8e&response_type=code&redirect_uri=https%3A%2F%2Fexample.com&prompt=login" alt="What the user sees when they try to log in to a locked account" />
 
-Since this is a temporary action, the user details screen in the Admin UI will not display a red lock. That is reserved for locks not applied by the user action rules, such as by users that have been [soft deleted](/docs/apis/users/delete).
+Since this is a temporary action, the user details screen in the Admin UI will not display a red lock. That is reserved for locks not applied by the user action rules, such as by users that have been [soft deleted](/docs/apis/users/delete). The <Breadcrumb>Lock account</Breadcrumb> action in the Admin UI deactivates the user. For a deactivated user, the Login API returns a `423` status code with an empty body.
+
+The login pages show a different message for each kind of lock. To customize the messages, edit the following keys in your theme's messages:
+
+* `[LoginPreventedException]` for a lockout from failed login attempts or another user action that prevents login.
+* `[UserLockedException]` for a deactivated user.
+
+To show the same message for every failed login, so the page doesn't reveal which accounts exist, see [Account Enumeration](/docs/security/account-protection/account-enumeration).
 
 An administrator can manually remove or extend this lock. You can also modify the action applied to a user by using the [Actioning Users API](/docs/apis/actioning-users). Administrators can see the action under the user's <Breadcrumb>Current actions</Breadcrumb> tab.
 
 <Screenshot id="authenticate-account-lock-admin-view" width={1600} url="/admin/user/manage/00000000-0000-0000-0000-f30000000002#current-actions" showHash alt="What an admin sees when viewing a locked out user's account" height={1200}>
   <Highlight selector="#current-actions table" />
 </Screenshot>
+
+## Reset Failed Login Attempts
+
+FusionAuth counts failed login attempts for each user, and the count expires after the **Time period** in the tenant's failed authentication settings. Removing the lockout action doesn't reset the count, and neither does a successful login. Until the count expires, one more wrong password locks the user again.
+
+When **Cancel action on password reset** is enabled, a password reset removes the lockout and resets the count. To unlock a user without a password reset, remove the action with the [Actioning Users API](/docs/apis/actioning-users) or on the <Breadcrumb>Current actions</Breadcrumb> tab of the user. The user can then log in, but one wrong password locks the user again until the count expires.
 
 ## Webhooks
 
