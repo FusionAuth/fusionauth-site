@@ -66,16 +66,16 @@
     The number of days to retain [Token Exchange audit log](/docs/apis/system/search-the-token-exchange-audit-log) entries. The value must be between `1` and `31`. To implement a longer retention period, use a [webhook](/docs/events/).
   </APIField>
   <APIField name="systemConfiguration.trustedProxyConfiguration.trustPolicy" type="String" defaults="All" since="1.49.0">
-    This setting is used to resolve the client IP address for use in logging, webhooks, and IP-based access control when an `X-Forwarded-For` header is provided. Because proxies are free to rewrite the `X-Forwarded-For` header, an untrusted proxy could write a value that allowed it to bypass IP-based ACLs, or cause an incorrect IP address to be logged or sent to a webhook.
+    How FusionAuth resolves the client IP address from the `X-Forwarded-For` header. FusionAuth uses the client IP address for IP ACLs, login records, and webhook events. Any client can send an `X-Forwarded-For` header, so a forged value can bypass an IP ACL or put a wrong address in login records and webhook events.
 
     Valid values are:
-      * `All`: Consider all proxies in an `X-Forwarded-For` header to be trusted, and use the first address in the `X-Forwarded-For` header as the resolved address. This is less secure, and is provided for backwards compatibility.
-      * `OnlyConfigured`: Only trust proxies named in the `systemConfiguration.trustedProxyConfiguration.trusted` list. In this case, the first untrusted proxy found will be used as the client IP address.
+      * `All`: Use the leftmost address in the `X-Forwarded-For` header from any caller, so any client can choose the resolved address. Use `All` only in development.
+      * `OnlyConfigured`: Trust only the addresses in **`systemConfiguration.trustedProxyConfiguration.trusted`**. FusionAuth reads `X-Forwarded-For` only when the connection comes from a trusted proxy. FusionAuth then reads the header from right to left, skips trusted proxies, and uses the first untrusted address. When every address is trusted, FusionAuth uses the leftmost address.
+
+    For examples, see [Networking Configuration](/docs/deploy/harden/networking).
   </APIField>
   <APIField name="systemConfiguration.trustedProxyConfiguration.trusted" type="Array<String>" since="1.49.0">
-    An array of IP addresses, representing the set of trusted upstream proxies. This value will be accepted but ignored when **systemConfiguration.trustedProxyConfiguration.trustPolicy** is set to `All`.
-
-    Values may be specified as IPv4, or IPv6 format, and ranges of addresses are also accepted in CIDR notation.
+    An array of trusted proxy addresses. Write each address in IPv4 or IPv6 format, or write a range in CIDR notation, such as `10.0.0.0/24`. FusionAuth ignores the list when **`systemConfiguration.trustedProxyConfiguration.trustPolicy`** is `All`.
   </APIField>
 
   <APIField name="systemConfiguration.uiConfiguration.headerColor" type="String" optional>
