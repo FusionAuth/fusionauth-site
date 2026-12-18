@@ -145,12 +145,9 @@ When requesting the [hosted login pages](/docs/concepts/integration-points#hoste
 
 ### Locking FusionAuth Down
 
-You may want to allow access to FusionAuth only through the proxy to enhance a defense in depth strategy. There are a few options to do so:
+To accept traffic only through the proxy, block direct access to FusionAuth at the network level. Configure your firewall or security group so that only the proxy can reach the FusionAuth port, `9011` by default.
 
-* At the network level, using firewalls.
-* Using FusionAuth's IP ACL feature (only available in the Enterprise plan).
-
-In either case, disallow traffic to FusionAuth not originating from the proxy.
+Don't use an IP ACL for this job. Once you [trust your proxies](#trusting-proxies), an IP ACL checks the client behind the proxy, not the proxy, so an IP ACL that allows only the proxy blocks every request. Use IP ACLs to limit which clients can reach a login page or use an API Key. For more information, see [IP ACLs and Trusted Proxies](/docs/deploy/harden/networking#ip-acls-and-trusted-proxies).
 
 ### Restricting the Admin UI
 
@@ -174,7 +171,21 @@ If you also want a `Content-Security-Policy`, deploy it as `Content-Security-Pol
 
 ## Trusting Proxies
 
-When running behind a proxy, FusionAuth uses the `X-Forwarded-For` header to resolve the client's IP address. To prevent man-in-the-middle attacks or IP spoofing via the `X-Forwarded-For` header, FusionAuth allows you to specify a list of trusted proxies. See the [networking configuration](/docs/deploy/harden/networking) section for more information.
+Behind a proxy, FusionAuth reads the client IP address from the `X-Forwarded-For` header. By default, FusionAuth trusts the header from any caller, so a client can forge the header and choose the IP address that IP ACLs, login records, and webhooks see. To use only the entries your proxies add:
+
+<Steps>
+
+1. Configure each proxy to append the address the proxy received the request from to `X-Forwarded-For`. When your outermost proxy can replace the header instead, replace the header there, so forged entries never reach FusionAuth.
+1. Navigate to <Breadcrumb>Settings -> System -> Networking</Breadcrumb>.
+1. Set **Trust policy** to `Only Configured`.
+1. In **Trusted proxies**, list the address or CIDR range of every proxy in front of FusionAuth, including the load balancer that connects to FusionAuth.
+1. Click <IconButton icon="save" />.
+
+</Steps>
+
+To confirm the result, log in through the proxy, then open the user in the Admin UI. The <Breadcrumb>Recent logins</Breadcrumb> tab shows your public IP address, not the address of a proxy.
+
+For how FusionAuth picks the address, and for examples, see [Networking Configuration](/docs/deploy/harden/networking).
 
 ## Terminate TLS at FusionAuth
 
