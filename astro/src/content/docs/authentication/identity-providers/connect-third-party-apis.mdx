@@ -1,0 +1,256 @@
+---
+title: Connect Third-Party APIs
+htmlTitle: Connect Third-Party APIs for Logged-In Users
+description: Learn how to let logged-in users connect Google Calendar and Google Drive, and store each refresh token in FusionAuth.
+order: 16
+tags: idp, identity provider, link, pending link, refresh token, authorization hub, google, third-party api, oauth, complete login
+relatedPinFirst: concepts/patterns/authorization-hub
+---
+
+A user who already logs in to your application can connect a third-party account, so that your application can call a third-party API for the user. FusionAuth stores the third-party [[Refresh Token::refresh token]] on an [[Account Link::Identity Provider Link]] between the user and an Identity Provider. Your application reads the refresh token from the link when the application needs to call the API.
+
+This guide connects Google Calendar and Google Drive for a user who logs in with a password. Each Google service has a separate OpenID Connect Identity Provider with a separate scope. The user grants Calendar access and Drive access separately, and FusionAuth stores a separate refresh token for each service.
+
+The guide uses the OpenID Connect Identity Provider instead of the Google Identity Provider. FusionAuth supports one Google Identity Provider, and one Identity Provider can't hold a separate token for each scope.
+
+## How the Connection Works
+
+The [[hosted login pages]] log a user in, so the hosted login pages don't fit a user who is already logged in. With an [[SSO session]], a request with an `idp_hint` logs the user in again without a redirect to Google. Your application runs the Google authorization request instead, then hands the authorization code to the Complete Login API:
+
+```mermaid title="Your application connects Google Calendar for a logged-in user and stores the refresh token in FusionAuth."
+sequenceDiagram
+    participant User as User's Browser
+    participant App as Your Application
+    participant Google
+    participant FusionAuth
+    User ->> App : Clicks Connect Google Calendar
+    App ->> User : Redirects to Google with the Calendar scope
+    User ->> Google : Grants access
+    Google ->> User : Redirects to the app with an authorization code
+    User ->> App : Requests the callback URL
+    App ->> FusionAuth : Calls Complete Login with the code
+    FusionAuth ->> Google : Exchanges the code for tokens
+    FusionAuth ->> App : Returns a pending link Id
+    App ->> FusionAuth : Completes the pending link for the logged-in user
+    FusionAuth ->> App : Returns the link, with the refresh token
+```
+
+FusionAuth exchanges the code with Google and calls the Google UserInfo endpoint. The Identity Provider uses the `Create a pending link` linking strategy, so FusionAuth doesn't create or log in a user. FusionAuth returns a pending link Id instead. Your application then links the pending link to the user who is logged in. FusionAuth copies the Google refresh token into the link.
+
+The Identity Providers are enabled for a separate connector Application, not for your main Application. FusionAuth shows a login button on the hosted login pages for each Identity Provider that an Application enables. The connector Application keeps the Calendar and Drive buttons off the login page of your main Application.
+
+## Prerequisites
+
+* A FusionAuth Application that users log in to, and a user who can log in to the Application.
+* An [[API Key::API key]] with permission to call the `/api/application`, `/api/identity-provider`, `/api/identity-provider/login`, and `/api/identity-provider/link` endpoints.
+* A Google Cloud project with the Google Calendar API and the Google Drive API enabled.
+* A Google OAuth client of type `Web application`. Add the callback URL of your application to the client's authorized redirect URIs, for example `https://app.example.com/connect/callback`. Use your application's callback URL, not the FusionAuth `/oauth2/callback` URL.
+
+## Connect Google Calendar and Google Drive
+
+<Steps>
+
+1. Create the connector Application in the same Tenant as your main Application:
+
+   ```shell-session
+   curl -X POST "https://auth.example.com/api/application/631ecd9d-8d40-4c13-8277-80cedb8236e3" \
+     -H "Authorization: $API_KEY" \
+     -H "Content-Type: application/json" \
+     -d '{"application": {"name": "Google Connector"}}'
+   ```
+
+   The connector Application needs no OAuth settings. Users don't log in to the connector Application.
+
+1. Create an OpenID Connect Identity Provider for Google Calendar. Set **`linkingStrategy`** to `CreatePendingLink`, and enable the Identity Provider only for the connector Application. Set **`createRegistration`** to `false`, so FusionAuth doesn't register users for the connector Application:
+
+   ```shell-session
+   curl -X POST "https://auth.example.com/api/identity-provider/0d5b1a0f-6d0e-4b4e-9a3b-2c0d1c5e7a01" \
+     -H "Authorization: $API_KEY" \
+     -H "Content-Type: application/json" \
+     -d '{
+       "identityProvider": {
+         "type": "OpenIDConnect",
+         "name": "Google Calendar",
+         "buttonText": "Connect Google Calendar",
+         "enabled": true,
+         "linkingStrategy": "CreatePendingLink",
+         "applicationConfiguration": {
+           "631ecd9d-8d40-4c13-8277-80cedb8236e3": {
+             "enabled": true,
+             "createRegistration": false
+           }
+         },
+         "oauth2": {
+           "client_id": "'"$GOOGLE_CLIENT_ID"'",
+           "client_secret": "'"$GOOGLE_CLIENT_SECRET"'",
+           "clientAuthenticationMethod": "client_secret_post",
+           "issuer": "https://accounts.google.com",
+           "scope": "openid email https://www.googleapis.com/auth/calendar.readonly"
+         }
+       }
+     }'
+   ```
+
+   FusionAuth reads the Google endpoints from the issuer's discovery document.
+
+1. Create a second Identity Provider for Google Drive. Use a different Id, set **`name`** to `Google Drive`, and set **`scope`** to `openid email https://www.googleapis.com/auth/drive.readonly`. Both Identity Providers can use the same Google OAuth client.
+
+1. When the user clicks Connect Google Calendar, redirect the browser to Google. Request the Calendar scope plus `openid email`, so FusionAuth can read the Google user from the UserInfo endpoint. Add `access_type=offline` and `prompt=consent`, so Google returns a refresh token:
+
+   ```javascript
+   import crypto from 'node:crypto';
+
+   const services = {
+     calendar: {
+       identityProviderId: '0d5b1a0f-6d0e-4b4e-9a3b-2c0d1c5e7a01',
+       scope: 'openid email https://www.googleapis.com/auth/calendar.readonly',
+     },
+     drive: {
+       identityProviderId: '9e2c4f6a-1b3d-4e5f-8a7b-6c5d4e3f2a10',
+       scope: 'openid email https://www.googleapis.com/auth/drive.readonly',
+     },
+   };
+
+   app.get('/connect/:service', (req, res) => {
+     const service = services[req.params.service];
+     const state = crypto.randomBytes(32).toString('base64url');
+     req.session.connect = { state, service: req.params.service };
+
+     const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+     url.search = new URLSearchParams({
+       client_id: process.env.GOOGLE_CLIENT_ID,
+       redirect_uri: 'https://app.example.com/connect/callback',
+       response_type: 'code',
+       scope: service.scope,
+       access_type: 'offline',
+       prompt: 'consent',
+       state,
+     });
+     res.redirect(url.toString());
+   });
+   ```
+
+   FusionAuth overwrites the token on the link every time the user connects the service. Without `prompt=consent`, Google returns a refresh token only the first time the user grants access. A later connection then replaces the stored refresh token with an empty value.
+
+1. In the callback handler, check the `state` parameter. Then call the Complete Login API with the connector Application Id, the Identity Provider Id, the authorization code, and the same redirect URI. Set **`noJWT`** to `true`, because your application doesn't need FusionAuth tokens for the connector Application:
+
+   ```javascript
+   const FUSIONAUTH_URL = 'https://auth.example.com';
+   const CONNECTOR_APPLICATION_ID = '631ecd9d-8d40-4c13-8277-80cedb8236e3';
+
+   async function fusionAuth(path, body) {
+     const response = await fetch(`${FUSIONAUTH_URL}${path}`, {
+       method: 'POST',
+       headers: { 'Authorization': process.env.FUSIONAUTH_API_KEY, 'Content-Type': 'application/json' },
+       body: JSON.stringify(body),
+     });
+     const text = await response.text();
+     return { status: response.status, body: text ? JSON.parse(text) : null };
+   }
+
+   app.get('/connect/callback', async (req, res) => {
+     const connect = req.session.connect;
+     delete req.session.connect;
+     if (!connect || req.query.state !== connect.state || !req.query.code) {
+       return res.status(400).send('Invalid connection request');
+     }
+
+     const login = await fusionAuth('/api/identity-provider/login', {
+       applicationId: CONNECTOR_APPLICATION_ID,
+       identityProviderId: services[connect.service].identityProviderId,
+       noJWT: true,
+       data: { code: req.query.code, redirect_uri: 'https://app.example.com/connect/callback' },
+     });
+
+     if (login.status === 232) {
+       const link = await fusionAuth('/api/identity-provider/link', {
+         pendingIdPLinkId: login.body.pendingIdPLinkId,
+         identityProviderLink: { userId: req.session.userId },
+       });
+       return link.status === 200 ? res.redirect('/settings') : res.status(500).send('Connection failed');
+     }
+
+     if ((login.status === 200 || login.status === 202) && login.body.user.id === req.session.userId) {
+       return res.redirect('/settings');
+     }
+
+     if (login.status === 200 || login.status === 202) {
+       return res.status(409).send('This Google account is connected to a different user');
+     }
+     res.status(500).send('Connection failed');
+   });
+   ```
+
+   `req.session.userId` holds the FusionAuth user Id of the logged-in user. Complete Login returns one of the following status codes:
+
+   * `232` when the Google account has no link for the Identity Provider. The response contains a **`pendingIdPLinkId`**. Complete the pending link for the logged-in user, and FusionAuth stores the refresh token on the new link.
+   * `202` when the Google account already has a link. FusionAuth updates the token on the existing link and returns the linked user. FusionAuth returns `202` because the user has no Registration for the connector Application. Other settings can return `200`.
+   * Another status code when the login fails. For the full list of status codes, see [Complete an OpenID Connect Login](/docs/apis/identity-providers/openid-connect#complete-an-openid-connect-login).
+
+   When the Google account is already linked to a different FusionAuth user, Complete Login returns the other user. Compare **`user.id`** with the logged-in user, and reject the connection when the Ids don't match. FusionAuth has already stored the new refresh token on the other user's link by then, but the token belongs to the same Google account.
+
+</Steps>
+
+## Confirm the Connections
+
+Retrieve the user's links:
+
+```shell-session
+curl "https://auth.example.com/api/identity-provider/link?userId=$USER_ID" \
+  -H "Authorization: $API_KEY"
+```
+
+The response lists one link for each connected service. Each link has the Identity Provider Id and a **`token`** with the Google refresh token. The same Google account connected for both services has two links with two different tokens.
+
+## Call the Google API
+
+To call a Google API, retrieve the link for the service, exchange the refresh token with Google for an access token, and send the access token to the API:
+
+```javascript
+async function callGoogleCalendar(userId) {
+  const response = await fetch(`${FUSIONAUTH_URL}/api/identity-provider/link?identityProviderId=${services.calendar.identityProviderId}&userId=${userId}`, {
+    headers: { 'Authorization': process.env.FUSIONAUTH_API_KEY },
+  });
+  const { identityProviderLinks } = await response.json();
+  const refreshToken = identityProviderLinks[0]?.token;
+  if (!refreshToken) {
+    throw new Error('Google Calendar is not connected');
+  }
+
+  const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    body: new URLSearchParams({
+      client_id: process.env.GOOGLE_CLIENT_ID,
+      client_secret: process.env.GOOGLE_CLIENT_SECRET,
+      grant_type: 'refresh_token',
+      refresh_token: refreshToken,
+    }),
+  });
+  if (!tokenResponse.ok) {
+    throw new Error('Google Calendar access expired or was revoked');
+  }
+  const { access_token } = await tokenResponse.json();
+
+  const calendars = await fetch('https://www.googleapis.com/calendar/v3/users/me/calendarList', {
+    headers: { 'Authorization': `Bearer ${access_token}` },
+  });
+  return calendars.json();
+}
+```
+
+When the Google token request fails, the user revoked access or the refresh token expired. Ask the user to connect the service again.
+
+<Aside type="caution" title="Google refresh tokens expire after 7 days in testing">
+While the Google OAuth consent screen has the publishing status `Testing`, Google refresh tokens for the Calendar and Drive scopes expire after 7 days. Publish the consent screen before production.
+</Aside>
+
+## Disconnect a Service
+
+To disconnect a service, delete the link. The delete request needs the **`identityProviderUserId`** from the link:
+
+```shell-session
+curl -X DELETE "https://auth.example.com/api/identity-provider/link?identityProviderId=$IDENTITY_PROVIDER_ID&identityProviderUserId=$GOOGLE_USER_ID&userId=$USER_ID" \
+  -H "Authorization: $API_KEY"
+```
+
+Deleting the link removes the refresh token from FusionAuth, but Google still honors the token. To end access at Google too, send the refresh token to `https://oauth2.googleapis.com/revoke` before you delete the link. For the other Link API operations, see [Links](/docs/apis/identity-providers/links).
