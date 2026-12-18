@@ -241,3 +241,7 @@ The `astro-better-gen-markdown-pages` integration also writes the docs, articles
   * Add a behavior in CloudFront. You'll need to submit a PR in [fusionauth-site-infra](https://github.com/FusionAuth/fusionauth-site-infra/).
 
 For the first two, `scripts/check-redirects.mjs` works out what a diff needs and prints the exact entries. It also flags trailing-slash keys, redirects whose target no page serves, and missing or stale `indexPaths` entries anywhere in the tree, not only in the diff. It defaults to your working tree; pass `--base origin/main` to check a whole branch, and `--write` to apply what it found. The `Check redirects` GitHub action runs it on every PR that touches content, and fails with the same output.
+
+## Search
+
+[`search/`](search/README.md) is the source of truth for the Algolia crawler behind the docs search. A merge to `main` deploys crawler changes, and the `Search reindex` action crawls the site on demand.
