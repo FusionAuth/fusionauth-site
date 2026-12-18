@@ -1,0 +1,52 @@
+# Shows on each PR what a merge would change in the live Algolia crawler config.
+# Same as running `node --env-file=.env scripts/algolia.mjs plan` locally.
+# See search/README.md.
+
+name: Search config plan
+
+on:
+  pull_request:
+    paths:
+      - 'search/**'
+      - 'scripts/algolia.mjs'
+      - 'scripts/tests/algolia.test.mjs'
+      - '.github/workflows/search-*.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    env:
+      CRAWLER_USER_ID: ${{ secrets.CRAWLER_USER_ID }}
+      CRAWLER_API_KEY: ${{ secrets.CRAWLER_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Test the script
+        run: node --test scripts/tests/algolia.test.mjs
+
+      # PRs from forks get no secrets, so they skip the plan
+      - name: Plan
+        run: |
+          set -o pipefail
+          {
+            echo '## Search config plan'
+            echo
+            if [ -z "$CRAWLER_USER_ID" ]; then
+              echo 'Skipped: this run has no crawler credentials (PRs from forks get no secrets).'
+            else
+              echo '```diff'
+              scripts/algolia.mjs plan
+              echo '```'
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"

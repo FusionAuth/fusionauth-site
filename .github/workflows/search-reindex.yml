@@ -1,0 +1,46 @@
+# Crawls the site again, so that search results pick up new pages and the
+# latest crawler config. Run it by hand after a crawler config change. Search
+# keeps serving the old records until the crawl ends. See search/README.md.
+
+name: Search reindex
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: which index to rebuild
+        type: choice
+        options:
+          - prod
+          - staging
+        default: prod
+
+concurrency:
+  group: search-reindex-${{ inputs.target }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  reindex:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    env:
+      CRAWLER_USER_ID: ${{ secrets.CRAWLER_USER_ID }}
+      CRAWLER_API_KEY: ${{ secrets.CRAWLER_API_KEY }}
+      TARGET: ${{ inputs.target }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Reindex
+        run: |
+          if [ "$TARGET" = staging ]; then
+            scripts/algolia.mjs reindex --staging
+          else
+            scripts/algolia.mjs reindex
+          fi
