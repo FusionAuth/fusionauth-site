@@ -49,7 +49,7 @@ Checking the [[JWT]] signature and expiration are only a part of the story. Make
 This check must be done by your web, mobile or native app.
 </Aside>
 
-If you enable **Require registration** on an application, a [[JWT]] won't be provided until the user is registered for this application if you are using the [[hosted login pages]].
+When an Application turns on **Require registration to complete OAuth authorization** and turns off self-service registration, the [[hosted login pages]] provide no [[JWT]] until the user has a Registration for the Application. For how the two settings combine, see [Block Unregistered Users](#block-unregistered-users).
 
 The `aud` claim identifies the context of the request, in other words who is this [[JWT]] for: a Payroll application, a mobile application, etc. The presence of the `applicationId` and `roles` claims identifies the User's registration (authorization) and access (roles) to the requested resource identified by the `aud` claim.
 
@@ -84,4 +84,62 @@ What happens when each user tries to log in to a particular application?
 | Hooli Jobs            | Yes                   | No                 | Yes                  | No                | No                   | No                |
 
 FusionAuth successfully authenticates Richard and Monica because they exist, and the credentials they provided were correct. But if a user is not authorized to the Application, the access token ([[JWT]]) returned will not contain authorization (`applicationId`, `roles`) claims for the resource.
+
+## Block Unregistered Users
+
+By default, FusionAuth issues an access token to any user in the [[Tenant]] who logs in to an Application, even without a [[Registration]]. The following Application settings change what happens when a user without a Registration logs in through the [[hosted login pages]]:
+
+* **Registration mode**, on the <Breadcrumb>Registration</Breadcrumb> tab. In the API, `Create registration` sets **`registrationConfiguration.enabled`** to `true`.
+* **Require registration to complete OAuth authorization**, on the <Breadcrumb>OAuth</Breadcrumb> tab. In the API, the setting is **`oauthConfiguration.requireRegistration`**.
+
+The following table shows the result for a user who has an account in the Tenant but no Registration for the Application:
+
+| Registration mode | Require registration | Result |
+|---|---|---|
+| `Disabled` or `Complete registration` | Off | FusionAuth issues an access token with the `aud` claim, but without the `applicationId` and `roles` claims. |
+| `Disabled` or `Complete registration` | On | FusionAuth shows the Registration Required page and issues no tokens. With `prompt=none`, FusionAuth redirects with `error=interaction_required` and `error_reason=registration_required`. |
+| `Create registration` | Off or on | FusionAuth creates a Registration with the Application's default roles, then issues an access token with the `applicationId` and `roles` claims. When the registration form has required fields that the user hasn't filled in, FusionAuth asks for the fields first. |
+
+`Create registration` overrides **Require registration to complete OAuth authorization**. FusionAuth creates the Registration before checking for one, so the check always passes.
+
+```mermaid title="FusionAuth decides whether to issue tokens to a user on the hosted login pages."
+flowchart TD
+    Login[User logs in to the Application] --> Registered{Registration exists?}
+    Registered -->|Yes| Full[Access token with applicationId and roles]
+    Registered -->|No| Mode{Registration mode is Create registration?}
+    Mode -->|Yes| Create[FusionAuth creates the Registration] --> Full
+    Mode -->|No| Require{Require registration on?}
+    Require -->|Yes| Blocked[Registration Required page, no tokens]
+    Require -->|No| Partial[Access token with aud only]
+```
+
+The settings apply to the Authorization Code and Implicit grants on the hosted login pages, including logins through an [[SSO session]]. The [[Login API]] and the [[Password Grant]] ignore both settings and return tokens without the `applicationId` and `roles` claims to a user without a Registration.
+
+### Self-Service Registration Reaches Other Applications
+
+Self-service registration lets anyone create a user in the Tenant. A Tenant user can log in to every Application in the Tenant, so self-service registration on one Application lets anyone get an access token for the others.
+
+For example, Hooli Jobs has **Registration mode** set to `Create registration`, and Raviga Payroll has the default settings. Erlich, who has no account, signs up for Hooli Jobs. Erlich then opens Raviga Payroll, and the SSO session logs Erlich in. FusionAuth issues an access token for Raviga Payroll with the Raviga Payroll Id in the `aud` claim, but without the `applicationId` and `roles` claims.
+
+An application that checks only the signature and the `iss`, `aud`, and `exp` claims accepts the token. An off-the-shelf application that you connect over OpenID Connect may check only those standard claims, and you may not be able to add a check for `applicationId`.
+
+A [login validation lambda](/docs/lambdas/login/login-validation) can't close this path, because FusionAuth doesn't run the lambda when the SSO session logs the user in.
+
+### Choose Settings for Each Application
+
+Choose the settings by who creates the Registration:
+
+* When users sign up for the Application themselves, set **Registration mode** to `Create registration`. **Require registration to complete OAuth authorization** has no effect on the Application.
+* When an administrator or your code registers users for the Application, set **Registration mode** to `Disabled` or `Complete registration`, and turn on **Require registration to complete OAuth authorization**.
+
+In a Tenant where users sign up for some Applications and not others, choose the settings for each Application separately. Turn on **Require registration to complete OAuth authorization** for every Application that users don't sign up for, especially an Application that can't check the `applicationId` claim.
+
+With any settings, check the `applicationId` and `roles` claims in each application and API that accepts the access token. The Login API and the Password Grant issue tokens to users without a Registration, even when FusionAuth blocks the same users on the hosted login pages.
+
+### Limits
+
+FusionAuth has no setting that lets the users of one Application into a second Application while keeping them out of a third. For example, FusionAuth can't let Pied Piper users into Pied Piper Video Chat automatically while keeping them out of Raviga Payroll. To get that result, use one of the following approaches:
+
+* Turn on **Require registration to complete OAuth authorization** for each Application. When your code creates a Registration for Pied Piper, have your code create one for Pied Piper Video Chat too. To react to new Registrations, subscribe a [[Webhook::webhook]] to the `user.registration.create` event. For more information, see [User Registration Create](/docs/events/reference/user/registration/user-registration-create).
+* Put the Applications that share users in a separate Tenant. Users and SSO sessions don't cross Tenants, so a user needs a separate account in each Tenant.
 

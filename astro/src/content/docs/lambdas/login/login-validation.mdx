@@ -10,6 +10,10 @@ During a login request, FusionAuth runs validations such as checking credentials
 
 The login validation lambda has access to the user record, to the user's registration for the application when one exists, and to metadata about the request. You can use Lambda HTTP Connect in this lambda to validate against external resources. Any latency you add slows the login for your users.
 
+<Aside type="danger" title="The lambda doesn't run for SSO logins">
+FusionAuth doesn't run the lambda when an [[SSO session]] logs the user in to an Application. A user who passes the lambda on one Application can open the other Applications in the Tenant through the SSO session. To keep users out of an Application, turn on **Require registration to complete OAuth authorization** for the Application. For more information, see [Block Unregistered Users](/docs/concepts/authentication-authorization#block-unregistered-users).
+</Aside>
+
 When you create a lambda in the Admin UI, FusionAuth provides an empty function for you to implement.
 
 ## Lambda Structure
@@ -53,7 +57,7 @@ With the Tenant API, set **`tenant.lambdaConfiguration.loginValidationId`** to t
 
 ### Block Past Due Accounts
 
-The following lambda rejects logins from accounts that your billing system marks as past due. The lambda reads `accountStatus` from `user.data`, so your billing system needs to set that field with the [User API](/docs/apis/users/). Past due users can still log in to the billing portal to pay. The lambda compares `registration.applicationId` to the billing portal's Id. The `registration` is `null` when the user isn't registered for the application, so the lambda checks for `null` first.
+The following lambda rejects logins from accounts that your billing system marks as past due. The lambda reads `accountStatus` from `user.data`, so your billing system needs to set that field with the [User API](/docs/apis/users/). Past due users can still log in to the billing portal to pay. The lambda compares `registration.applicationId` to the billing portal's Id. The `registration` is `null` when the user isn't registered for the application, so the lambda checks for `null` first. When a past due user logs in to the billing portal and checks **Keep me signed in**, the SSO session logs the user in to your other Applications without the lambda running. To keep past due users out of your other Applications, also check the account status in each Application. For example, add the status to the access token with a [JWT populate lambda](/docs/lambdas/tokens/jwt-populate), which runs for SSO logins too.
 
 <ExtractedCode src="example-lambdas/lambdas/login-validation/block-past-due.js" lang="javascript" title="A lambda that rejects logins from past due accounts." />
 

@@ -106,10 +106,21 @@ authorization code flow. Everything the app needs is in this skill.
    Application. Ask the user to create roles on the Application's Roles tab,
    and to assign roles on each user's registration.
 
-7. Keep the client secret out of source control. Check that `.gitignore`
+7. Check that the user has a registration for the Application. FusionAuth
+   issues tokens to any user in the Tenant, including users without a
+   registration. The access token has the `applicationId` claim only when
+   the user has a registration, and the ID token never has the claim. In
+   the app or API, reject an access token whose `applicationId` claim
+   doesn't match the client Id. When users don't sign up for the
+   Application themselves, also ask the user to turn on Require
+   registration to complete OAuth authorization on the Application's OAuth
+   tab, so FusionAuth stops unregistered users at login. For the details,
+   see https://fusionauth.io/docs/concepts/authentication-authorization.
+
+8. Keep the client secret out of source control. Check that `.gitignore`
    covers the file that holds the client secret.
 
-8. Run the app, and ask the user to sign up a test user and log in and log
+9. Run the app, and ask the user to sign up a test user and log in and log
    out once to confirm the flow works. Test with an account made for the
    app, not the FusionAuth admin user, which can change every setting. When
    the Application has no sign-up, ask the user to create a test user in the
