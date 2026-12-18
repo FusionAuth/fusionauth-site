@@ -1,0 +1,121 @@
+---
+publish_date: 2026-12-14
+title: How to Defend Your Identity Layer Against ARTEX
+description: ARTEX speeds up credential stuffing and password spraying, so harden FusionAuth with passkeys, risk-based MFA, rate limits, and sender-constrained tokens.
+authors: Josh O'Bannon
+categories: Education, Security
+tags: artex, credential stuffing, password spraying, bot detection, security, mfa, passkeys
+image: /img/blogs/defending-against-artex/defending-against-artex.svg
+excerpt_separator: "{/* more */}"
+---
+
+ARTEX automates attacks that identity teams already know, such as credential stuffing, password spraying, and token theft, and runs those attacks faster and longer than a human operator. Because ARTEX rotates IP addresses and user agents, defenses that match tool signatures or block known addresses go stale quickly.
+
+The better answer is to harden the identity layer so these attacks fail no matter which tool sends them. This post covers what FusionAuth Cloud blocks at the edge, which FusionAuth settings to turn on, what self-hosted deployments need to add, and how to contain an attack that gets through.
+
+{/* more */}
+
+## What ARTEX Is
+
+ARTEX is an open-source penetration-testing framework written in Go. AI agents in the framework chain steps such as password attacks, API enumeration, and data extraction, and run those steps at machine speed.
+
+An independent developer published ARTEX on GitHub in July as a security tool, and threat actors adopted the framework soon after. The developer deleted the original repository in late October because of the abuse. Forks of the repository remain.
+
+In one campaign, attackers used ARTEX-derived code to send more than 151,000 authentication requests at accounts in eight organizations. The attackers then stole OAuth application credentials and used those credentials to reach thousands of downstream cloud environments. Censys counted more than 1,400 ARTEX consoles exposed on the internet in early November. For the full report, see [Artex: The AI Pen-Test Tool Hackers Turned Into a Weapon](https://www.darkreading.com/cyberattacks-data-breaches/artex-ai-pen-test-tool-hackers-weapon) on Dark Reading.
+
+## Behavior and Cryptography Beat IP Blocklists
+
+An attacker who rotates IP addresses defeats any defense keyed to a network address. FusionAuth puts the weight on controls that work no matter where a request comes from:
+
+* Passkeys and DPoP make a stolen password or token useless to the attacker.
+* Bot detection and risk-based MFA judge how a login behaves.
+* Rate limits make every attempt cost the attacker time.
+
+IP blocklists still catch known bad addresses, so keep blocklists as one supporting signal.
+
+## FusionAuth Cloud Filters Traffic at the Edge
+
+Every FusionAuth Cloud deployment sits behind AWS Global Accelerator and AWS WAF, and FusionAuth manages both. You get the following protections without any configuration:
+
+* AWS WAF inspects inbound traffic and blocks or challenges requests that match credential stuffing, bot, and other abusive patterns.
+* The edge absorbs volumetric and application-layer floods.
+* Traffic well above normal levels gets an HTTP `429 Too Many Requests` response. When an integration receives a `429`, the integration should back off exponentially.
+* A client with unusual traffic patterns may see a CAPTCHA challenge before FusionAuth Cloud blocks the client.
+* When your production servers have static, company-owned IP addresses, FusionAuth support can exempt those addresses from edge rate limiting. Open a support ticket, and expect a turnaround of two to three business days.
+
+The edge protections are separate from the CAPTCHA and threat detection settings that you control inside FusionAuth. For more information, see [Cloud Security](/docs/cloud/operate/security).
+
+## Turn On the Identity-Layer Controls
+
+The following settings run inside FusionAuth on both FusionAuth Cloud and self-hosted deployments. Each setting lists the plan and version it requires.
+
+### Remove Passwords as a Target
+
+Passkeys resist phishing and remove the password from the login. Turn on passkeys in <Breadcrumb>Tenants -> Edit Tenant -> WebAuthn</Breadcrumb>. Passkeys require a paid plan. For setup steps, see [Configure Passkeys](/docs/authentication/passkeys/configure).
+
+Breached password detection rejects known-compromised passwords at registration, password change, and login. Configure breached password detection in <Breadcrumb>Tenants -> Edit Tenant -> Password</Breadcrumb>. Breached password detection requires the Starter plan or higher. For more information, see [Breached Password Detection](/docs/security/account-protection/breached-password-detection).
+
+### Make Each Attempt Cost More
+
+Failed authentication settings lock an account after repeated failed logins. Configure failed authentication settings in <Breadcrumb>Tenants -> Edit Tenant -> Password</Breadcrumb>. For more information, see [Account Lockout](/docs/security/account-protection/account-lockout).
+
+With the Enterprise plan, Advanced Threat Detection adds configurable rate limits on failed logins, password resets, MFA code sends, and other actions in <Breadcrumb>Tenants -> Edit Tenant -> Security</Breadcrumb>. Advanced Threat Detection also adds CAPTCHA, IP access control lists, and impossible travel detection. On FusionAuth Cloud, Advanced Threat Detection requires a Large or X-Large deployment. For more information, see [Advanced Threat Detection](/docs/security/account-protection/advanced-threat-detection).
+
+FusionAuth counts these limits per user. A password spraying attack tries one password against many usernames, so the attack never trips a per-user limit. Per-IP rate limits at the edge cover that gap.
+
+### Detect Bots With Intelligent MFA
+
+Intelligent MFA scores each login as low, medium, or high risk across several risk signals, then challenges only the risky logins. Legitimate users see little extra friction.
+
+One of the signals, `BotDetected`, checks whether typing on the password form looks human. `BotDetected` doesn't apply to social or third-party enterprise logins, because those logins skip the password form.
+
+To challenge likely bots, set **On login policy** to `Challenge On High Risk` in <Breadcrumb>Tenants -> Edit Tenant -> Multi-Factor</Breadcrumb>. Intelligent MFA requires the Starter plan or higher and FusionAuth `1.68.0` or later. For the full list of signals, see [Risk Signals](/docs/security/account-protection/risk-signals).
+
+### Limit What a Stolen Credential Can Do
+
+DPoP binds tokens to a client key, so a stolen token fails when sent from any other client. A client opts in by sending a `DPoP` header. A browser app also needs `dpop` in the allowed headers in <Breadcrumb>Settings -> System -> CORS</Breadcrumb>. DPoP requires the Enterprise plan and FusionAuth `1.63.0` or later. For more information, see [DPoP](/docs/authentication/oauth/dpop/).
+
+Machine identities need only the permissions their jobs require. Define permissions for machine identities in <Breadcrumb>Entity Management -> Entity Types</Breadcrumb>, and issue tokens with the Client Credentials grant. For more information, see [Entity Management](/docs/concepts/types/entity-management).
+
+The campaign described earlier turned stolen OAuth client secrets into access to thousands of environments. Rotate client secrets on a schedule in <Breadcrumb>Applications -> Edit -> OAuth</Breadcrumb>. FusionAuth invalidates the old client secret as soon as you regenerate the secret, so update every client in the same change window. For more information, see [Client Secret Rotation](/docs/security/tokens-and-keys/client-secret-rotation).
+
+API keys rotate with an overlap. Create a replacement key in <Breadcrumb>Settings -> API Keys</Breadcrumb>, move your clients to the new key, then set an expiration on the old key. Give each key only the endpoints and tenants its integration uses. For more information, see [API Key Rotation](/docs/security/tokens-and-keys/api-key-rotation).
+
+### Add Your Own Logic and Monitoring
+
+A Login Validation lambda runs during login and can reject a login based on your own threat feeds or business rules. Assign the lambda in <Breadcrumb>Tenants -> Edit Tenant -> Security</Breadcrumb>. For more information, see [Login Validation Lambda](/docs/lambdas/login/login-validation).
+
+Send webhook events and audit log data to your SIEM. Alert on spikes in failed logins, password resets, MFA code sends, and `429` responses, which are early signs of an automated attack. Create webhooks in <Breadcrumb>Settings -> Webhooks</Breadcrumb>, then enable events for each tenant in <Breadcrumb>Tenants -> Edit Tenant -> Webhooks</Breadcrumb>. Review admin changes in <Breadcrumb>System -> Audit Log</Breadcrumb>. For more information, see [Webhooks](/docs/events/webhooks).
+
+## These Controls Match NIST and OWASP Guidance
+
+NIST SP 800-63B-4, finalized in July 2025, states that passwords aren't phishing-resistant and requires applications at AAL2 to offer a phishing-resistant option. The same guideline requires a service to reject passwords found on a list of compromised values, and to limit failed authentication attempts. For the guideline, see [NIST SP 800-63B-4](https://doi.org/10.6028/NIST.SP.800-63B-4).
+
+The OWASP Credential Stuffing Prevention Cheat Sheet names MFA as the primary defense and recommends layered controls where MFA isn't possible. For the cheat sheet, see [Credential Stuffing Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Credential_Stuffing_Prevention_Cheat_Sheet.html).
+
+## Self-Hosted Deployments Need Their Own Edge
+
+Self-hosted FusionAuth includes every identity-layer control above, but none of the FusionAuth Cloud edge protections. Put an equivalent edge in front of FusionAuth with the following measures:
+
+* Place a WAF or CDN with bot management in front of FusionAuth, and turn on managed rules for credential stuffing, bots, and DDoS.
+* Rate limit by IP address at the proxy, because FusionAuth counts its own limits per user.
+* Allow traffic to the FusionAuth port, `9011` by default, only from the proxy. Terminate TLS 1.2 or later at the proxy.
+* Block `/admin` and `/ajax` at the proxy for requests from outside your administrators' networks. End-user login pages and APIs don't use those paths.
+* Require MFA for every admin account.
+
+FusionAuth trusts every proxy in the `X-Forwarded-For` header by default, which lets an attacker forge an IP address. Set **Trust policy** to `Only Configured` in <Breadcrumb>Settings -> System -> Networking</Breadcrumb>, and list your proxy addresses in **Trusted proxies**. A wrong entry can lock you out of an Admin UI that an IP access control list protects, so check the addresses before you save. For more information, see [Networking](/docs/deploy/harden/networking).
+
+Self-hosted deployments also need an activated license key for the paid features above, and FusionAuth `1.68.0` or later for Intelligent MFA. For the rest of the hardening checklist, see [Harden a Production Instance](/docs/deploy/harden/harden-a-production-instance).
+
+## Contain an Attack That Gets Through
+
+When you suspect an attack is succeeding, work through the following steps in order:
+
+1. Revoke sessions for affected users in <Breadcrumb>Users -> The User -> Sessions</Breadcrumb>, or call `DELETE /api/jwt/refresh?userId={userId}`. Access tokens already issued stay valid until they expire, so keep access token lifetimes short.
+1. Lock compromised accounts. Open the user, then choose <Breadcrumb>Lock account</Breadcrumb> from the menu next to <Breadcrumb>Edit user</Breadcrumb>.
+1. Force a password change by setting **`passwordChangeRequired`** to `true` with the [Update a User API](/docs/apis/users/update).
+1. Rotate any OAuth client secrets and API keys that may be exposed.
+1. Review <Breadcrumb>System -> Audit Log</Breadcrumb>, <Breadcrumb>System -> Webhook Log</Breadcrumb>, and the login events in your SIEM.
+1. On FusionAuth Cloud, open a ticket with [FusionAuth support](https://account.fusionauth.io/account/support/) for help blocking traffic at the edge.
+
+For more ways to end sessions, see [Revoke Sessions](/docs/authentication/sessions/revoke-sessions).
