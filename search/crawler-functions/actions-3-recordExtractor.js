@@ -75,6 +75,22 @@
 
         // Strip structural IDs so DocSearch doesn't create weird structural anchors (e.g., #layout-outer)
         $("#layout-outer, main, article").removeAttr("id");
+
+        // Readers paste endpoint paths into search. Turn each endpoint row
+        // (method badge, path, and Try it button) into a heading such as
+        // "GET /api/user/{userId}", so the endpoint gets its own record that
+        // links to the row.
+        $('article div[data-toc-type="api"]').each((_, el) => {
+          const $el = $(el);
+          const method = $el.attr("data-toc-method");
+          const uri = $el.attr("data-toc-text");
+          if (!method || !uri) return;
+          const $heading = $("<h6></h6>")
+            .addClass("api-endpoint")
+            .attr("id", $el.attr("id"))
+            .text(method + " " + uri);
+          $el.replaceWith($heading);
+        });
         
         // Many API pages document the same field (user.email appears on a
         // dozen pages). When matches tie, pageRank decides the order, so rank
@@ -103,7 +119,7 @@
             lvl4: ["article h4", "main h4", "h4"],
             // Each API field name is a heading of its own, so every field gets
             // its own record, titled with the field name (user.passwordChangeRequired).
-            lvl5: ["article .api-field-name", "article h5", "main h5", "h5"],
+            lvl5: ["article .api-field-name", "article .api-endpoint", "article h5", "main h5", "h5"],
             lvl6: ["article h6", "main h6", "h6"],
             content: [
               "article p, article li, article td, article dd, article blockquote",
@@ -115,7 +131,11 @@
 
         const stripSuffix = (v) =>
           typeof v === "string"
-            ? v.replace(/\s*\|\s*FusionAuth(?:\s+Docs)?\s*$/, "").trim()
+            ? v
+                .replace(/\s*\|\s*FusionAuth(?:\s+Docs)?\s*$/, "")
+                // headings come back HTML-escaped: GET /api/user?a={a}&amp;b={b}
+                .replace(/&amp;/g, "&")
+                .trim()
             : v;
 
         return records.map((r) => {
