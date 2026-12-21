@@ -1,0 +1,86 @@
+---
+publish_date: 2026-12-21
+title: Questions to Ask Your Identity Provider About Post-Quantum Cryptography
+description: A checklist for grilling your IdP (including us) on post-quantum readiness, plus what FusionAuth is actually doing about it.
+authors: Dan Moore
+image: /img/blogs/pqc-idp-questions/pqc-idp-questions.png
+categories: Product
+tags: post-quantum cryptography, pqc, security, identity provider, tls, signing keys
+excerpt_separator: "{/* more */}"
+---
+
+If you read the [post on the NSA's PQC push](/blog/pqc-move-fast-dont-panic), you know the short version: the problem with classical cryptography is an urgent one, but it isn't an emergency. You need a plan this quarter, not a rewrite this week.
+
+Part of that plan is asking your identity provider pointed questions. Your IdP sits at the center of the PQC problem, since it provides identities trusted by other systems. If it's behind, you're behind no matter how solid your own code is.
+
+{/* more */}
+
+So here are the questions to ask any identity provider, including FusionAuth. Feel free to copy/paste them. The subsequent sections explain more about each question and also include FusionAuth's answers.
+
+```
+What are you doing about hybrid TLS?
+What can I do today, without waiting on my IDP?
+How are you supporting crypto-agility, not just one migration?
+When are you actually shipping post-quantum token signing?
+```
+
+## Hybrid TLS
+
+Hybrid TLS is the question you should start with, because you don’t want any data in transit to be exposed later. Hybrid key exchange closes the harvest-now, decrypt-later window. Harvest-now, decrypt-later is when someone records traffic today, hoping to decrypt it once a cryptographically relevant quantum computer shows up (or there’s some other break in classical cryptography). By using a hybrid group when both the browser and IdP support it, you are securing connection confidentiality. With TLS 1.3 and a hybrid group, multiple secrets are used to derive the connection’s key.
+
+If your IdP hasn't turned on a hybrid group such as `X25519MLKEM768`, communication between browsers and the IdP could be exposed in the future.
+
+For FusionAuth: as of 1.71, we offer the X25519MLKEM768 hybrid group (one of the RFC 10024 key agreement mechanisms) in the TLS 1.3 handshake, on inbound connections and on outbound calls we make, like webhooks. Self-host 1.71 or later and terminate TLS at your FusionAuth instance, and you have it. FusionAuth Cloud deployments support it on inbound connections too. If a load balancer or proxy in front of FusionAuth terminates TLS instead, that's a separate question. Ask whoever owns it.
+
+We're also updating our certificate authority (CA) chains for custom domain names ahead of March 15, 2027. That's when the popular Chrome browser stops trusting certs that chain to a CA with an ECDSA P-256 key. Et tu, Chrome?
+
+Ask your IdP what the plan is.
+
+## What to do today
+
+A good vendor gives you tools to check PQC exposure, not just promises about the roadmap. If you use JWTs, make sure your access token signing keys are acceptable. 
+
+For FusionAuth: we shipped a [CLI command](/docs/cli/) that audits signing keys against both CNSA 1.0 and CNSA 2.0 profiles and tells you where each key is used:
+
+```
+npx @fusionauth/cli check:signing-keys --quiet -k <APIKEY> -h <HOSTNAME>
+```
+
+Run it on your FusionAuth instance.
+
+It flags RSA keys under 3072 bits (including all RS256 keys), ES256, and Ed25519 as falling short of the CNSA 1.0 interim algorithms bar. It also tells you what clears that bar: RS384 or RS512 with a 3072-bit or larger key, or ES384 or ES512. For FusionAuth today, every asymmetric keypair fails because CNSA 2.0 requires ML-DSA. If you need CNAS 2.0, use HS 384 or HS512 with appropriate key lengths and use the introspect endpoint.
+
+Our [post-quantum cryptography guide](/docs/security/compliance/post-quantum-cryptography) documents every place in the product cryptography shows up.
+
+Beyond signing keys, look at SAML. People tend to forget that SAML assertions use AES for the payload but RSA to protect the AES key, which makes that key exchange a target for harvest-now, decrypt-later too. Increase the length of that RSA key and make sure it is not RS256. It's lower priority if your TLS is already hybrid, but should still be in your plan.
+
+## Support for crypto-agility
+
+I'm skeptical of any vendor who frames PQC for token signing as a single cutover. Because it isn't.
+
+Odds are you're going to rotate keys and change algorithms more than once over the next few years, and what matters is whether your IdP makes that routine or a heavy lift.
+
+For FusionAuth: everything is API-driven, and key configuration can vary per application or per tenant, so you're not forced into a single global cutover. We added explicit verification-key settings for JWTs and SAML in 1.69 (released in August), so you can point at a new key while keeping the old one around to verify tokens that haven't expired yet. That lets you rehearse a rotation safely: save a test token, rotate, confirm the old token still verifies and a new one works, then retire the old key once everything issued under it has expired. Because you choose the signing key per tenant and per application, you can move one application at a time, on your schedule, instead of one global cutover. [Our docs have more detail on rotation cadence](/docs/security/tokens-and-keys/signing-key-rotation).
+
+We're also testing ML-DSA and other algorithm choices for function and performance before we ship post quantum signing. A post-quantum signature isn't a drop-in swap. ML-DSA signatures start at 2,400 bytes in length versus 384 for RSA-3072. Base 64 URL encoding increases sizes by ~33%. That means larger token payloads can blow past cookie and header limits with unintended consequences for your applications.
+
+## Post-quantum token signing
+
+As mentioned above, CNAS 2.0 requires ML-DSA support. So when is your IdP supporting this? Ask for a date. "On the roadmap" is not an answer. 
+
+And ask about how clients can be updated as well. Just because the tokens are coming in signed with a PQC algorithm doesn’t mean that your clients can verify them.
+
+For FusionAuth: work is underway now. We're targeting Feb 2027 to ship full support for post-quantum token signing.
+
+We'll publish guidance on what has to change in your applications before we roll it out broadly: buffer sizes, library support, etc. We've been tracking quantum-resistant signing [since February 2024](https://github.com/FusionAuth/fusionauth-issues/issues/2636). This effort isn't just a reaction to the early December 2026 announcements.
+
+You can use the JWT decoder to test ML-DSA signatures today.
+
+## To sum up
+
+None of this requires panic. But you should ask your IdP these four questions, because the tokens it issues are critical to application security.
+
+Listen to the answers, especially the hybrid TLS one, since that's the thing protecting data in transit. Update your classical signing algorithms to longer lengths and away from problematic algorithms as soon as possible and plan for multiple migrations.
+
+If you're a FusionAuth customer and want to go through your specific situation, [open a support ticket](https://account.fusionauth.io/account/support/). If you're evaluating us, [request a post-quantum readiness workshop](/contact) and bring a sign-in flow you care about.
+
