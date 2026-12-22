@@ -1,204 +1,296 @@
 ---
-title: Android Java - AppAuth
-description: QuickStart integration of a Java-based Android app with FusionAuth.
-tags: android quickstart, java android, android authentication, android login, android oauth, mobile app
-htmlTitle: FusionAuth QuickStart for Android Java - AppAuth
-codeRoot: https://raw.githubusercontent.com/FusionAuth/fusionauth-quickstart-java-android-native/main
+title: Android Java
+htmlTitle: FusionAuth QuickStart for Android with Java
+description: Learn how to add FusionAuth login to an Android app written in Java.
+tags: android quickstart, java android, android authentication, android login, android oauth, mobile app, appauth
 icon: /img/icons/android.svg
 ---
 import QuickstartWithAiAgent from 'src/content/docs/quickstarts/_quickstart-with-ai-agent.mdx';
-import Intro from 'src/components/quickstarts/Intro.astro';
-import {Content as LoginArchitectureWeb} from 'src/content/docs/quickstarts/_login-architecture-web.mdx';
-import NextSteps from 'src/components/quickstarts/NextSteps.astro';
-import QuickstartNgrok from 'src/content/docs/quickstarts/_quickstart-ngrok.mdx';
-import QuickstartTshirtCTA from 'src/components/quickstarts/QuickstartTshirtCTA.astro'
 
-<Intro fulltext="an Android app with Java"
-       repositoryUrl="https://github.com/FusionAuth/fusionauth-quickstart-java-android-native"/>
+This QuickStart adds login and a protected screen to an Android app written in Java, using a preconfigured, local version of FusionAuth, in the following steps:
 
+1. Create a new Android app.
+1. Customize the app with home and account screens.
+1. Add login to protect the account screen.
+1. Give each user their own note on the account screen.
 
 <QuickstartWithAiAgent />
 
 ## Prerequisites
 
-- [Android Studio](https://developer.android.com/studio): The official IDE for Android will help you develop and install necessary tools to set it up.
-  - There, you need to [install at least JDK 17](https://developer.android.com/build/jdks).
-- [Git](https://git-scm.com/site): You'll use it to clone the base repository.
-- [Docker](https://www.docker.com): The quickest way to stand up FusionAuth. (There are [other ways](/docs/get-started/install)).
+This QuickStart requires:
 
-This app was built on top of [AppAuth](https://github.com/openid/AppAuth-Android), which is an open source client SDK for communicating with OAuth 2.0 and OpenID Connect providers. AppAuth supports Android API 16 (Jellybean) and above.
+* [Android Studio](https://developer.android.com/studio) Rabbit 2 (`2026.2.2`) or later, which includes the Android SDK, the Android Emulator, and a JDK
+* [Docker](https://docs.docker.com/get-started/get-docker/) 23 or later
 
-## General Architecture
+If you use macOS or Windows, you need one of the following container management tools:
+  * [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+  * [OrbStack](https://docs.orbstack.dev/quick-start) (to use OrbStack for `docker compose` commands after installation, run `docker context use orbstack`)
+  * [Podman](https://podman.io/docs/installation) (in the commands below, replace `docker` with `podman`)
 
-<LoginArchitectureWeb />
+## Install and Run FusionAuth
 
-## Getting Started
-
-In this section, you'll get FusionAuth up and running and use `git` to create a new application.
-
-### Clone the Code
-
-First off, grab the code from the repository and navigate into that directory:
+To begin, clone the [GitHub repository for this QuickStart](https://github.com/FusionAuth/fusionauth-quickstart-java-android-native) to your local machine:
 
 ```shell-session
 git clone https://github.com/FusionAuth/fusionauth-quickstart-java-android-native.git
 ```
 
+The repository contains:
+
+* `fusionauth-backend`, a preconfigured version of FusionAuth
+* `android-app-steps`, a runnable version of each development step of the Android app
+* `tests`, automated tests that check this guide works
+
+Navigate to `fusionauth-quickstart-java-android-native/fusionauth-backend`:
+
 ```shell-session
-cd fusionauth-quickstart-java-android-native
+cd fusionauth-quickstart-java-android-native/fusionauth-backend
 ```
 
-### Run FusionAuth via Docker
+Open your container management tool (Docker Desktop, OrbStack, or Podman) to start the Docker daemon.
 
-You'll find a Docker Compose file (`docker-compose.yml`) and an environment variables configuration file (`.env`) in the root directory of the repo.
-
-Assuming you have Docker installed, you can stand up FusionAuth on your machine with the following.
+To start a local instance of FusionAuth, run the following command:
 
 ```shell-session
 docker compose up -d
 ```
 
-Here you are using a bootstrapping feature of FusionAuth called [Kickstart](/docs/get-started/develop/kickstart). When FusionAuth comes up for the first time, it will look at the `kickstart/kickstart.json` file and configure FusionAuth to your specified state.
+If you see an error that reads "Is the docker daemon running?", make sure your container management tool is accepting commands. Depending on your tool:
+* to use Docker Desktop, Docker Desktop must be open
+* to use OrbStack, enable OrbStack to run as the Docker daemon with `docker context use orbstack`, then open the OrbStack app
+* to use Podman, replace `docker` in the above command with `podman`
 
 <Aside type="note">
-  If you ever want to reset the FusionAuth application, you need to delete the volumes created by Docker Compose by executing `docker compose down -v`, then re-run `docker compose up -d`.
+During the Docker compose process, the included `kickstart/kickstart.json` file uses the FusionAuth API to:
+
+* Generate an API key
+* Create your app ("QuickStart App") with the app's redirect URI, `io.fusionauth.quickstart:/oauth2redirect`, and a logout that redirects straight back to the app (<Breadcrumb>Applications -> Edit Application</Breadcrumb>)
+* Create an admin user (admin@example.com) with access to the FusionAuth Admin UI (<Breadcrumb>Users</Breadcrumb>)
+* Create a user (richard@example.com) and register the user with your app
+* Create a custom theme ("QuickStart Theme") using `fusionauth-backend/kickstart/css/styles.css` and apply it to your [[default tenant]] (<Breadcrumb>Customizations -> Themes</Breadcrumb>)
 </Aside>
 
-FusionAuth will be initially configured with these settings:
+To watch the FusionAuth logs, run `docker compose logs -f fusionauth`. Kickstart is finished when the logs show a `Summary:` list of completed requests. This can take a minute or two. Press `Ctrl+C` to stop following the logs. Then open a browser and navigate to the Admin UI of your FusionAuth instance at [http://localhost:9011/admin](http://localhost:9011/admin). Use the following admin account credentials to log in:
 
-* Your client Id is <code><LocalValue path="quickstart-java-android-native/kickstart/kickstart.json" selector="$.variables.applicationId" /></code>.
-* Your client secret is <code><LocalValue path="quickstart-java-android-native/kickstart/kickstart.json" selector="$.variables.clientSecret" /></code>.
-* Your example username is <code><LocalValue path="quickstart-java-android-native/kickstart/kickstart.json" selector="$.variables.userEmail" /></code> and the password is <code><LocalValue path="quickstart-java-android-native/kickstart/kickstart.json" selector="$.variables.userPassword" /></code>.
-* Your admin username is <code><LocalValue path="quickstart-java-android-native/kickstart/kickstart.json" selector="$.variables.adminEmail" /></code> and the password is <code><LocalValue path="quickstart-java-android-native/kickstart/kickstart.json" selector="$.variables.adminPassword" /></code>.
-* The base URL of FusionAuth is `http://localhost:9011/`.
+* Login: `admin@example.com`
+* Password: `password`
 
-You can log in to the [FusionAuth Admin UI](http://localhost:9011/admin) and look around if you want to, but with Docker and [[Kickstart]], everything will already be configured correctly.
+After authenticating, you should see the FusionAuth Admin UI, which shows information about active users, logins, registrations, and more:
+
+<Screenshot id="quickstart-admin-dashboard" url="/admin/" height={420} alt="The FusionAuth Admin UI." />
+
+## Create the Android App
+
+The `android-app-steps/0-start` folder contains an empty Android app written in Java, with the build tool and library versions this QuickStart was tested with.
+
+1. If your terminal is still in the `fusionauth-backend` directory, run `cd ..` to navigate back up to `fusionauth-quickstart-java-android-native`.
+
+1. Copy the empty app to a new folder called `app-quickstart-android`:
+
+   ```shell-session
+   cp -R android-app-steps/0-start app-quickstart-android
+   ```
+
+1. In Android Studio, click <Breadcrumb>Open</Breadcrumb> on the Welcome screen, or select <Breadcrumb>File -> Open</Breadcrumb> if another project is open. Choose the `app-quickstart-android` folder and click <Breadcrumb>Open</Breadcrumb>. If Android Studio asks whether to trust the project, click <Breadcrumb>Trust Project</Breadcrumb>. If Android Studio asks you to sign in to Google, click <Breadcrumb>Skip for now</Breadcrumb>.
+
+Android Studio downloads Gradle and the app's dependencies the first time it opens the project. Wait for the Gradle sync to finish before you continue.
+
+All the files you edit in this QuickStart are in the `app` folder of `app-quickstart-android`: the build file `app/build.gradle.kts`, and the code and layouts under `app/src/main`. The Project window groups files in the <Breadcrumb>Android</Breadcrumb> view by default. To see the folders as this QuickStart names them, select <Breadcrumb>Project</Breadcrumb> from the menu at the top of the Project window.
+
+## Customize the Android App
+
+The app has two screens: a public home screen with a login button, and an account screen with a logout button. Each screen is an [Activity](https://developer.android.com/guide/components/activities/intro-activities), with a Java class for the logic and an XML layout for the screen.
+
+### Add Colors
+
+Create the file `app/src/main/res/values/colors.xml` and add the following colors:
+
+<ExtractedCode src="quickstart-java-android-native/android-app-steps/1-customized/app/src/main/res/values/colors.xml" lang="xml"/>
+
+Replace the contents of `app/src/main/res/values/themes.xml` with the following code, which uses the orange accent color for buttons and light icons in the status bar:
+
+<ExtractedCode src="quickstart-java-android-native/android-app-steps/1-customized/app/src/main/res/values/themes.xml" lang="xml"/>
+
+### Create the Home Screen
+
+Replace the contents of `app/src/main/res/layout/activity_main.xml` with the following layout for the home screen:
+
+<ExtractedCode src="quickstart-java-android-native/android-app-steps/1-customized/app/src/main/res/layout/activity_main.xml" lang="xml"/>
+
+Replace the contents of `app/src/main/java/io/fusionauth/quickstart/MainActivity.java` with the following code:
+
+<ExtractedCode src="quickstart-java-android-native/android-app-steps/1-customized/app/src/main/java/io/fusionauth/quickstart/MainActivity.java" lang="java"/>
+
+The login button opens the account screen. You'll replace this click handler when you add authentication.
+
+### Create the Account Screen
+
+Create the file `app/src/main/res/layout/activity_account.xml` and add the following layout for the account screen:
+
+<ExtractedCode src="quickstart-java-android-native/android-app-steps/1-customized/app/src/main/res/layout/activity_account.xml" lang="xml"/>
+
+Create the file `app/src/main/java/io/fusionauth/quickstart/AccountActivity.java` and add the following code:
+
+<ExtractedCode src="quickstart-java-android-native/android-app-steps/1-customized/app/src/main/java/io/fusionauth/quickstart/AccountActivity.java" lang="java"/>
+
+The logout button closes the account screen and returns to the home screen. You'll replace this click handler when you add authentication.
+
+Android only opens activities that the app's manifest lists. Replace the contents of `app/src/main/AndroidManifest.xml` with the following code, which adds the account screen:
+
+<ExtractedCode src="quickstart-java-android-native/android-app-steps/1-customized/app/src/main/AndroidManifest.xml" lang="xml"/>
+
+### Run the Android App
+
+Run the app on the Android Emulator:
+
+1. Open the Device Manager with <Breadcrumb>View -> Tool Windows -> Device Manager</Breadcrumb>. If the Device Manager doesn't list a virtual device, click <Breadcrumb>+</Breadcrumb> (<Breadcrumb>Add Device</Breadcrumb>), select <Breadcrumb>Create Virtual Device</Breadcrumb>, and follow the prompts to create a phone with the newest Android version. Choose a system image that includes Google Play or Google APIs, so the emulator has a browser for the login page.
+
+1. Select the virtual device in the toolbar and click <Breadcrumb>Run 'app'</Breadcrumb>, the icon next to <Breadcrumb>app</Breadcrumb>.
+
+   ![The Android Studio toolbar, with the virtual device, the app configuration, and the Run 'app' button.](/img/quickstarts/android-java/studio-toolbar.png)
+
+The emulator starts, and Android Studio installs and opens the app. Tap <Breadcrumb>Login</Breadcrumb> to open the account screen, and <Breadcrumb>Logout</Breadcrumb> to go back to the home screen.
+
+## Add FusionAuth for Authentication
+
+In this section, you protect the account screen with a login. The app uses [AppAuth for Android](https://github.com/openid/AppAuth-Android), an open source library for OAuth and OpenID Connect. AppAuth opens the FusionAuth login page in the phone's browser and brings the user back to the app after login.
+
+### Configure and Enable AppAuth
+
+1. Replace the contents of `app/build.gradle.kts` with the following code to:
+
+   * add the AppAuth library
+   * set `appAuthRedirectScheme`, the URI scheme that opens the app after login
+
+   <ExtractedCode src="quickstart-java-android-native/android-app-steps/2-fusionauth-added/app/build.gradle.kts" lang="kotlin"/>
+
+1. Android Studio syncs the project to download AppAuth. If the sync doesn't start on its own, click <Breadcrumb>Sync Project with Gradle Files</Breadcrumb> in the toolbar.
+
+1. Replace the contents of `app/src/main/AndroidManifest.xml` with the following code to:
+
+   * allow the app to connect to the internet
+   * allow plain HTTP connections, as the local FusionAuth instance doesn't use HTTPS
+
+   <ExtractedCode src="quickstart-java-android-native/android-app-steps/2-fusionauth-added/app/src/main/AndroidManifest.xml" lang="xml"/>
+
+1. Create the file `app/src/main/java/io/fusionauth/quickstart/Auth.java` and add the following code to:
+
+   * set the FusionAuth URLs, the client Id, and the redirect URI
+   * create the AppAuth service that sends requests to FusionAuth
+   * save the user's login state, so the user stays logged in after the app closes
+
+   <ExtractedCode src="quickstart-java-android-native/android-app-steps/2-fusionauth-added/app/src/main/java/io/fusionauth/quickstart/Auth.java" lang="java"/>
 
 <Aside type="note">
-  If you want to see where the FusionAuth values came from, they can be found in the [FusionAuth app](http://localhost:9011/admin). The tenant Id is found on the Tenants page. To see the Client Id and Client Secret, go to the Applications page and click the `View` icon under the actions for the ChangeBank application. You'll find the Client Id and Client Secret values in the `OAuth configuration` section.
+This FusionAuth configuration specifies the following values:
+
+* `FUSIONAUTH_URL`: Base URL for the FusionAuth authorization server. The Android Emulator reaches your computer's `localhost` at `10.0.2.2`.
+* `CLIENT_ID`: Id of the application in the FusionAuth instance.
+* `REDIRECT_URI`: URI to open after login and logout. The scheme matches `appAuthRedirectScheme` in `app/build.gradle.kts`.
+
+AppAuth only accepts HTTPS by default, so `createService()` allows HTTP for the local FusionAuth instance. In production, serve FusionAuth over HTTPS and remove the custom connection builder, `setSkipIssuerHttpsCheck(true)`, and `android:usesCleartextTraffic="true"`.
 </Aside>
 
-<Aside type="caution">
-  The `.env` file contains passwords. In a real application, always add this file to your `.gitignore` file and never commit secrets to version control.
-</Aside>
+### Add Login to the Home Screen
 
-### Set Up A Public URL For FusionAuth
+Replace the contents of `app/src/main/java/io/fusionauth/quickstart/MainActivity.java` with the following code to:
 
-<QuickstartNgrok />
+* open the account screen straight away when the user is already logged in
+* start the login process with AppAuth when the user taps the login button
+* exchange the authorization code that FusionAuth returns for tokens, then save the login state and open the account screen
 
-### Configure FusionAuth Instance
+<ExtractedCode src="quickstart-java-android-native/android-app-steps/2-fusionauth-added/app/src/main/java/io/fusionauth/quickstart/MainActivity.java" lang="java"/>
 
-Now that you have [exposed your instance](#set-up-a-public-url-for-fusionauth), you need to update the Tenant issuer to make sure it matches the given address.
+AppAuth adds [[PKCE::Proof Key for Code Exchange (PKCE)]] to the login request, so the app doesn't need a client secret.
 
-Log into the [FusionAuth Admin UI](http://localhost:9011/admin), browse to `Tenants` in the sidebar, click <IconButton icon="edit" /> on the **Default** tenant to edit it. Paste the complete address _(with protocol and domain)_ you copied from ngrok into the **Issuer** field (e.g. `https://6d1e-2804-431-c7c9-739-4703-98a7-4b81-5ba6.ngrok-free.app`). Save the tenant by clicking the <IconButton icon="save" /> icon in the top right corner.
+### Protect the Account Screen
 
-Navigate to <Breadcrumb>Applications</Breadcrumb> and click <IconButton icon="edit" /> on the **Example Android App** application. Click on the <Breadcrumb>JWT</Breadcrumb> tab, change both `Access token signing key` and `Id token signing key` to `Auto generate a new key on save...` and save the application.
+1. Replace the contents of `app/src/main/res/layout/activity_account.xml` with the following layout, which adds the user's email to the title bar:
 
-<Aside type="note">
-You must create new keys after modifying the `Tenant` because the **Issuer** field is embedded in the key.
-</Aside>
+   <ExtractedCode src="quickstart-java-android-native/android-app-steps/2-fusionauth-added/app/src/main/res/layout/activity_account.xml" lang="xml"/>
 
-### Create Your Android App
+1. Replace the contents of `app/src/main/java/io/fusionauth/quickstart/AccountActivity.java` with the following code to:
 
-Now you are going to create an Android app. While this section builds a simple Android app on top of the [AppAuth demo app](https://github.com/openid/AppAuth-Android), you can use the same configuration to integrate your existing app with FusionAuth.
+   * send users who aren't logged in back to the home screen
+   * display the user's email from the [[Id token]] that FusionAuth returned at login
+   * clear the saved login state and log the user out of FusionAuth when they tap the logout button
 
-```shell-session
-git clone https://github.com/FusionAuth/openid-AppAuth-Android.git && \
-cd openid-AppAuth-Android
-```
+   <ExtractedCode src="quickstart-java-android-native/android-app-steps/2-fusionauth-added/app/src/main/java/io/fusionauth/quickstart/AccountActivity.java" lang="java"/>
 
-Start by removing some unused files:
+### Test Authentication
 
-```shell-session
-rm app/java/io/fusionauth/app/BrowserSelectionAdapter.java && \
-rm app/res/layout/browser_selector_layout.xml
-```
+<Steps>
+1. Click <Breadcrumb>Run 'app'</Breadcrumb> to install and open the updated app on the emulator.
 
-Change the package namespace in `app/build.gradle`. You can replace the entire file with below contents.
+   ![The home screen of the Android app.](/img/quickstarts/android-java/home-screen.png)
 
-<ExtractedCode src="quickstart-java-android-native/complete-application/app/build.gradle" lang="groovy" />
+1. Tap <Breadcrumb>Login</Breadcrumb>. The app opens the FusionAuth login page in the emulator's browser. If Chrome shows its own welcome screens first, skip them, for example by tapping <Breadcrumb>Use without an account</Breadcrumb>.
 
-Replace `app/AndroidManifest.xml` as well.
+   ![The FusionAuth login page in the emulator's browser.](/img/quickstarts/android-java/login-page.png)
 
-<ExtractedCode src="quickstart-java-android-native/complete-application/app/AndroidManifest.xml" lang="xml" />
+1. Log in with the credentials for the user created in the `fusionauth-backend/kickstart/kickstart.json` file:
 
-## Authentication
+   * Login: `richard@example.com`
+   * Password: `password`
+</Steps>
 
-We'll use the [AppAuth Library](https://github.com/openid/AppAuth-Android), which simplifies integrating with FusionAuth and creating a secure web application.
+FusionAuth validates the credentials, then redirects to `io.fusionauth.quickstart:/oauth2redirect`. Android opens the app for that URI, and the app exchanges the authorization code for tokens.
 
-### Configure AppAuth
+Right now, you should see an account screen with your email and a logout button in the title bar, and the placeholder text `Your note will display here`:
 
-Modify `app/res/raw/auth_config.json` to use the values provisioned by Kickstart. Update the `discovery_uri` value; change `https://[YOUR-NGROK-MAIN-DOMAIN]` to the URL you wrote when [exposing your instance](#set-up-a-public-url-for-fusionauth).
+![The account screen, showing placeholder text.](/img/quickstarts/android-java/account-placeholder.png)
 
-<ExtractedCode src="quickstart-java-android-native/complete-application/app/res/raw/auth_config.json" lang="json" />
+Next, you'll replace the placeholder with a note for each user.
 
-### Change Activities
+## Add a Note for Each User
 
-An [Activity](https://developer.android.com/guide/components/activities/intro-activities) is a screen for your app, combining the User Interface as well as the logic to handle it. Start by changing the login activity layout at `app/res/layout/activity_login.xml`. Replace it with the below XML.
+FusionAuth gives every user a unique Id. In this section, you use that Id to keep a separate note for each user.
 
-<ExtractedCode src="quickstart-java-android-native/complete-application/app/res/layout/activity_login.xml" lang="xml" />
+### Update the Account Screen
 
-Now modify login activity logic by replacing `app/java/io/fusionauth/app/LoginActivity.java` with this code.
+1. Replace the contents of `app/src/main/res/layout/activity_account.xml` with the following layout, which adds a note field and a save button:
 
-<ExtractedCode src="quickstart-java-android-native/complete-application/app/java/io/fusionauth/app/LoginActivity.java" lang="java" />
+   <ExtractedCode src="quickstart-java-android-native/android-app-steps/3-user-notes/app/src/main/res/layout/activity_account.xml" lang="xml"/>
 
-Update the main screen layout in the file `app/res/layout/activity_token.xml`.
+1. Replace the contents of `app/src/main/java/io/fusionauth/quickstart/AccountActivity.java` with the following code to:
 
-<ExtractedCode src="quickstart-java-android-native/complete-application/app/res/layout/activity_token.xml" lang="xml" />
+   * read the user's Id from the Id token's `subject` (the `sub` claim)
+   * load the user's saved note, or start a new note with a greeting
+   * save the note under a key that contains the user's Id
 
-And finally, change the main screen logic by replacing the content of `app/java/io/fusionauth/app/TokenActivity.java` with the below.
+   <ExtractedCode src="quickstart-java-android-native/android-app-steps/3-user-notes/app/src/main/java/io/fusionauth/quickstart/AccountActivity.java" lang="java"/>
 
-<ExtractedCode src="quickstart-java-android-native/complete-application/app/java/io/fusionauth/app/TokenActivity.java" lang="java" />
+The app saves notes in the app's `SharedPreferences`, so they stay on this device only. A production app would save them in a database, using the same user Id to look them up.
 
-## App Customization
+### Test the Notes
 
-In this section, you'll update the look and feel of your native application to match the ChangeBank banking styling.
+<Steps>
+1. Click <Breadcrumb>Run 'app'</Breadcrumb>. You're still logged in, so the app opens the account screen. The note starts with a greeting that uses your first name.
 
-### Change Colors and Strings
+   ![The account screen, showing Richard's note.](/img/quickstarts/android-java/account-note.png)
 
-Change the application colors in `app/res/values/colors.xml` to the ones used by Changebank.
+1. Edit the note and tap <Breadcrumb>Save note</Breadcrumb>. Click <Breadcrumb>Run 'app'</Breadcrumb> again to restart the app. Your note is still there.
 
-<ExtractedCode src="quickstart-java-android-native/complete-application/app/res/values/colors.xml" lang="xml" />
+1. Tap <Breadcrumb>Logout</Breadcrumb>, then <Breadcrumb>Login</Breadcrumb>. On the FusionAuth login page, tap <Breadcrumb>Create an account</Breadcrumb> and register a second user with any email address and a password of at least eight characters.
 
-Modify strings shown in the user interface by updating `app/res/values/strings.xml`.
+1. The second user gets a new note, without Richard's text. The registration form doesn't ask for a name, so the greeting uses the email address instead. Log out and log in as `richard@example.com` again to see Richard's note.
+</Steps>
 
-<ExtractedCode src="quickstart-java-android-native/complete-application/app/res/values/strings.xml" lang="xml" />
+## Summary
 
-### Add Styling
+In this QuickStart, FusionAuth handled login for your Android app:
 
-Now, add image assets to make this look like a real application with the following shell commands.
-
-```shell-session
-curl -o app/res/drawable/changebank.png https://raw.githubusercontent.com/FusionAuth/fusionauth-quickstart-java-android-native/main/complete-application/app/res/drawable/changebank.png && \
-curl -o app/res/mipmap-hdpi/ic_launcher.png https://raw.githubusercontent.com/FusionAuth/fusionauth-quickstart-java-android-native/main/complete-application/app/res/mipmap-hdpi/ic_launcher.png && \
-curl -o app/res/mipmap-mdpi/ic_launcher.png https://raw.githubusercontent.com/FusionAuth/fusionauth-quickstart-java-android-native/main/complete-application/app/res/mipmap-mdpi/ic_launcher.png && \
-curl -o app/res/mipmap-xhdpi/ic_launcher.png https://raw.githubusercontent.com/FusionAuth/fusionauth-quickstart-java-android-native/main/complete-application/app/res/mipmap-xhdpi/ic_launcher.png && \
-curl -o app/res/mipmap-xxhdpi/ic_launcher.png https://raw.githubusercontent.com/FusionAuth/fusionauth-quickstart-java-android-native/main/complete-application/app/res/mipmap-xxhdpi/ic_launcher.png && \
-curl -o app/res/mipmap-xxxhdpi/ic_launcher.png https://raw.githubusercontent.com/FusionAuth/fusionauth-quickstart-java-android-native/main/complete-application/app/res/mipmap-xxxhdpi/ic_launcher.png
-```
-
-Once you've created these files, you can test the application out.
-
-## Run the App
-
-You can either [connect a hardware device](https://developer.android.com/studio/run/device) or create an Android Virtual Device to run the [Android Emulator](https://developer.android.com/studio/run/emulator)
-
-[Build and run the app](https://developer.android.com/studio/run/) following Android Studio guidelines.
-
-<QuickstartTshirtCTA/>
+* AppAuth opened the FusionAuth login page in the phone's browser and brought users back to the app after login, so the app never saw their passwords.
+* The account screen sent logged-out users back to the home screen.
+* After login, the Id token from FusionAuth gave the app the user's details, including the unique user Id that keeps each note separate.
 
 ## Next Steps
 
-<NextSteps>
-  <Fragment slot="security">
-    * Implement refresh tokens using [AppAuth](https://github.com/openid/AppAuth-Android).
-  </Fragment>
-</NextSteps>
+This is a quick introduction to using FusionAuth for user authentication. To learn more about integrating FusionAuth with your product, see [Get Started](/docs/get-started/).
 
+FusionAuth has many features (including [Social Login](/docs/authentication/identity-providers/#social-identity-providers), [Single Sign-On](/docs/authentication/sessions/enable-sso), [Passkeys](/docs/authentication/passkeys/configure), [Multi-factor Authentication](/docs/authentication/multi-factor-authentication/)), most of which are free. Some require additional licensing. For details, see the [pricing page](/pricing).
 
-## Troubleshooting
+For information on AppAuth, see [AppAuth for Android](https://github.com/openid/AppAuth-Android).
 
-* I can't log in
-
-Make sure you have the right values at `app/res/raw/auth_config.json`. Double-check the `Issuer` in the **Tenant** to make sure it matches the public URL that FusionAuth is running at.
-
+You can ask general questions in [the FusionAuth forum](/community/forum).
