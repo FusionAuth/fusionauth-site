@@ -1,9 +1,5 @@
 import { getCollection } from 'astro:content';
-import { parseReleaseItems, FALLBACK_DESCRIPTION, releaseUrl } from 'src/tools/docs/parseReleaseItems';
-
-function versionCmp(a, b) {
-  return a.localeCompare(b, undefined, { numeric: true });
-}
+import { parseReleaseItems, FALLBACK_DESCRIPTION, releaseUrl, compareVersionsDesc } from 'src/tools/docs/parseReleaseItems';
 
 export async function GET() {
   const raw = await getCollection('releases');
@@ -20,7 +16,7 @@ export async function GET() {
         items: parseReleaseItems(item.body ?? ''),
       };
     })
-    .sort((a, b) => versionCmp(b.version, a.version));
+    .sort((a, b) => compareVersionsDesc(a.version, b.version));
 
   return new Response(JSON.stringify({ releases }, null, 2), {
     headers: { 'Content-Type': 'application/json' },

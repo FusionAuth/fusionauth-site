@@ -124,6 +124,8 @@ const docsCollection = defineCollection({
     htmlTitle: z.string().optional(),
     markdownTitle: z.string().optional(),
     disableTOC: z.boolean().default(false),
+    // pages where visitors paste tokens or secrets: ga4 loads only cookieyes and ga4, none loads no third-party scripts
+    tracking: z.enum(['all', 'ga4', 'none']).default('all'),
     // true lists every API field in On this page, false lists none; unset lists fields when the page has at most 75
     tocFields: z.boolean().optional(),
     tags: z.string().optional(),

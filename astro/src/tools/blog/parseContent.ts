@@ -2,6 +2,7 @@ import { Marked } from 'marked';
 import markedPlaintify from 'marked-plaintify';
 import { BlogContent } from "./BlogContent";
 import { ParsedBlog } from "./ParsedBlog";
+import { blogImage } from "src/tools/ogImage";
 
 const stripper = new Marked()
     .use(markedPlaintify());
@@ -34,6 +35,7 @@ export const parseContent = async (blog: BlogContent): Promise<ParsedBlog> => {
 
   return {
     ...blog.data,
+    image: await blogImage(blog.data),
     blurb,
     id: blog.id,
     categories,

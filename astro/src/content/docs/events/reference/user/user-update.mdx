@@ -38,6 +38,16 @@ FusionAuth doesn't send this event when:
 * A user logs in and FusionAuth records the login instant.
 * You deactivate or reactivate a user.
 
+When a `PUT /api/user/{userId}` or `PATCH /api/user/{userId}` request makes one of the following changes, FusionAuth also sends a separate event:
+
+* Adding a multi-factor method sends [`user.two-factor.method.add`](/docs/events/reference/user/user-two-factor-method-add), once for each method.
+* Removing a multi-factor method sends [`user.two-factor.method.remove`](/docs/events/reference/user/user-two-factor-method-remove), once for each method.
+* Changing the password sends [`user.password.update`](/docs/events/reference/user/password/user-password-update).
+* Changing the email address sends [`user.email.update`](/docs/events/reference/user/user-email-update).
+* Changing the phone number sends [`user.identity.update`](/docs/events/reference/user/user-identity-update).
+
+The separate events aren't transactional, so a failed webhook for a separate event doesn't fail the request. For these requests, FusionAuth sends the separate events after the update commits and after [`user.update.complete`](/docs/events/reference/user/user-update-complete). To react to one kind of change, such as a new email address, subscribe to the separate event instead of comparing **`event.original`** and **`event.user`**.
+
 <EventBody eventType={eventType}
            sinceThreatDetection="1.30.0"
            sinceIpAddress="1.27.0"

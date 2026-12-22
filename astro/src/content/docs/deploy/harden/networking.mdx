@@ -1,24 +1,111 @@
 ---
 title: Networking Configuration
-description: Learn about FusionAuth networking configuration, especially IP resolution.
-tags: networking configuration, ip resolution, x-forwarded-for, proxy headers, ip acl, network security, ip address
+description: Learn how FusionAuth finds the client IP address behind a proxy, and how trusted proxies keep IP ACLs from being bypassed.
+tags: networking configuration, ip resolution, x-forwarded-for, proxy headers, trusted proxies, reverse proxy, load balancer, ip acl, network security, ip address
 ---
 
 <AvailableSince since="1.49.0"/>
 
-FusionAuth determines a client's IP address so that the address can be recorded during a login event, sent to a webhook in the event request body, and used when IP ACLs are in use by an Application or an API key.
+FusionAuth uses the client IP address for the following:
 
-When traffic passes through a proxy, the proxy typically appends the IP address to the `X-Forwarded-For` header, and the proxy's IP address becomes the new requesting IP. Because a proxy is free to modify this header as it sees fit, a bad actor could write a value to the `X-Forwarded-For` header that allowed a request to bypass ACL rules, or to cause an incorrect IP address to be logged or used in calls to webhooks.
+* IP ACLs on Tenants, Applications, and API Keys.
+* Login records, and the login location features of [Advanced Threat Detection](/docs/security/account-protection/advanced-threat-detection).
+* The **`event.info.ipAddress`** field in [webhook events](/docs/events/).
 
-The FusionAuth IP resolution configuration allows you to tell FusionAuth which proxies it should trust. When an `X-Forwarded-For` header is present on a request, FusionAuth will take the first untrusted proxy from the list and use that as the client IP address. If all proxies are trusted, then the left most address on the `X-Forwarded-For` header will be used as the client IP address.
+The networking settings decide which address FusionAuth treats as the client IP address when requests pass through a proxy.
 
-<Aside type="caution">
-Use caution when applying IP address resolution settings if your FusionAuth Admin application is using an Access control list. Saving an incorrect set of trusted proxies can make your Admin application inaccessible.
+## Where the Client IP Address Comes From
+
+When a request reaches FusionAuth directly, the client IP address is the address of the connection. When a request passes through a proxy, the connection comes from the proxy instead. The proxy adds the address the proxy received the request from to the `X-Forwarded-For` header. Each proxy in a chain appends one address:
+
+```plaintext
+X-Forwarded-For: <client>, <proxy 1>, <proxy 2>
+```
+
+The last proxy doesn't appear in the header, because FusionAuth sees the last proxy as the connection address.
+
+Any client can send an `X-Forwarded-For` header, and most proxies append to the header the client sent instead of replacing the header. Only the entries that your own proxies added are reliable. Suppose an API Key has an IP ACL that allows `10.0.0.0/8`. A caller outside your network can send `X-Forwarded-For: 10.0.0.5` and pass the IP ACL, unless FusionAuth knows which proxies to trust.
+
+## How FusionAuth Resolves the Client IP Address
+
+The **Trust policy** setting decides how FusionAuth reads `X-Forwarded-For`. The default policy is `All`.
+
+With `All`, FusionAuth uses the leftmost address in `X-Forwarded-For` from any caller, including a caller that connects directly. A client controls the leftmost address, so the `All` policy lets any client choose the IP address that FusionAuth records and checks. When the request has no `X-Forwarded-For` header, FusionAuth uses the connection address.
+
+With `Only Configured`, FusionAuth trusts only the addresses in the **Trusted proxies** list:
+
+```mermaid title="How FusionAuth resolves the client IP address when the trust policy is Only Configured."
+flowchart TD
+    start([Request arrives]) --> peer{Is the connection address a trusted proxy?}
+    peer -- No --> conn[Use the connection address]
+    peer -- Yes --> header{Does the request have an X-Forwarded-For header?}
+    header -- No --> conn
+    header -- Yes --> walk[Read X-Forwarded-For from right to left, skipping trusted proxies]
+    walk --> untrusted{Is any address untrusted?}
+    untrusted -- Yes --> first[Use the rightmost untrusted address]
+    untrusted -- No --> left[Use the leftmost address]
+```
+
+FusionAuth reads `X-Forwarded-For` only when the connection comes from a trusted proxy. A caller that connects directly gets the connection address, whatever the header says. When the connection comes from a trusted proxy, FusionAuth reads the header from right to left and skips each trusted proxy. The first untrusted address is the client, or the first proxy that you don't control. FusionAuth stops at that address, so any address a client forged further left has no effect. When every address in the header is trusted, FusionAuth uses the leftmost address. When a request has more than one `X-Forwarded-For` header, FusionAuth reads the headers in order as one list.
+
+With an empty **Trusted proxies** list, FusionAuth never trusts the connection address, so FusionAuth ignores `X-Forwarded-For` and always uses the connection address.
+
+### Examples
+
+In the following examples, a load balancer at `10.0.0.42` forwards requests to FusionAuth, and **Trusted proxies** contains `10.0.0.0/24`. The real client is at `203.0.113.7`:
+
+| Request | Connection address | `X-Forwarded-For` | Client IP with `All` | Client IP with `Only Configured` |
+|---|---|---|---|---|
+| Direct, no header | `203.0.113.7` | None | `203.0.113.7` | `203.0.113.7` |
+| Direct, forged header | `203.0.113.7` | `10.0.0.5` | `10.0.0.5` | `203.0.113.7` |
+| Through the load balancer | `10.0.0.42` | `203.0.113.7` | `203.0.113.7` | `203.0.113.7` |
+| Through the load balancer, forged header | `10.0.0.42` | `10.0.0.5, 203.0.113.7` | `10.0.0.5` | `203.0.113.7` |
+| Through an internal proxy and the load balancer | `10.0.0.42` | `203.0.113.7, 10.0.0.9` | `203.0.113.7` | `203.0.113.7` |
+
+In both forged rows, the `All` policy hands the client the internal address `10.0.0.5`.
+
+## Choose a Trust Policy
+
+Choose the trust policy based on what sits in front of FusionAuth:
+
+```mermaid title="How to choose the trust policy and the trusted proxies list."
+flowchart TD
+    q1{Do requests reach FusionAuth through a proxy or load balancer?}
+    q1 -- No --> none[Only Configured, with an empty Trusted proxies list]
+    q1 -- Yes --> q2{Do you know the address of every proxy that adds to X-Forwarded-For?}
+    q2 -- Yes --> list[Only Configured, listing every proxy address]
+    q2 -- No --> all[All, in development only, until you know the addresses]
+```
+
+When nothing sits in front of FusionAuth, set **Trust policy** to `Only Configured` and leave **Trusted proxies** empty. FusionAuth then ignores any `X-Forwarded-For` header a client sends.
+
+When FusionAuth runs behind proxies, list the address of every proxy that adds an entry to `X-Forwarded-For`. Include the proxy that connects to FusionAuth, such as a load balancer. When a CDN sits in front of the load balancer, add the address ranges that the CDN publishes. A proxy you leave out becomes the client IP address for every request that passes through the proxy.
+
+<Aside type="caution" title="CDN address ranges are shared">
+Every customer of a CDN sends traffic from the same published ranges. When you trust those ranges, anyone who routes a request through the same CDN can forge `X-Forwarded-For`. Configure your load balancer or firewall so that only your own CDN configuration can reach FusionAuth, for example with an origin secret header or an origin access control.
+</Aside>
+
+Use `All` only in development, or while you collect the proxy addresses.
+
+## IP ACLs and Trusted Proxies
+
+<PlanBlurb plan="enterprise" />
+
+An IP ACL checks the client IP address that FusionAuth resolves, so the trust settings decide what an IP ACL sees:
+
+* Allow your users' addresses in an IP ACL, not your proxy addresses. With correct trust settings, the IP ACL sees the client behind the proxy, so an IP ACL that allows only your proxy blocks every request.
+* To accept traffic only from your proxy, block other sources at your firewall. For more information, see [Locking FusionAuth Down](/docs/deploy/production/proxy-setup#locking-fusionauth-down).
+* With `Only Configured`, an IP ACL works even when a caller bypasses the proxy, because FusionAuth checks the address of the direct connection.
+
+An IP ACL on a Tenant or an Application applies to the [[hosted login pages]]. An Application's IP ACL replaces the Tenant's IP ACL. An IP ACL on an API Key applies to API requests that use the key. For more information, see [IP Access Control Lists](/docs/security/account-protection/advanced-threat-detection#ip-access-control-lists).
+
+<Aside type="caution" title="A wrong trusted proxies list can lock you out of the Admin UI">
+When an IP ACL applies to the FusionAuth Admin application, changes to the trust settings change the address that the IP ACL checks. Add a new proxy to **Trusted proxies** before you route traffic through the proxy. When a wrong list locks you out, add your proxy addresses to the [`fusionauth-app.trusted-proxies`](/docs/deploy/production/configuration) configuration property and restart FusionAuth.
 </Aside>
 
 ## Configuration
 
-To modify the IP resolution trust policy, navigate to <Breadcrumb>Settings -> System -> Networking</Breadcrumb>.
+To change the trust policy, navigate to <Breadcrumb>Settings -> System -> Networking</Breadcrumb>. FusionAuth can take a few seconds to apply a change.
 
 <Screenshot id="operate-networking-settings" url="/admin/system-configuration/edit#networking" showHash alt="Networking Configuration" height={900} />
 
@@ -26,15 +113,15 @@ To modify the IP resolution trust policy, navigate to <Breadcrumb>Settings -> Sy
 
 <APIBlock>
   <APIField name="Trust policy">
-    This policy indicates how FusionAuth will resolve the client IP address when parsing the `X-Forwarded-For` header.
+    How FusionAuth resolves the client IP address from the `X-Forwarded-For` header. The default is `All`.
 
-    Selecting `All` will cause FusionAuth to trust all proxies, and to ignore any IP addresses named in the **Trusted proxies** field. This setting is not recommended, but may be necessary in development, or during configuration when the list of trusted upstream proxies is not yet known.
+    With `All`, FusionAuth uses the leftmost address in `X-Forwarded-For` from any caller, so any client can choose the IP address FusionAuth sees. Use `All` only in development, or while you collect the addresses of your proxies.
 
-    Selecting `Only Configured` will tell FusionAuth to only trust those proxies listed in the `Trusted proxies` list. This is the recommended settings.
+    With `Only Configured`, FusionAuth trusts only the addresses in **Trusted proxies**. Use `Only Configured` in production.
   </APIField>
   <APIField name="Trusted proxies">
-    This is newline-separated list of trusted proxy IP addresses. This value will be accepted but ignored when the Trust Policy is set to `All`.
+    A newline-separated list of trusted proxy addresses. Write each address in IPv4 or IPv6 format, or write a range in CIDR notation, such as `10.0.0.0/24`. FusionAuth ignores the list when **Trust policy** is `All`.
 
-    Values may be specified as IPv4, or IPv6 format, and ranges of addresses are also accepted in CIDR notation.
+    FusionAuth also trusts the addresses in the [`fusionauth-app.trusted-proxies`](/docs/deploy/production/configuration) configuration property. This field doesn't show those addresses.
   </APIField>
 </APIBlock>

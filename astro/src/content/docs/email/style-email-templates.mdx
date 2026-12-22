@@ -1,0 +1,189 @@
+---
+title: Style Email Templates
+htmlTitle: Style FusionAuth Email Templates
+description: Learn how to build branded HTML email templates that stay readable in Gmail, Outlook, Apple Mail, and mobile email clients.
+tags: email templates, html email, email design, email styling, responsive email, email branding, dark mode, freemarker, transactional email
+---
+
+Email clients support far less HTML and CSS than browsers. Each client drops different parts. A layout that looks right in a browser can fall apart in Outlook or lose the styles in Gmail. The example template and the guidelines on this page hold up across common email clients.
+
+## Before You Start
+
+You need the following:
+
+* An SMTP server connected to FusionAuth. For setup steps, see [Configure SMTP](/docs/email/configure-email).
+* A public HTTPS location for images, such as your website or a CDN. Email templates can't attach image files.
+* Familiarity with replacement variables. For more information, see [Create an Email Template](/docs/email/email-templates).
+
+## Build a Branded Template
+
+The following example restyles the default [Forgot Password](/docs/email/template-reference/account/forgot-password) template. The example builds the change password link the same way as the default template, so the link keeps the **`state`** values and the Application's theme.
+
+<Steps>
+1. Copy the HTML and plaintext versions of the template:
+
+   <Tabs>
+     <TabItem label="HTML">
+       ```ftl
+       [#setting url_escaping_charset="UTF-8"]
+       [#assign url = "${baseUrl}/password/change/${changePasswordId}?client_id=${(application.oauthConfiguration.clientId)!''}&tenantId=${user.tenantId}" /]
+       [#list state!{} as key, value][#if key != "tenantId" && key != "client_id" && value??][#assign url = url + "&" + key?url + "=" + value?url/][/#if][/#list]
+       <!DOCTYPE html>
+       <html lang="en">
+       <head>
+         <meta charset="UTF-8">
+         <meta name="viewport" content="width=device-width, initial-scale=1">
+         <meta name="color-scheme" content="light dark">
+         <title>Reset your password</title>
+       </head>
+       <body style="margin:0; padding:0; background-color:#f4f5f7;">
+         <span style="display:none; max-height:0; overflow:hidden; mso-hide:all;">Use this link to choose a new Pied Piper password.</span>
+         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f5f7;">
+           <tr>
+             <td align="center" style="padding:24px 12px;">
+               <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px; max-width:100%; background-color:#ffffff; border-radius:8px;">
+                 <tr>
+                   <td style="padding:32px 32px 0 32px;">
+                     <img src="https://example.com/email/logo.png" width="140" height="40" alt="Pied Piper" style="display:block; border:0;">
+                   </td>
+                 </tr>
+                 <tr>
+                   <td style="padding:24px 32px 32px 32px; font-family:-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:16px; line-height:24px; color:#1f2933;">
+                     <h1 style="margin:0 0 16px 0; font-size:24px; line-height:32px;">Reset your password</h1>
+                     <p style="margin:0 0 24px 0;">Hi ${(user.firstName!'there')?html}, we received a request to reset the password for ${user.email?html}. To choose a new password, click the button.</p>
+                     <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                       <tr>
+                         <td align="center" bgcolor="#1d4ed8" style="padding:12px 24px; border-radius:6px;">
+                           <a href="${url?html}" style="font-size:16px; font-weight:bold; color:#ffffff; text-decoration:none;">Choose a new password</a>
+                         </td>
+                       </tr>
+                     </table>
+                     <p style="margin:24px 0 0 0; font-size:14px; line-height:20px; color:#52606d;">If the button doesn't work, copy this link into your browser:<br><a href="${url?html}" style="color:#1d4ed8; word-break:break-all;">${url?html}</a></p>
+                     <p style="margin:16px 0 0 0; font-size:14px; line-height:20px; color:#52606d;">If you didn't ask to reset your password, ignore this email. Your password stays the same.</p>
+                   </td>
+                 </tr>
+                 <tr>
+                   <td style="padding:0 32px 32px 32px; font-family:-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; line-height:18px; color:#7b8794;">
+                     Pied Piper, 5230 Newell Road, Palo Alto, CA 94303
+                   </td>
+                 </tr>
+               </table>
+             </td>
+           </tr>
+         </table>
+       </body>
+       </html>
+       ```
+     </TabItem>
+     <TabItem label="Plaintext">
+       ```ftl
+       [#setting url_escaping_charset="UTF-8"]
+       [#assign url = "${baseUrl}/password/change/${changePasswordId}?client_id=${(application.oauthConfiguration.clientId)!''}&tenantId=${user.tenantId}" /]
+       [#list state!{} as key, value][#if key != "tenantId" && key != "client_id" && value??][#assign url = url + "&" + key?url + "=" + value?url/][/#if][/#list]
+       Hi ${user.firstName!'there'},
+
+       We received a request to reset the password for ${user.email}. To choose a new password, open the following link:
+
+       ${url}
+
+       If you didn't ask to reset your password, ignore this email. Your password stays the same.
+
+       Pied Piper
+       5230 Newell Road, Palo Alto, CA 94303
+       ```
+     </TabItem>
+   </Tabs>
+
+1. Replace the logo URL, the colors, the preheader text, and the footer address with your own.
+
+1. Navigate to <Breadcrumb>Customizations -> Email Templates</Breadcrumb> and edit the Forgot Password template.
+
+1. Replace the HTML template body with the HTML version, and the text template body with the plaintext version. Then save the template.
+
+1. Send yourself the email, and check the email in the clients your users read mail in. See [Test the Template](#test-the-template).
+</Steps>
+
+To keep templates in version control and upload the templates from a terminal, see [Email Templates](/docs/cli/customizations#email-templates) in the CLI docs.
+
+## Design Guidelines
+
+The example template follows the guidelines in this section. Apply the same guidelines when you style the other templates, so every email from FusionAuth looks the same.
+
+### Lay Out Content With Tables
+
+Classic Outlook for Windows renders HTML with the Microsoft Word engine. The Word engine ignores most modern CSS layout, including `flexbox`, `grid`, `max-width`, and background images. Tables render the same in every client:
+
+* Build the layout from nested tables with `role="presentation"`, so screen readers skip the table structure.
+* Keep the content column at 600 pixels or less. Set the width both as the `width` attribute and in the `style` attribute, and add `max-width:100%` so the column shrinks on phones. Outlook reads the attribute and ignores `max-width`, so the column stays at 600 pixels there.
+* Keep to one column. Side-by-side columns need extra code to stack on phones, and a transactional email rarely needs more than one column.
+
+### Put Styles Inline
+
+Some email clients remove `<style>` blocks or ignore parts of a block. Write every style that matters in a `style` attribute on the element. A `<style>` block in the `<head>` can still add extras, such as hover colors, as long as the email reads well without the extras.
+
+Set the font, size, line height, and color on each table cell that holds text, because some clients don't pass styles from the `<body>` down to the cells.
+
+### Use System Fonts
+
+Gmail and Outlook don't load web fonts. Use a system font stack, such as `-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif`. When you want a brand font, list the font first and keep the system fonts after the font as a fallback.
+
+Use a body size of at least 16 pixels and a line height about 1.5 times the size, so text stays readable on phones without zooming.
+
+### Host Images and Write Alt Text
+
+Templates can't attach or embed images, so every image needs a full HTTPS URL. Many clients block images until the reader allows the images, so plan for an email that the reader first sees without images:
+
+* Give every image `alt` text. For a logo, the alt text is the company name.
+* Don't put text in images. A heading in an image disappears when the client blocks the image.
+* Set `width` and `height` attributes on every image. Outlook shows an image at the file's own size without the attributes. To keep a logo sharp on high-density screens, export the file at twice the display size and set the attributes to the display size.
+* Use PNG or JPEG. Gmail and Outlook don't show SVG images.
+* Add `display:block; border:0;` to the image style, which removes the gap and the link border that some clients add.
+
+### Build Buttons From Table Cells
+
+Outlook ignores padding on links. To make a button that keeps its size in every client, put the background color and the padding on a table cell, and put the link inside the cell, as the example does. Write the button text as text, not as an image.
+
+Under the button, add the full URL as a plain link. Readers whose client strips the button styles, or who don't trust the button, can copy the URL instead. The default FusionAuth templates show the full URL for the same reason.
+
+### Plan for Dark Mode
+
+Some clients invert or darken the colors of an email when the reader uses dark mode, and each client changes the colors in a different way. You can't control every result, but the following steps keep the email readable:
+
+* Use a logo with a transparent background that reads on both light and dark backgrounds, or place the logo on a solid color block.
+* Add `<meta name="color-scheme" content="light dark">` to the `<head>`. The tag tells clients that support the tag, such as Apple Mail, that the email works in both modes.
+* Avoid very light gray text, which loses contrast when a client darkens the background.
+
+### Add Preheader Text
+
+Inbox lists show the first text of an email next to the subject. Without preheader text, the inbox shows whatever text comes first, which can be the logo alt text. Put a short summary in a hidden `<span>` at the top of the `<body>`, as the example does.
+
+### Escape Values That Users Control
+
+User fields, such as **`firstName`**, can hold any text, including HTML. Escape every value a user can set with `?html` before you put the value in the HTML version: `${(user.firstName!'there')?html}`. The default FusionAuth templates escape links the same way. The plaintext version doesn't need escaping.
+
+### Write the Plaintext Version
+
+Fill in the text template for every email. Clients that don't render HTML show the text version. Email providers also trust multipart email more than HTML-only email. Write the text version as a separate email instead of the HTML with the tags removed: short paragraphs, full URLs on their own lines, and no layout characters. To generate a first draft from the HTML, see [Generate Text Bodies](/docs/cli/customizations#generate-text-bodies).
+
+For other ways to keep email out of spam folders, see [SMTP Best Practices](/docs/email/configure-email#smtp-best-practices).
+
+### Keep Templates Small
+
+Inline styles repeat on every element, so a styled template grows fast. Gmail clips an email larger than about 102 KB and hides the rest behind a link. FusionAuth stores each template body in a database column that holds up to 65,535 bytes. For more information, see [Allowed Content](/docs/email/email-templates#allowed-content).
+
+The HTML version of the example template uses about 3 KB. Before you paste a template from an email builder, remove HTML comments and unused styles.
+
+### Style Each Localized Template
+
+FusionAuth stores the HTML for each locale separately, so a branding change needs an edit in every localized template. Set the `lang` attribute on the `<html>` element to the locale of the template. For a right-to-left language, such as Arabic or Hebrew, also add `dir="rtl"`. For more information on localized templates, see [Localization](/docs/email/email-templates#localization).
+
+## Test the Template
+
+Check every template in the clients your users read mail in before you assign the template in production:
+
+1. Render the template with the [Preview an Email Template](/docs/apis/emails/preview-an-email-template) API. The **`errors`** field in the response lists FreeMarker errors.
+1. Send the email to yourself through the workflow that uses the template. For the Forgot Password template, open a user in <Breadcrumb>Users</Breadcrumb> and send a password reset.
+1. Open the email in Gmail on the web and on a phone, in classic Outlook for Windows, and in Apple Mail. Check each client with images blocked and with dark mode on.
+1. Click every link. When a link points to `localhost`, set the base URL on the Application or the Tenant. For more information, see the **`baseUrl`** variable in [Forgot Password](/docs/email/template-reference/account/forgot-password).
+
+When the email never arrives, check <Breadcrumb>System -> Event Log</Breadcrumb> for template render errors. For more troubleshooting steps, see [Further Investigation](/docs/email/configure-email#further-investigation).

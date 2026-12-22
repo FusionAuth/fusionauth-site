@@ -20,6 +20,15 @@ export function categoryLabel(id: string): string {
 export const FALLBACK_DESCRIPTION = (version: string) =>
   `Release ${version} includes bug fixes and performance updates.`;
 
+// newest first; a prerelease such as 1.16.0-RC1 sorts below its final release
+export function compareVersionsDesc(a: string, b: string): number {
+  const [aBase, aPre] = a.split('-');
+  const [bBase, bPre] = b.split('-');
+  return bBase.localeCompare(aBase, undefined, { numeric: true })
+    || Number(!!aPre) - Number(!!bPre)
+    || (bPre ?? '').localeCompare(aPre ?? '', undefined, { numeric: true });
+}
+
 export const releaseUrl = (version: string) =>
   new URL(`/docs/release-notes#version-${version.replace(/\./g, '-')}`, import.meta.env.SITE).href;
 

@@ -1,0 +1,47 @@
+# Deploys search/ to the live Algolia crawler config on merge to main. search/
+# is the source of truth, so this overwrites changes made in the Algolia
+# dashboard; the log shows what it overwrote. The change reaches search results
+# at the next crawl; run the Search reindex workflow to crawl now.
+# See search/README.md.
+
+name: Search config deploy
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'search/**'
+  workflow_dispatch:
+
+# queue deploys; never cancel one mid-flight
+concurrency:
+  group: search-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CRAWLER_USER_ID: ${{ secrets.CRAWLER_USER_ID }}
+      CRAWLER_API_KEY: ${{ secrets.CRAWLER_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Deploy
+        run: |
+          set -o pipefail
+          {
+            echo '## Search config deploy'
+            echo
+            echo '```diff'
+            scripts/algolia.mjs deploy
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
