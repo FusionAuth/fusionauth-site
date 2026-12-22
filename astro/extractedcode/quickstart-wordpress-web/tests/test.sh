@@ -36,6 +36,9 @@ docker compose -f docker-compose.yml config > /dev/null
 echo "Pulling latest images..."
 docker compose pull
 
+echo "Removing any existing containers and volumes for a clean run..."
+docker compose down -v 2>/dev/null || true
+
 echo "Starting services..."
 docker compose up -d
 
