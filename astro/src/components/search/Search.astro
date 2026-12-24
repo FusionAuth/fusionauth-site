@@ -338,8 +338,10 @@ import '@algolia/autocomplete-theme-classic';
     }
   }
 
+  // the crawler sets hierarchy.lvl0 per section; /docs/apis/** pages get 'API Reference'
   const SECTIONS = [
     { id: 'docs', label: 'Documentation', lvl0: 'Documentation', hits: 10 },
+    { id: 'api', label: 'API Reference', lvl0: 'API Reference', hits: 5 },
     { id: 'articles', label: 'Articles', lvl0: 'Articles', hits: 5 },
     { id: 'blog', label: 'Blog', lvl0: 'Blog', hits: 5 },
   ];
@@ -376,7 +378,8 @@ import '@algolia/autocomplete-theme-classic';
 
     // current section's results first, then the rest in default order
     const path = window.location.pathname;
-    const current = path.startsWith('/articles') ? 'articles' : path.startsWith('/blog') ? 'blog' : 'docs';
+    const current = path.startsWith('/docs/apis') ? 'api'
+      : path.startsWith('/articles') ? 'articles' : path.startsWith('/blog') ? 'blog' : 'docs';
     const ordered = [...SECTIONS].sort((a, b) => Number(b.id === current) - Number(a.id === current));
 
     const toLocalUrl = (url: string) =>
@@ -419,6 +422,9 @@ import '@algolia/autocomplete-theme-classic';
       },
       getSources({ query }) {
         if (!query) return [];
+        // A pasted path such as /api/user/{userId} matches "API" in every API
+        // Reference record, so match API paths against endpoint titles only.
+        const isPath = query.trim().startsWith('/');
         return debounced(ordered.map((section, index) => ({
           sourceId: section.id,
           getItemUrl: ({ item }) => item.url,
@@ -430,6 +436,7 @@ import '@algolia/autocomplete-theme-classic';
                 params: {
                   query,
                   filters: `hierarchy.lvl0:"${section.lvl0}"`,
+                  ...(isPath && section.id === 'api' ? { restrictSearchableAttributes: ['hierarchy.lvl6'] } : {}),
                   hitsPerPage: section.hits,
                   attributesToRetrieve: ['hierarchy', 'content', 'type', 'url'],
                   attributesToSnippet: ['content:20'],
