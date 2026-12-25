@@ -19,7 +19,8 @@ function readCache(cacheFile) {
 }
 
 async function fetchWithCache(url, cacheFile) {
-  const cached = readCache(cacheFile);
+  // CI restores the cache across builds, so a fresh copy could hide a new release; CI only uses the cache as a fallback
+  const cached = process.env.CI ? null : readCache(cacheFile);
   if (cached) return cached;
   try {
     const res = await fetch(url);
