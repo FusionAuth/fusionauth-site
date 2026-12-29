@@ -13,7 +13,7 @@ import sys
 import urllib.error
 import urllib.request
 
-kickstart_file = sys.argv[1] if len(sys.argv) > 1 else str(pathlib.Path(__file__).parent.parent / 'kickstart/kickstart.json')
+kickstart_file = sys.argv[1] if len(sys.argv) > 1 else str(pathlib.Path(__file__).parent.parent / 'fusionauth-backend/kickstart/kickstart.json')
 base_url = sys.argv[2] if len(sys.argv) > 2 else 'http://localhost:9011'
 
 kickstart = json.loads(pathlib.Path(kickstart_file).read_text())
