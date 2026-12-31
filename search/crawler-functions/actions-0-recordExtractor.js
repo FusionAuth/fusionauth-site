@@ -68,7 +68,9 @@
             ".hidden, [data-mdonly], " +
             ".ccb-wrapper, figure.code-figure, pre, " +
             ".glossary-tooltip, " +
-            "div.not-prose.mt-10",
+            "div.not-prose.mt-10, " +
+            // the "#" link next to each API field name
+            ".api-field-anchor",
         ).remove();
 
         // Strip structural IDs so DocSearch doesn't create weird structural anchors (e.g., #layout-outer)
@@ -86,7 +88,9 @@
             lvl2: ["article h2", "main h2", "h2"],
             lvl3: ["article h3", "main h3", "h3"],
             lvl4: ["article h4", "main h4", "h4"],
-            lvl5: ["article h5", "main h5", "h5"],
+            // Each API field name is a heading of its own, so every field gets
+            // its own record, titled with the field name (user.passwordChangeRequired).
+            lvl5: ["article .api-field-name", "article h5", "main h5", "h5"],
             lvl6: ["article h6", "main h6", "h6"],
             content: [
               "article p, article li, article td, article dd, article blockquote",
